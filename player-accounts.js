@@ -11,7 +11,7 @@ const remove=(k,store=localStorage)=>{try{store.removeItem(k)}catch{}};
 const raw=(k)=>{try{return localStorage.getItem(k)}catch{return null}};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const configured=()=>/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(CONFIG.url)&&/^sb_publishable_[A-Za-z0-9_-]+$/.test(CONFIG.publishableKey);
-let session=read(AUTH,sessionStore),uid=null,meta=null,owner=false,ready=false,syncing=null,refreshing=null,syncTimer=null,conflict=null,bridge=null,view='home',draft=null,busy=false,panel=null,status='Guest · saved on this browser',recoveryToken=null;
+let session=read(AUTH,sessionStore),uid=null,meta=null,owner=false,ownerUnlocked=false,ready=false,syncing=null,refreshing=null,syncTimer=null,conflict=null,bridge=null,view='home',draft=null,busy=false,panel=null,status='Guest · saved on this browser',recoveryToken=null;
 const validSession=(s)=>s&&uuid(s.id)&&typeof s.access==='string'&&typeof s.refresh==='string';
 if(!configured()||!validSession(session))session=null;
 if(session){const m=read(PREFIX+session.id+'.meta');if(m&&Number.isInteger(m.revision)&&m.revision>0){uid=session.id;meta=m;status='Checking online save…'}}
@@ -66,7 +66,35 @@ function cacheRow(row){if(!validateRow(row))throw apiError('Invalid online save.
 function reload(){document.location.reload()}
 function activateRow(row){cacheRow(row);reload()}
 function backup(id=uid){if(id)write(PREFIX+id+'.backup',{at:Date.now(),progress:snapshot(id),meta:read(PREFIX+id+'.meta')})}
-async function verifyOwner(){try{owner=!!(await rpc('arena_is_owner'))}catch{owner=false}refreshLabel()}
+async function verifyOwner(){try{owner=(await rpc('arena_is_owner'))===true}catch{owner=false}if(!owner)ownerUnlocked=false;refreshLabel()}
+async function unlockOwner(password){
+ if(!configured()||!uid||!session||!owner)throw apiError('Owner access is unavailable.');
+ if(typeof password!=='string'||!password||password.length>128)throw apiError('Enter your account password.');
+ const id=uid,oldAccess=await token(),u=await request('/auth/v1/user','GET',null,oldAccess);
+ if(u?.id!==id||!u.email)throw apiError('Please sign in again.');
+ // Re-authenticate against Supabase. Do not store the password or trust a local flag.
+ let fresh;try{fresh=await request('/auth/v1/token?grant_type=password','POST',{email:u.email,password})}
+ catch(e){throw apiError(e.status===429?'Too many attempts. Wait and try again.':'Incorrect password or connection problem. Try again.',e.status)}
+ if(fresh?.user?.id!==id||uid!==id||session?.id!==id)throw apiError('Account changed. Please sign in again.');
+ if((await request('/rest/v1/rpc/arena_is_owner','POST',{},fresh.access_token))!==true){owner=false;ownerUnlocked=false;refreshLabel();throw apiError('This account does not have owner access.')}
+ keepSession(fresh,id);ownerUnlocked=true;
+ // End only the old login session, never the newly issued owner session.
+ if(oldAccess!==fresh.access_token){try{await request('/auth/v1/logout?scope=local','POST',{},oldAccess)}catch{}}
+ refreshLabel();return true
+}
+function lockOwner(){ownerUnlocked=false}
+function installOwnerButton(){
+ if(!configured())return;
+ const admin=document.getElementById('adminOpen'),profile=document.getElementById('accountOpen');
+ if(!admin||!profile)return;
+ profile.after(admin);admin.classList.add('bb-owner-glyph');admin.title='Owner powers';admin.setAttribute('aria-label','Unlock owner powers');
+ admin.addEventListener('click',e=>{
+   if(uid&&owner&&ownerUnlocked)return; // existing game panel handler now runs
+   e.preventDefault();e.stopImmediatePropagation();
+   if(uid&&owner&&bridge.canOpen())open('owner-auth');
+ },true);
+ document.getElementById('logout')?.addEventListener('click',lockOwner,true);
+}
 async function afterLogin(data){
  keepSession(data);
  let row=await loadRow();if(!row){startNames('new');return}
@@ -88,7 +116,7 @@ async function boot(){
  try{const row=await loadRow();if(!validateRow(row))throw apiError('Profile no longer exists.');ready=true;await verifyOwner();
   if(meta.revision!==row.revision){if(meta.dirty){conflict=row;status='Save conflict · open Player Account';refreshLabel();return}if(bridge?.canOpen()){activateRow(row);return}conflict=row;status='New cloud save · open Player Account';refreshLabel();return}
   if(meta.dirty)await syncNow();else{status='Cloud save up to date';refreshLabel()}
- }catch(e){ready=false;owner=false;status=e.status===401||e.status===403?'Session expired · sign in again':'Offline · progress saved on this device';refreshLabel()}
+ }catch(e){ready=false;owner=false;ownerUnlocked=false;status=e.status===401||e.status===403?'Session expired · sign in again':'Offline · progress saved on this device';refreshLabel()}
 }
 async function finishDraft(){if(!draft)return;
  if(draft.kind==='edit'){setAvatar(draft.avatar);draft=null;view='home';render();return}
@@ -101,7 +129,7 @@ async function finishDraft(){if(!draft)return;
 async function logout(force=false){
  if(!force&&uid&&meta?.dirty){await syncNow();if(meta.dirty){view='logout-pending';render();return}}
  if(session){try{await request('/auth/v1/logout?scope=local','POST',{},await token())}catch{}}
- remove(AUTH,sessionStore);session=null;uid=null;meta=null;owner=false;reload()
+ remove(AUTH,sessionStore);session=null;uid=null;meta=null;owner=false;ownerUnlocked=false;reload()
 }
 async function deleteAccount(){if(!session)return;const deleted=await rpc('arena_delete_account');if(!deleted)throw apiError('Account was not deleted.');const id=session.id;for(const k of KEYS)remove(keyFor(k,id));remove(PREFIX+id+'.meta');remove(PREFIX+id+'.backup');remove(AUTH,sessionStore);session=null;uid=null;meta=null;reload()}
 function button(label,action,cls='btn',disabled=false){return '<button type="button" class="'+cls+'" data-action="'+action+'"'+(disabled?' disabled':'')+'>'+esc(label)+'</button>'}
@@ -115,6 +143,7 @@ function render(){
  case 'home':
   html=header(uid?'Your player profile':'Play your way',uid?'Progress is separate for each online account.':'Guest mode works without an account. Online accounts save progress between devices.')+'<div class="bb-identity"><b>'+esc(name())+'</b><span>'+esc(status)+'</span></div><div class="bb-actions">'+button('CUSTOMISE AVATAR','avatar','primary')+(uid?button('SAVE NOW','sync'):button('CHOOSE GUEST NAME','guest'))+(uid?button('SIGN OUT','logout'):button('SIGN IN','login','btn',!configured()))+(uid?button('DELETE ACCOUNT','delete'):button('CREATE ACCOUNT','register','btn',!configured()))+'</div>'+(!configured()?'<p class="bb-note">Online accounts will be available once the game owner connects the database. Guest progress stays on this browser.</p>':'')+(session&&!uid?button('FINISH ACCOUNT SETUP','continue')+button('SIGN OUT','logout'):'')+(conflict?button('RESOLVE SAVE CONFLICT','conflict','primary'):'')+(!uid?'<div class="bb-actions">'+button('PLAY AS GUEST','close','primary')+'</div>':'');break;
  case 'login':case 'register':case 'reset':html=authForm(view);break;
+ case 'owner-auth':html=header('Owner access','Enter your existing private game account password to unlock God Mode and owner tools for this session.')+'<form id="bb-auth-form"><label>Account password<input id="bb-password" type="password" required maxlength="128" autocomplete="current-password"></label><button class="primary" type="submit">UNLOCK OWNER POWERS</button></form>'+button('CANCEL','home');break;
  case 'questions':{const i=draft.answers.length,q=questions[i];html=header('Create your player name','Question '+(i+1)+' of 3 · Game preferences only. Answers are discarded when the names are generated.')+'<div class="bb-progress"><i style="width:'+((i+1)*100/3)+'%"></i></div><h4>'+esc(q.q)+'</h4><div class="bb-options">'+q.o.map((o,j)=>button(o,'answer:'+j)).join('')+'</div>';break}
  case 'names':html=header('Choose one of five names','Select a generated nickname. Only the name you choose is saved.')+'<div class="bb-options">'+draft.names.map((n,i)=>button(n,'name:'+i,'bb-name')).join('')+'</div>'+button('START AGAIN','restart');break;
  case 'avatar':{html=header('Create your avatar',draft.chosen?'Operator: '+draft.chosen:'Change your appearance at any time.')+'<div class="bb-avatar-grid"><div class="bb-preview"><canvas id="bb-avatar-preview" width="220" height="240" aria-label="3D avatar preview"></canvas></div><div class="bb-custom">'+Object.keys(opts).map(k=>'<div class="bb-choice"><label>'+esc({hairStyle:'Hair style',hairColor:'Hair colour',eyeStyle:'Eye shape',eyeColor:'Eye colour',mouthStyle:'Mouth',skin:'Skin tone'}[k])+'</label><div>'+button('◀','prev:'+k)+'<strong id="bb-val-'+k+'">'+esc(opts[k][draft.avatar[k]])+'</strong>'+button('▶','next:'+k)+'</div></div>').join('')+'</div></div><div class="bb-actions">'+button('RANDOMISE','random')+button(draft.kind==='new'?'CONTINUE':'SAVE AVATAR','avatar-done','primary')+'</div>';break}
@@ -156,6 +185,10 @@ async function submit(e){
  if(e.target.id!=='bb-auth-form')return;e.preventDefault();if(busy)return;
  const email=panel.querySelector('#bb-email')?.value.trim(),pw=panel.querySelector('#bb-password')?.value;const which=view;lock(true);
  try{
+  if(which==='owner-auth'){
+   await unlockOwner(pw);
+   const field=panel.querySelector('#bb-password');if(field)field.value='';lock(false);close();document.getElementById('adminOpen')?.click();return
+  }
   if(which==='login'){const a=await request('/auth/v1/token?grant_type=password','POST',{email,password:pw});await afterLogin(a)}
   else if(which==='register'){const a=await request('/auth/v1/signup?redirect_to='+encodeURIComponent(CONFIG.redirect),'POST',{email,password:pw});if(a?.access_token)await afterLogin(a);else{view='confirm';render()}}
   else if(which==='reset'){await request('/auth/v1/recover?redirect_to='+encodeURIComponent(CONFIG.redirect),'POST',{email});view='login';render();message('If the account exists, a password recovery link will be sent.')}
@@ -163,6 +196,12 @@ async function submit(e){
  }catch(e){if(which==='login'||which==='register'){if(!uid){remove(AUTH,sessionStore);session=null;draft=null;view=which;render()}}message(e.message||'Unable to connect. Please try again.')}finally{const f=panel.querySelector('#bb-password');if(f)f.value='';lock(false)}
 }
 const css=`
+/* Discreet crown next to the account name. Visible only after the backend confirms ownership. */
+#adminOpen.bb-owner-glyph{font-size:0!important;min-width:33px;width:33px;height:35px;padding:0!important;display:inline-flex;align-items:center;justify-content:center;border-color:#766b45;color:#eed28a;flex-shrink:0}
+#adminOpen.bb-owner-glyph[hidden]{display:none!important}
+#adminOpen.bb-owner-glyph::before{content:'♛';font-size:18px;line-height:1}
+#adminOpen.bb-owner-glyph:hover,#adminOpen.bb-owner-glyph:focus-visible{border-color:#ffe2a2;background:#453c29}
+
 #accountPanel .bb-card{max-width:740px;width:min(94%,740px);max-height:94%;overflow:auto;padding:18px;border:1px solid #486679;border-radius:18px;background:linear-gradient(145deg,#192a37,#101c27);box-shadow:0 20px 80px #0008}#accountPanel .bb-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}#accountPanel h2{margin:0;color:#f5e6bb}#accountPanel h3{margin:10px 0 4px;color:#e8f0f4;font-size:20px}#accountPanel p{color:#afc3cf;line-height:1.45;font-size:13px;margin:6px 0 12px}#accountPanel h4{font-size:18px;margin:16px 0 12px}#accountPanel .bb-identity{padding:14px;display:grid;gap:5px;background:#172c3b;border:1px solid #426777;border-radius:10px;margin-bottom:14px}#accountPanel .bb-identity b{color:#79e5d0;font-size:21px}#accountPanel .bb-identity span{font-size:12px;color:#a7bdc8}#accountPanel .bb-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}#accountPanel .bb-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;margin:12px 0}#accountPanel .bb-options button{min-height:48px}#accountPanel button{white-space:normal}#accountPanel .bb-name{background:linear-gradient(#284d5e,#1c3444);border:1px solid #63c4c0;border-radius:8px;color:#dcfff9;font-size:17px;font-weight:800;cursor:pointer}#accountPanel .bb-progress{height:6px;background:#101b25;border-radius:8px;overflow:hidden}#accountPanel .bb-progress i{display:block;height:100%;background:#79e5d0}#accountPanel form{display:grid;gap:12px;margin:12px 0}#accountPanel form label{display:grid;gap:5px;color:#b9d0dc;font-weight:700}#accountPanel input{padding:12px;background:#0b1b28;color:#e6f4ff;border:1px solid #4c697e;border-radius:8px;width:100%;font-size:16px}#accountPanel .bb-avatar-grid{display:grid;grid-template-columns:minmax(125px,1fr) minmax(190px,1.25fr);gap:14px;align-items:center}#accountPanel .bb-preview{background:radial-gradient(ellipse,#3b5358,#152734);border:1px solid #486275;border-radius:14px;padding:5px;text-align:center}#accountPanel #bb-avatar-preview{position:static!important;width:100%;height:auto;max-height:240px;object-fit:contain}#accountPanel .bb-custom{display:grid;gap:6px}#accountPanel .bb-choice label{font-size:12px;color:#adc4ce;margin-bottom:3px;display:block}#accountPanel .bb-choice>div{display:flex;align-items:center;gap:7px}#accountPanel .bb-choice strong{text-align:center;flex:1;font-size:14px}#accountPanel .bb-choice button{min-width:38px;padding:8px 10px}#bb-message{color:#ffd36d;line-height:1.5;font-weight:700;margin-top:12px;min-height:18px;font-size:12px}#accountPanel .bb-note{background:#243647;border:1px solid #465e6b;padding:10px;border-radius:8px}#bb-account-state{font-size:11px;color:#97cad1;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#bb-profile-name{font-weight:900;color:#80e8ce;font-size:12px;overflow-wrap:anywhere}#avatarCustomize{margin-top:5px} @media(max-width:520px){#accountPanel .bb-card{width:96%;padding:12px}#accountPanel .bb-avatar-grid{grid-template-columns:1fr}#accountPanel #bb-avatar-preview{max-height:135px;width:125px}#accountPanel .bb-custom{grid-template-columns:1fr 1fr}#accountPanel .bb-choice button{min-width:30px;padding:7px}#accountPanel .bb-choice strong{font-size:12px}}
 `;
 function open(which='home',force=false){if(!panel||(!force&&!bridge.canOpen()))return;bridge.open();panel.hidden=false;view=which;if(which==='avatar')startAvatar();else render()}
@@ -177,8 +216,8 @@ async function checkRedirect(){
 }
 function init(b){
  bridge=b;const style=document.createElement('style');style.textContent=css;document.head.appendChild(style);panel=document.createElement('section');panel.id='accountPanel';panel.className='dialog';panel.hidden=true;panel.innerHTML='<div class="bb-card"><div class="bb-head"><h2>PLAYER ACCOUNT</h2><button id="accountClose" class="btn" type="button">CLOSE</button></div><div id="bb-body"></div><div id="bb-message" role="status"></div></div>';document.querySelector('#stage').appendChild(panel);
- panel.addEventListener('click',e=>{const btn=e.target.closest('button[data-action]');if(btn)runAction(btn.dataset.action);else if(e.target.id==='accountClose')close()});panel.addEventListener('submit',submit);refreshLabel();
+ panel.addEventListener('click',e=>{const btn=e.target.closest('button[data-action]');if(btn)runAction(btn.dataset.action);else if(e.target.id==='accountClose')close()});panel.addEventListener('submit',submit);installOwnerButton();refreshLabel();
  if(configured()){if(/(?:access_token|error)=/.test(location.hash))checkRedirect();else boot();window.addEventListener('online',()=>boot());document.addEventListener('visibilitychange',()=>{if(document.hidden)syncNow();else if(bridge.canOpen())boot()})}
 }
-window.ArenaAccounts={storage,avatar,appearance,name,init,open,close,isOpen:()=>!!panel&&!panel.hidden,configured,signedIn:()=>!!uid,ownerAllowed:()=>!!uid&&owner,sessionActive:()=>!!session,save:syncNow};
+window.ArenaAccounts={storage,avatar,appearance,name,init,open,close,isOpen:()=>!!panel&&!panel.hidden,configured,signedIn:()=>!!uid,ownerAllowed:()=>!!uid&&owner&&ownerUnlocked,sessionActive:()=>!!session,save:syncNow};
 })();
