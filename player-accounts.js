@@ -219,5 +219,6 @@ function init(b){
  panel.addEventListener('click',e=>{const btn=e.target.closest('button[data-action]');if(btn)runAction(btn.dataset.action);else if(e.target.id==='accountClose')close()});panel.addEventListener('submit',submit);installOwnerButton();refreshLabel();
  if(configured()){if(/(?:access_token|error)=/.test(location.hash))checkRedirect();else boot();window.addEventListener('online',()=>boot());document.addEventListener('visibilitychange',()=>{if(document.hidden)syncNow();else if(bridge.canOpen())boot()})}
 }
-window.ArenaAccounts={storage,avatar,appearance,name,init,open,close,isOpen:()=>!!panel&&!panel.hidden,configured,signedIn:()=>!!uid,ownerAllowed:()=>!!uid&&owner&&ownerUnlocked,sessionActive:()=>!!session,save:syncNow};
+async function friendRoom(action,code="",state={}){if(!uid||!session)throw apiError("Sign in to play with friends.");return rpc("arena_friend_room",{p_action:action,p_code:code,p_state:state})}
+window.ArenaAccounts={friendRoom,storage,avatar,appearance,name,init,open,close,isOpen:()=>!!panel&&!panel.hidden,configured,signedIn:()=>!!uid,ownerAllowed:()=>!!uid&&owner&&ownerUnlocked,sessionActive:()=>!!session,save:syncNow};
 })();
