@@ -235,7 +235,9 @@ function init(b){
  panel.addEventListener('click',e=>{const btn=e.target.closest('button[data-action]');if(btn)runAction(btn.dataset.action);else if(e.target.id==='accountClose')close()});panel.addEventListener('submit',submit);installOwnerButton();refreshLabel();
  if(configured()){if(/(?:access_token|error)=/.test(location.hash))checkRedirect();else boot();window.addEventListener('online',()=>boot());document.addEventListener('visibilitychange',()=>{if(document.hidden)syncNow();else if(bridge.canOpen())boot()})}
 }
-async function friendRoom(action,code="",state={}){if(!uid||!session)throw apiError("Sign in to play with friends.");return rpc("arena_friend_room",{p_action:action,p_code:code,p_state:state})}
+let casualRoomKey='';
+function casualKey(){if(!casualRoomKey){const bytes=new Uint8Array(32);const c=globalThis.crypto;if(!c?.getRandomValues)throw apiError('Secure browser required for online play.');c.getRandomValues(bytes);casualRoomKey=Array.from(bytes,v=>v.toString(16).padStart(2,'0')).join('')}return casualRoomKey}
+async function friendRoom(action,code="",state={}){const access=uid&&session?await token():null;return request('/rest/v1/rpc/arena_casual_room','POST',{p_action:action,p_code:code,p_state:state,p_key:casualKey()},access)}
 window.ArenaAccounts={friendRoom,storage,avatar,appearance,name,init,open,close,requestOwner,isOpen:()=>!!panel&&!panel.hidden,configured,signedIn:()=>!!uid,ownerAllowed:()=>!!uid&&owner&&ownerUnlocked,sessionActive:()=>!!session,save:syncNow};
 })();
 
