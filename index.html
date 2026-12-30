@@ -1399,4 +1399,18 @@ document.documentElement.style.setProperty("--arena-inline-art-2","url(media/lob
 <script defer src="arena-engine-v188.js"></script>
 <script defer src="duel-air-mobile-v2.js"></script>
 
+<script id="arena-direct-duel">
+(function(){
+  const url=new URL(window.location.href);
+  if(url.searchParams.get('duel')!=='1'||url.searchParams.has('room'))return;
+  // Matchmake through the existing guest-friendly 1v1 flow; retain all game gates.
+  document.addEventListener('DOMContentLoaded',function(){
+    if(!window.ArenaEngineReady)return;
+    const button=document.getElementById('friendDuelOpen');
+    const menu=document.getElementById('menu');
+    const panel=document.getElementById('friendPanel');
+    if(button&&menu&&!menu.hidden&&panel?.hidden&&!button.disabled)button.click();
+  },{once:true});
+})();
+</script>
 </body></html>
