@@ -16,8 +16,8 @@
 <section class="player" id="player" aria-label="Ceremony video player">
 <div class="screen"><canvas id="tribeScene" width="960" height="480" aria-label="Animated visions from the rainforest ceremony"></canvas><div id="startOverlay"><button id="bigPlay" class="playBig">▶ Watch visions</button></div></div>
 <div class="controls">
-<div class="sceneinfo"><span id="tribeTime">LOADING VISIONS</span><span class="clock" id="clock">0:10 / 2:18</span></div>
-<div class="seek"><input id="seek" type="range" min="0" max="138" step=".01" value="10" aria-label="Playback position"></div>
+<div class="sceneinfo"><span id="tribeTime">LOADING VISIONS</span><span class="clock" id="clock">0:10 / 1:48</span></div>
+<div class="seek"><input id="seek" type="range" min="0" max="108" step=".01" value="10" aria-label="Playback position"></div>
 <div class="row"><button class="primary" id="play" aria-label="Play or pause">▶ Play</button><button id="intro">↶ Full ceremony</button><button id="mute" aria-pressed="false">♪ Sound on</button><button id="full">⛶ Fullscreen</button><div class="spacer"></div><select class="chapter" id="chapter" aria-label="Jump to a vision"></select></div>
 </div>
 </section>
@@ -28,11 +28,11 @@ const $=id=>document.getElementById(id),clamp=(n,a,b)=>Math.max(a,Math.min(b,n))
 const lite=()=>navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4;
 let tribeModal={kind:'ceremony',t:10},tribeMusic=null;
 function tribeAudioSync(){}function tribeAudioStop(){}function tribeRender(){}
-const TRIBE_CEREMONY_END=10,TRIBE_ANIMALS_END=22,TRIBE_VISIONS_END=138;
-const TRIBE_SCENES=[[0,10,'CEREMONY','A gathering beneath the stars'],[10,16,'JAGUAR VISION','The golden guardian of the rainforest'],[16,22,'PANTHER VISION','The black panther in the moonlit forest'],[22,32,'SERPENT VISION','The luminous serpent of the canopy'],[32,42,'FOREST ELDER','The shaman and the living rainforest'],[42,72,'THROUGH THE UNIVERSE','Flying past planets and stars'],[72,82,'BLACK HOLE','Spinning into the unknown'],[82,84,'HINDU DEITIES','Visions of Hindu deities'],[84,86,'JESUS','Jesus smiles beside water and wine'],[86,88,'PYRAMIDS','The pyramids of ancient Egypt'],[88,90,'EGYPTIAN DEITIES','Visions of ancient Egyptian deities'],[90,120,'KALEIDOSCOPE','A universe of geometric colour'],[120,130,'STARSHIP','Five little engineers repair the traveller'],[130,138,'THE CIRCLE OF LIFE','A lifetime passes in the rainforest']];
+const TRIBE_CEREMONY_END=10,TRIBE_ANIMALS_END=22,TRIBE_VISIONS_END=108;
+const TRIBE_SCENES=[[0,10,'CEREMONY','A gathering beneath the stars'],[10,16,'JAGUAR VISION','The golden guardian of the rainforest'],[16,22,'PANTHER VISION','The black panther in the moonlit forest'],[22,32,'SERPENT VISION','The luminous serpent of the canopy'],[32,42,'FOREST ELDER','The shaman and the living rainforest'],[42,57,'THROUGH THE UNIVERSE','Flying past planets and stars'],[57,67,'BLACK HOLE','Spinning into the unknown'],[67,69,'HINDU DEITIES','Visions of Hindu deities'],[69,71,'JESUS','Jesus smiles beside water and wine'],[71,73,'PYRAMIDS','The pyramids of ancient Egypt'],[73,75,'EGYPTIAN DEITIES','Visions of ancient Egyptian deities'],[75,90,'KALEIDOSCOPE','A universe of geometric colour'],[90,100,'STARSHIP','Five little engineers repair the traveller'],[100,108,'THE CIRCLE OF LIFE','A lifetime passes in the rainforest']];
 // Original illustrated vision plates. Only decode three small JPEG atlases when the forest quest is opened.
-const tribeArtImages={cats:null,elders:null,life:null};
-const tribeArtSources={cats:'forest-cat-visions-v154.jpg',elders:'forest-elder-visions-v154.jpg',life:'forest-life-visions-v154.jpg'};
+const tribeArtImages={cats:null,elders:null,life:null,extra:null};
+const tribeArtSources={cats:'forest-cat-visions-v154.jpg',elders:'forest-elder-visions-v154.jpg',life:'forest-life-visions-v154.jpg',extra:'forest-sacred-visions-v155.jpg'};
 let tribeArtBlendCanvas=null;
 function tribeArtPreload(){
  if(typeof Image==='undefined')return;
@@ -65,7 +65,7 @@ function tribeArtPlate(g,w,h,im,index,t,warp,group){
  g.restore();
 }
 function tribeArtVision(g,w,h,t,scene){
- const group=scene<=2?'cats':scene<=4?'elders':'life',start=group==='cats'?10:group==='elders'?22:130,duration=group==='cats'?12:group==='elders'?20:8;
+ const group=scene<=2?'cats':scene<=4?'elders':'life',start=group==='cats'?10:group==='elders'?22:TRIBE_SCENES[13][0],duration=group==='cats'?12:group==='elders'?20:8;
  const im=tribeArtImages[group];if(!tribeArtDimensions(im))return false;
  const elapsed=clamp(t-start,0,duration),sample=tribeArtSample(elapsed,duration/6);
  g.save();g.globalAlpha=1;g.globalCompositeOperation='source-over';g.fillStyle='#102518';g.fillRect(0,0,w,h);
@@ -97,6 +97,48 @@ function tribeArtVision(g,w,h,t,scene){
  if(group==='life'&&elapsed>duration-.68){g.fillStyle='rgba(13,24,19,'+clamp((elapsed-duration+.68)/.68,0,1)+')';g.fillRect(0,0,w,h)}
  g.restore();return true;
 }
+
+function tribeSacredVision(g,w,h,t,scene){
+ const im=tribeArtImages.extra;if(!tribeArtDimensions(im))return false;
+ const tile={7:0,8:1,10:2,12:3}[scene],u=t-TRIBE_SCENES[scene][0],aw=im.naturalWidth||im.width,ah=im.naturalHeight||im.height;
+ const sx=(tile%2)*aw/2+2,sy=Math.floor(tile/2)*ah/2+2,sw=aw/2-4,sh=ah/2-4;
+ const scale=Math.max(w/(sw*1.18),h/sh)*(1.018+.018*Math.sin(u*.7)),dw=sw*scale*1.18,dh=sh*scale;
+ g.save();g.fillStyle='#101527';g.fillRect(0,0,w,h);
+ g.drawImage(im,sx,sy,sw,sh,(w-dw)/2+Math.sin(u*.45)*w*.006,(h-dh)/2,dw,dh);
+ // Gentle golden light and moving motes; keep faces and the patient's body unobscured.
+ const heal=scene===12;g.globalCompositeOperation='screen';
+ const cx=heal?w*.54:w*.47,cy=heal?h*.58:h*.36;
+ const glow=g.createRadialGradient(cx,cy,0,cx,cy,Math.max(w,h)*.36);glow.addColorStop(0,heal?'rgba(98,215,255,.16)':'rgba(255,198,91,.12)');glow.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=glow;g.fillRect(0,0,w,h);
+ for(let i=0;i<36;i++){const x=((i*137.51+u*(4+i%3)*3)%960)/960*w,y=((i*59.83-u*18+480*10)%480)/480*h;g.fillStyle=heal?'rgba(159,247,255,.48)':'rgba(255,232,160,.46)';g.beginPath();g.arc(x,y,(.5+i%3*.35)*w/960,0,Math.PI*2);g.fill()}
+ if(heal){for(let i=0;i<3;i++){g.strokeStyle='rgba(125,236,255,'+(.13+.07*Math.sin(u*2+i))+')';g.lineWidth=w*.0017;g.beginPath();g.ellipse(cx,cy,w*(.23+i*.065),h*(.042+i*.029),-.13+Math.sin(u*.8+i)*.045,0,Math.PI*2);g.stroke()}}
+ g.restore();return true;
+}
+function tribePyramidVision(g,t){
+ const u=clamp(t/2,0,1),p=sideSmoothVision(u),sky=g.createLinearGradient(0,0,0,480);
+ sky.addColorStop(0,'rgb('+Math.round(26+75*p)+','+Math.round(34+77*p)+','+Math.round(75+74*p)+')');sky.addColorStop(.60,'#e5a06a');sky.addColorStop(.79,'#ffdb96');sky.addColorStop(1,'#9a6842');g.fillStyle=sky;g.fillRect(0,0,960,480);
+ const x=680,y=323-148*p,r=36+10*p,sun=g.createRadialGradient(x,y,r*.15,x,y,r*4.6);sun.addColorStop(0,'rgba(255,247,194,.99)');sun.addColorStop(.22,'rgba(255,192,77,.52)');sun.addColorStop(1,'rgba(255,164,64,0)');g.fillStyle=sun;g.fillRect(0,0,960,480);g.fillStyle='#fff1bc';g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill();
+ const poly=(pts,col)=>{g.fillStyle=col;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};
+ poly([[0,329],[105,318],[230,328],[410,311],[600,318],[783,308],[960,325],[960,480],[0,480]],'#ba8858');
+ poly([[0,389],[220,366],[380,378],[590,385],[730,355],[960,368],[960,480],[0,480]],'#c99a66');
+ function pyramid(cx,base,r,h,k){
+  const apex=[cx,base-h],left=[cx-r,base],ridge=[cx+r*.16,base+16],right=[cx+r*.83,base-10];
+  poly([[cx-r,base],[cx+r*.85,base],[cx+r*1.5,base+23],[cx+r*.24,base+35]],'rgba(79,45,29,.29)');
+  for(const [a,b,light] of [[left,ridge,false],[ridge,right,true]]){
+   const color=light?k?'#d2a174':'#e1b584':k?'#886449':'#a67850';
+   poly([a,apex,b],color);g.save();g.beginPath();g.moveTo(...a);g.lineTo(...apex);g.lineTo(...b);g.closePath();g.clip();
+   for(let j=1;j<Math.ceil(h/6);j++){
+    const v=j*6/h,yy=apex[1]+j*6,x0=apex[0]+(a[0]-apex[0])*v,x1=apex[0]+(b[0]-apex[0])*v;
+    g.strokeStyle=light?'rgba(96,57,33,.31)':'rgba(49,32,27,.41)';g.lineWidth=.8;g.beginPath();g.moveTo(x0,yy);g.lineTo(x1,yy+(b[1]-a[1])*v);g.stroke();
+    for(let xx=x0+((j%2)*5);xx<x1;xx+=10+k*1.5){g.beginPath();g.moveTo(xx,yy);g.lineTo(xx+1,yy+6);g.stroke()}
+   }
+   g.restore();
+  }
+ }
+ // Back-to-front depth: the right-hand pyramid is clearly behind the middle.
+ pyramid(785,338,132,145,2);pyramid(585,361,180,224,1);pyramid(316,397,191,207,0);
+ for(let i=0;i<140;i++){let x=(i*83.71)%960,y=407+(i*47.89)%73;g.strokeStyle=i%2?'rgba(91,62,37,.14)':'rgba(250,219,155,.21)';g.beginPath();g.moveTo(x,y);g.lineTo(x+6+i%19,y+.6);g.stroke()}
+}
+function sideSmoothVision(x){return x*x*(3-2*x)}
 
 function tribeSceneAt(t){return TRIBE_SCENES.findIndex(q=>t>=q[0]&&t<q[1])<0?TRIBE_SCENES.length-1:TRIBE_SCENES.findIndex(q=>t>=q[0]&&t<q[1])}
 // Original canvas dream scenes. Render in a stable 960x480 coordinate space; no strobing.
@@ -190,6 +232,8 @@ function tribeRingedPlanet(g,x,y,r,hue,ring=false){
 }
 function tribeVisionDraw(g,w,h,t,scene){
  if((scene===3||scene===4||scene===13)&&tribeArtVision(g,w,h,t,scene))return;
+ if([7,8,10,12].includes(scene)&&tribeSacredVision(g,w,h,t,scene))return;
+ if(scene===9){g.save();g.scale(w/960,h/480);tribePyramidVision(g,t-TRIBE_SCENES[9][0]);g.restore();return}
  const s=t-TRIBE_SCENES[scene][0],tau=Math.PI*2,C=480,D=218;
  if(scene===3||scene===4||scene===12){g.save();g.scale(w/960,h/480);tribeDreamArt(g,s,scene===3?'snake':scene===4?'shaman':'elf');g.restore();return}
  const visionKind={5:2,6:3,7:5,8:6,9:7,10:8,11:9,13:4};scene=visionKind[scene];
@@ -382,7 +426,7 @@ const audio=new Audio('forest-ceremony-v3.mp3');audio.loop=true;audio.volume=.46
 let t=10,playing=false,muted=false,last=0,frame=0,ready=false,sceneIndex=-1;
 function fmt(n){n=Math.floor(n);return Math.floor(n/60)+':'+String(n%60).padStart(2,'0')}
 for(let i=0;i<TRIBE_SCENES.length;i++){const [start,,name]=TRIBE_SCENES[i];const opt=document.createElement('option');opt.value=i;opt.textContent=fmt(start)+' · '+name.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase());$('chapter').appendChild(opt)}
-const dawnOpt=document.createElement('option');dawnOpt.value=TRIBE_SCENES.length;dawnOpt.textContent='2:18 · A new morning';$('chapter').appendChild(dawnOpt);
+const dawnOpt=document.createElement('option');dawnOpt.value=TRIBE_SCENES.length;dawnOpt.textContent='1:48 · A new morning';$('chapter').appendChild(dawnOpt);
 function render(){
  tribeModal.t=t;tribeModal.kind=t>=TRIBE_VISIONS_END?'dawn':'ceremony';tribeModalDraw(0);
  $('clock').textContent=fmt(t)+' / '+fmt(TRIBE_VISIONS_END);
