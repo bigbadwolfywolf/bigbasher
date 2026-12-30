@@ -75,17 +75,22 @@ async function unlockOwner(password){
  if(result?.ok!==true){ownerUnlocked=false;if(result?.reason==='not_owner'){owner=false;refreshLabel()}throw apiError(result?.reason==='locked'?'Too many attempts. Try again in 10 minutes.':result?.reason==='not_configured'?'Admin password not configured.':'Incorrect admin password.')}
  ownerUnlocked=true;refreshLabel();return true
 }
-function lockOwner(){ownerUnlocked=false}
+function lockOwner(){ownerUnlocked=false;refreshLabel()}
+function requestOwner(){
+ if(!uid||!owner){accountNotice('Owner access requires the authorised signed-in account.');return false}
+ if(busy){accountNotice('Please wait for the current account request.');return false}
+ if(!ownerUnlocked)return open('owner-auth');
+ if(panel&&!panel.hidden)close();
+ if(!bridge.canOpen()&&!bridge.prepareOpen?.('owner-auth')&&!bridge.canOpenOwnerInGame?.()){accountNotice('Close the current activity before opening Owner Powers.');return false}
+ if(bridge.openOwnerPanel?.()===false){accountNotice('Owner Powers are unavailable in this activity. Return to the lobby and try again.');return false}
+ return true
+}
 function installOwnerButton(){
  if(!configured())return;
  const admin=document.getElementById('adminOpen'),profile=document.getElementById('accountOpen');
  if(!admin||!profile)return;
  profile.after(admin);admin.classList.add('bb-owner-glyph');admin.title='Owner powers';admin.setAttribute('aria-label','Unlock owner powers');
- admin.addEventListener('click',e=>{
-   if(uid&&owner&&ownerUnlocked)return; // existing game panel handler now runs
-   e.preventDefault();e.stopImmediatePropagation();
-   if(uid&&owner&&bridge.canOpen())open('owner-auth');
- },true);
+ admin.addEventListener('click',e=>{e.preventDefault();e.stopImmediatePropagation();requestOwner()},true);
  document.getElementById('logout')?.addEventListener('click',lockOwner,true);
 }
 async function afterLogin(data){
@@ -129,12 +134,12 @@ function button(label,action,cls='btn',disabled=false){return '<button type="but
 function message(s){const e=panel?.querySelector('#bb-message');if(e)e.textContent=s}
 function lock(v){busy=v;const el=panel?.querySelector('#bb-body');if(el)for(const b of el.querySelectorAll('button,input')){if(v&&!b.disabled){b.dataset.bbLock='1';b.disabled=true}else if(!v&&b.dataset.bbLock){delete b.dataset.bbLock;b.disabled=false}}const close=panel?.querySelector('#accountClose');if(close)close.disabled=v}
 function header(t,sub=''){return '<h3>'+esc(t)+'</h3>'+(sub?'<p>'+esc(sub)+'</p>':'')}
-function authForm(kind){const sign=kind==='register',reset=kind==='reset';return header(sign?'Create your online account':reset?'Reset password':'Sign in','Use a private email address. Children should ask a parent or guardian first.')+'<form id="bb-auth-form"><label>Email address<input id="bb-email" type="email" autocomplete="email" required maxlength="254"></label>'+(!reset?'<label>Password<input id="bb-password" type="password" autocomplete="'+(sign?'new-password':'current-password')+'" required minlength="8" maxlength="128" placeholder="8 or more characters"></label>':'')+'<button class="primary '+(sign?'bb-auth-join':'bb-auth-signin')+'" type="submit">'+(sign?'SIGN UP FREE · £1,000':reset?'SEND RECOVERY EMAIL':'SIGN IN')+'</button></form>'+button('BACK','home')+(!sign&&!reset?button('FORGOT PASSWORD','reset'):'')}
+function authForm(kind){const sign=kind==='register',reset=kind==='reset';return header(sign?'Create your online account':reset?'Reset password':'Sign in','Use a private email address. Children should ask a parent or guardian first.')+(!reset?'<div class="bb-auth-switch" role="group" aria-label="Account mode">'+button(sign?'ALREADY HAVE AN ACCOUNT? SIGN IN':'NEW PLAYER? SIGN UP FREE · £1,000',sign?'login':'register',sign?'bb-auth-signin':'bb-auth-join')+'</div>':'')+'<form id="bb-auth-form"><label>Email address<input id="bb-email" type="email" autocomplete="email" required maxlength="254"></label>'+(!reset?'<label>Password<input id="bb-password" type="password" autocomplete="'+(sign?'new-password':'current-password')+'" required minlength="8" maxlength="128" placeholder="8 or more characters"></label>':'')+'<button class="primary '+(sign?'bb-auth-join':'bb-auth-signin')+'" type="submit">'+(sign?'SIGN UP FREE · £1,000':reset?'SEND RECOVERY EMAIL':'SIGN IN')+'</button></form>'+button('BACK','home')+(!sign&&!reset?button('FORGOT PASSWORD','reset'):'')}
 function render(){
  if(!panel)return;const body=panel.querySelector('#bb-body');let html='';
  switch(view){
  case 'home':
-  html=header(uid?'Your player profile':'Play your way',uid?'Progress is separate for each online account.':'Free online accounts preserve your avatar, dog, scores and Academy progress. New accounts get £1,000 in-game cash. Guests can always play.')+'<div class="bb-identity"><b>'+esc(name())+'</b><span>'+esc(status)+'</span></div><div class="bb-actions">'+button('CUSTOMISE AVATAR','avatar','primary')+(uid?button('SAVE NOW','sync'):button('CHOOSE GUEST NAME','guest'))+(uid?button('SIGN OUT','logout'):button('SIGN IN','login','bb-auth-signin primary',!configured()))+(uid?button('DELETE ACCOUNT','delete'):button('SIGN UP FREE · £1,000','register','bb-auth-join primary',!configured()))+'</div>'+(!configured()?'<p class="bb-note">Online accounts will be available once the game owner connects the database. Guest progress stays on this browser.</p>':'')+(session&&!uid?button('FINISH ACCOUNT SETUP','continue')+button('SIGN OUT','logout'):'')+(conflict?button('RESOLVE SAVE CONFLICT','conflict','primary'):'')+(!uid?'<div class="bb-actions">'+button('PLAY AS GUEST','close','primary')+'</div>':'');break;
+  html=header(uid?'Your player profile':'Play your way',uid?'Progress is separate for each online account.':'Free online accounts preserve your avatar, dog, scores and Academy progress. New accounts get £1,000 in-game cash. Guests can always play.')+'<div class="bb-identity"><b>'+esc(name())+'</b><span>'+esc(status)+'</span></div><div class="bb-actions">'+button('CUSTOMISE AVATAR','avatar','primary')+(uid?button('SAVE NOW','sync'):button('CHOOSE GUEST NAME','guest'))+(uid?button('SIGN OUT','logout'):button('SIGN IN','login','bb-auth-signin primary',!configured()))+(uid?button('DELETE ACCOUNT','delete'):button('SIGN UP FREE · £1,000','register','bb-auth-join primary',!configured()))+(uid&&owner?button('♛ OWNER POWERS','owner','primary'):'')+'</div>'+(!configured()?'<p class="bb-note">Online accounts will be available once the game owner connects the database. Guest progress stays on this browser.</p>':'')+(session&&!uid?button('FINISH ACCOUNT SETUP','continue')+button('SIGN OUT','logout'):'')+(conflict?button('RESOLVE SAVE CONFLICT','conflict','primary'):'')+(!uid?'<div class="bb-actions">'+button('PLAY AS GUEST','close','primary')+'</div>':'');break;
  case 'login':case 'register':case 'reset':html=authForm(view);break;
  case 'owner-auth':html=header('Owner access','Enter the separate owner password. Your ordinary account password is not used here. God Mode stays unlocked until you lock it, sign out or reload.')+'<form id="bb-auth-form"><label>Admin password<input id="bb-password" type="password" required maxlength="72" autocomplete="off"></label><button class="primary" type="submit">UNLOCK OWNER POWERS</button></form>'+button('CANCEL','home');break;
  case 'questions':{const i=draft.answers.length,q=questions[i];html=header('Create your player name','Question '+(i+1)+' of 3 · Game preferences only. Answers are discarded when the names are generated.')+'<div class="bb-progress"><i style="width:'+((i+1)*100/3)+'%"></i></div><h4>'+esc(q.q)+'</h4><div class="bb-options">'+q.o.map((o,j)=>button(o,'answer:'+j)).join('')+'</div>';break}
@@ -153,6 +158,7 @@ async function runAction(action){
  if(busy)return;const [cmd,arg]=action.split(':');
  if(['home','login','register','reset','delete'].includes(cmd)){draft=null;view=cmd;render();return}
  if(cmd==='close'){close();return}
+ if(cmd==='owner'){requestOwner();return}
  if(cmd==='guest'){startNames('guest');return}
  if(cmd==='avatar'){startAvatar();return}
  if(cmd==='answer'){answerQuestion(Number(arg));return}
@@ -180,7 +186,7 @@ async function submit(e){
  try{
   if(which==='owner-auth'){
    await unlockOwner(pw);
-   const field=panel.querySelector('#bb-password');if(field)field.value='';lock(false);close();document.getElementById('adminOpen')?.click();return
+   const field=panel.querySelector('#bb-password');if(field)field.value='';lock(false);close();requestOwner();return
   }
   if(which==='login'){const a=await request('/auth/v1/token?grant_type=password','POST',{email,password:pw});await afterLogin(a)}
   else if(which==='register'){const a=await request('/auth/v1/signup?redirect_to='+encodeURIComponent(CONFIG.redirect),'POST',{email,password:pw});if(a?.access_token)await afterLogin(a);else{view='confirm';render()}}
@@ -189,6 +195,11 @@ async function submit(e){
  }catch(e){if(which==='login'||which==='register'){if(!uid){remove(AUTH,sessionStore);session=null;draft=null;view=which;render()}}message(e.message||'Unable to connect. Please try again.')}finally{const f=panel.querySelector('#bb-password');if(f)f.value='';lock(false)}
 }
 const css=`
+#accountPanel .bb-auth-switch{margin:8px 0 12px}
+#accountPanel .bb-auth-switch button{width:100%;min-height:44px;padding:8px 10px;border-radius:9px;white-space:normal;touch-action:manipulation;cursor:pointer}
+#accountPanel .bb-card{overscroll-behavior:contain}
+@media(max-width:650px){#accountPanel .bb-card{max-height:100%;padding:14px}#accountPanel .bb-auth-switch button{font-size:13px}#accountPanel .bb-head h2{font-size:clamp(19px,5vw,25px)}}
+
 /* Discreet crown next to the account name. Visible only after the backend confirms ownership. */
 #adminOpen.bb-owner-glyph{font-size:0!important;min-width:33px;width:33px;height:35px;padding:0!important;display:inline-flex;align-items:center;justify-content:center;border-color:#766b45;color:#eed28a;flex-shrink:0}
 #accountPanel .bb-auth-join{background:linear-gradient(#ffe166,#ffad17)!important;color:#211601!important;border-bottom:4px solid #67470b!important;font-weight:950}#accountPanel .bb-auth-signin{background:linear-gradient(#72f4dd,#28c7bc)!important;color:#082a30!important;border-bottom:4px solid #126862!important;font-weight:950}#adminOpen.bb-owner-glyph[hidden]{display:none!important}
@@ -197,7 +208,19 @@ const css=`
 
 #accountPanel .bb-card{max-width:740px;width:min(94%,740px);max-height:94%;overflow:auto;padding:18px;border:1px solid #486679;border-radius:18px;background:linear-gradient(145deg,#192a37,#101c27);box-shadow:0 20px 80px #0008}#accountPanel .bb-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}#accountPanel h2{margin:0;color:#f5e6bb}#accountPanel h3{margin:10px 0 4px;color:#e8f0f4;font-size:20px}#accountPanel p{color:#afc3cf;line-height:1.45;font-size:13px;margin:6px 0 12px}#accountPanel h4{font-size:18px;margin:16px 0 12px}#accountPanel .bb-identity{padding:14px;display:grid;gap:5px;background:#172c3b;border:1px solid #426777;border-radius:10px;margin-bottom:14px}#accountPanel .bb-identity b{color:#79e5d0;font-size:21px}#accountPanel .bb-identity span{font-size:12px;color:#a7bdc8}#accountPanel .bb-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}#accountPanel .bb-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;margin:12px 0}#accountPanel .bb-options button{min-height:48px}#accountPanel button{white-space:normal}#accountPanel .bb-name{background:linear-gradient(#284d5e,#1c3444);border:1px solid #63c4c0;border-radius:8px;color:#dcfff9;font-size:17px;font-weight:800;cursor:pointer}#accountPanel .bb-progress{height:6px;background:#101b25;border-radius:8px;overflow:hidden}#accountPanel .bb-progress i{display:block;height:100%;background:#79e5d0}#accountPanel form{display:grid;gap:12px;margin:12px 0}#accountPanel form label{display:grid;gap:5px;color:#b9d0dc;font-weight:700}#accountPanel input{padding:12px;background:#0b1b28;color:#e6f4ff;border:1px solid #4c697e;border-radius:8px;width:100%;font-size:16px}#accountPanel .bb-avatar-grid{display:grid;grid-template-columns:minmax(125px,1fr) minmax(190px,1.25fr);gap:14px;align-items:center}#accountPanel .bb-preview{background:radial-gradient(ellipse,#3b5358,#152734);border:1px solid #486275;border-radius:14px;padding:5px;text-align:center}#accountPanel #bb-avatar-preview{position:static!important;width:100%;height:auto;max-height:240px;object-fit:contain}#accountPanel .bb-custom{display:grid;gap:6px}#accountPanel .bb-choice label{font-size:12px;color:#adc4ce;margin-bottom:3px;display:block}#accountPanel .bb-choice>div{display:flex;align-items:center;gap:7px}#accountPanel .bb-choice strong{text-align:center;flex:1;font-size:14px}#accountPanel .bb-choice button{min-width:38px;padding:8px 10px}#bb-message{color:#ffd36d;line-height:1.5;font-weight:700;margin-top:12px;min-height:18px;font-size:12px}#accountPanel .bb-note{background:#243647;border:1px solid #465e6b;padding:10px;border-radius:8px}#bb-account-state{font-size:11px;color:#97cad1;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#bb-profile-name{font-weight:900;color:#80e8ce;font-size:12px;overflow-wrap:anywhere}#avatarCustomize{margin-top:5px} @media(max-width:520px){#accountPanel .bb-card{width:96%;padding:12px}#accountPanel .bb-avatar-grid{grid-template-columns:1fr}#accountPanel #bb-avatar-preview{max-height:135px;width:125px}#accountPanel .bb-custom{grid-template-columns:1fr 1fr}#accountPanel .bb-choice button{min-width:30px;padding:7px}#accountPanel .bb-choice strong{font-size:12px}}
 `;
-function open(which='home',force=false){if(!panel||(!force&&!bridge.canOpen()))return;bridge.open();panel.hidden=false;view=which;if(which==='avatar')startAvatar();else render()}
+function accountNotice(text){if(panel&&!panel.hidden)message(text);else bridge?.notice?.(text)}
+function open(which='home',force=false){
+ if(!panel)return false;
+ const alreadyOpen=!panel.hidden;
+ if(busy&&!force){accountNotice('Please wait for the current account request.');return false}
+ if(alreadyOpen&&view===which&&!force)return true;
+ if(!alreadyOpen){if(!force&&!bridge.canOpen()&&!bridge.prepareOpen?.(which)){accountNotice('Close the current activity, then open Player Account again.');return false}bridge.open();panel.hidden=false}
+ const email=alreadyOpen?panel.querySelector('#bb-email')?.value:'';
+ if(which==='owner-auth'&&(!uid||!owner)){accountNotice('Owner access is available only to the authorised owner account.');return false}
+ draft=null;view=which;if(which==='avatar')startAvatar();else render();
+ if(email&&['login','register','reset'].includes(which)){const field=panel.querySelector('#bb-email');if(field)field.value=email}
+ panel.querySelector('.bb-card')?.scrollTo?.(0,0);return true
+}
 function close(){if(busy||!panel||panel.hidden)return;draft=null;panel.hidden=true;view='home';bridge.close();if(session&&!uid){remove(AUTH,sessionStore);session=null;owner=false}refreshLabel()}
 async function checkRedirect(){
  if(!configured())return;const hash=new URLSearchParams(location.hash.slice(1));if(!hash.has('access_token')&&!hash.has('error'))return;
@@ -213,7 +236,7 @@ function init(b){
  if(configured()){if(/(?:access_token|error)=/.test(location.hash))checkRedirect();else boot();window.addEventListener('online',()=>boot());document.addEventListener('visibilitychange',()=>{if(document.hidden)syncNow();else if(bridge.canOpen())boot()})}
 }
 async function friendRoom(action,code="",state={}){if(!uid||!session)throw apiError("Sign in to play with friends.");return rpc("arena_friend_room",{p_action:action,p_code:code,p_state:state})}
-window.ArenaAccounts={friendRoom,storage,avatar,appearance,name,init,open,close,isOpen:()=>!!panel&&!panel.hidden,configured,signedIn:()=>!!uid,ownerAllowed:()=>!!uid&&owner&&ownerUnlocked,sessionActive:()=>!!session,save:syncNow};
+window.ArenaAccounts={friendRoom,storage,avatar,appearance,name,init,open,close,requestOwner,isOpen:()=>!!panel&&!panel.hidden,configured,signedIn:()=>!!uid,ownerAllowed:()=>!!uid&&owner&&ownerUnlocked,sessionActive:()=>!!session,save:syncNow};
 })();
 
 /* Zen Focus: calm observation practice. No reaction-time measurement. */
