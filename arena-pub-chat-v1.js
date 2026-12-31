@@ -138,7 +138,7 @@ function findSite(){
    pub.fences=[...segment(-R,-(R+gate)/2,.14,R-gate),...segment(-R,(R+gate)/2,.14,R-gate),...segment(R,0,.14,R*2),...segment(0,-R,R*2,.14),...segment(-(R+gate)/2,R,R-gate,.14),...segment((R+gate)/2,R,R-gate,.14),
     ...segment(-gate,R-0.64,.14,1.28),...segment(gate,R-0.64,.14,1.28),...segment(-R+.64,-gate,1.28,.14),...segment(-R+.64,gate,1.28,.14)];
   }
-  const actor=(dx,dz,a,i,offDuty=false)=>({x:x+dx*S*dir,y,z:z+dz*S*dir,yaw:a+(dir===-1?Math.PI:0),hp:3,walk:0,bbPubActor:true,offDuty,bbPubIndex:i});barman={...actor(0,-2.85,0,50),hp:99,bbBarman:true};patrons=jungle?[actor(-2.7,-.95,.5,0),actor(-1.65,-.72,-1.8,1),actor(2.65,-1.0,-.8,2),actor(1.55,-.65,1.8,3),actor(-2.9,.66,1.1,4),actor(-1.50,.75,-1.4,5),actor(.32,-1.05,.45,6,true),actor(.88,-.52,-2.2,7,true)]:[actor(-2.2,.25,1,0),actor(2.2,.25,-1,1),actor(1.6,1.9,3,2)];break;
+  const actor=(dx,dz,a,i,offDuty=false)=>({x:x+dx*S*dir,y,z:z+dz*S*dir,yaw:a+(dir===-1?Math.PI:0),hp:3,walk:0,bbPubActor:true,offDuty,bbPubIndex:i});const tableSeats=jungle?[[-3.14,-.02,Math.PI/2],[-1.70,-.02,-Math.PI/2],[1.72,-.05,Math.PI/2],[3.16,-.05,-Math.PI/2]]:[[-2.4,.95,0],[2.4,.95,0],[2.4,2.85,Math.PI]];pub.tableSeats=tableSeats;barman={...actor(0,-2.85,0,50),hp:99,bbBarman:true};patrons=tableSeats.map(([dx,dz,yaw],i)=>({...actor(dx,dz,yaw,i),seated:true}));if(jungle)patrons.push(actor(-1.25,-1.0,Math.PI,4),actor(1.65,-1.0,Math.PI,5),actor(.32,-1.05,.45,6,true),actor(.88,-.52,-2.2,7,true));break;
  }
 }
 const oldPhysics=cityPhysicsBounds;
@@ -184,7 +184,7 @@ function startPubBrawl(){
  const locals=combatPatrons().filter(p=>p.hp>0);if(!locals.length)return;
  playerOpponent=locals.reduce((a,b)=>Math.hypot(a.x-player.x,a.z-player.z)<=Math.hypot(b.x-player.x,b.z-player.z)?a:b);
  fight=true;angryUntil=matchElapsed+1.5;
- for(const p of locals){p.bbAngry=true;p.yaw=Math.atan2(player.x-p.x,player.z-p.z);p.next=angryUntil+.45;if(p.bbDrink)p.bbDrink.start=null}
+ for(const p of locals){p.seated=false;p.bbAngry=true;p.yaw=Math.atan2(player.x-p.x,player.z-p.z);p.next=angryUntil+.45;if(p.bbDrink)p.bbDrink.start=null}
  for(const p of [barman,...patrons.filter(p=>p.offDuty)]){p.next=angryUntil+.35;if(p.bbDrink)p.bbDrink.start=null}
  announce('PUB BRAWL · YOUR TEAM HAS YOUR BACK');
 }
@@ -362,7 +362,7 @@ function drawPubPerson(render,p,outfit,walk=0,armed=false,fighting=false){
    if(drinkHand)pintMesh(a,handX,handY+.015,handZ+.045,d.fill,ht,sc);
   }
  };
- try{return render({...p,bbPubAnim:true,humanEnemy:true,guideGestureUntil:matchElapsed+1,moving:fighting},outfit,fighting?walk:0,false)}finally{npcFace=face;npcGaitArms=arms}
+ try{return render({...p,posture:!fighting&&p.seated?'seated':fighting&&p.seated?null:p.posture,crouched:p.seated?false:p.crouched,bbPubAnim:true,humanEnemy:true,guideGestureUntil:matchElapsed+1,moving:fighting},outfit,fighting?walk:0,false)}finally{npcFace=face;npcGaitArms=arms}
 }
 function junglePubOutfit(p){
  const i=p.bbPubIndex||0;return {color:p.bbBarman?'#172947':p.offDuty?'#171b20':['#8f563d','#315f65','#c5a274','#7e5264','#4c6c4e','#b9a68d'][i%6],secondary:p.offDuty?'#252b31':'#344039',body:{fashion:p.offDuty?1:4,build:i%5===2?2:0,beard:i%4===1?1:0},appearance:{skinColor:['#bd956e','#a57650','#e4b48e','#75513c'][i%4],hair:['#49392c','#242525','#695039'][i%3],hairStyle:i%6}};
@@ -372,6 +372,7 @@ dynamicGeometry=function(){
  const data=oldDynamic();if(!pub||!allowed()||dist(player,pub)>115)return data;
  if(vertices.length!==data.length)vertices=Array.from(data);
  if(isJungle())renderTurf();else renderArenaPub();
+ for(const [dx,dz,yaw] of pub.tableSeats||[]){const q=worldPub(dx,dz);cityPubChair(q.x,q.z,q.y,yaw+(pub.dir===-1?Math.PI:0),'#a77a45')}
  for(const p of [barman,...patrons]){if(!p)continue;if(p.hp<=0){local(p,0,.03,0,.6,.22,1.5,'#4c4a49');continue}drawPubPerson(humanModel,p,junglePubOutfit(p),p.walk||0,false,fight);if(p.swing>matchElapsed)local(p,.23,1.15,.38,.16,.18,.50,'#c79b75')}
  if(drink?.sickUntil>matchElapsed&&drink.sickPoint){const t=1-clamp((drink.sickUntil-matchElapsed)/1.3,0,1);for(let i=0;i<7;i++){const u=clamp(t*1.7-i*.06,0,1);if(u>0&&u<1)local(drink.sickPoint,Math.sin(i*2.4)*u*.2,1.15*(1-u*u),.48+u*1.1,.05,.06,.07,'#b4ab64')}}
  return new Float32Array(vertices)
