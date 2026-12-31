@@ -1756,6 +1756,7 @@ bbGresWall(-43.1,-30.9,.45,3.6,5);
 bbGresWall(-45.8,-30.9,5.5,.3,5,3.6);
 bbGresCollider(-36,-20,2.7,4,2.7);
 bbGresCollider(-24.5,-40,1.35,1.18,6.45); // altar
+bbGresCollider(-29.5,-44.82,.98,1.17,.87,.13,'gresSolid'); // protected freestanding Roman altar replica
 for(let i=0;i<5;i++)for(const side of [-1,1])bbGresCollider(-43+i*3,-40+side*3.65,.75,.8,2.6);
 for(const X of [-46,-39.5,-33,-27.5])for(const s of [-1,1])bbGresCollider(X,-40+s*2.2,.48,5.4,.48);
 // Symbolic lake with an irregular shoreline. Low invisible water collision keeps players on land.
@@ -2686,7 +2687,7 @@ const bbJoshStops=[
  {title:'Remembering the Gresford disaster',p:{x:-35,z:-40},look:{x:-35,z:-33.80,y:2.2},copy:'The church contains a painting remembering the 1934 Gresford colliery disaster. A memorial book records the 266 people who lost their lives. This is a place for reflection and remembrance, not a combat objective.'},
  {title:'The Trevor family memorials',p:{x:-36.5,z:-40},look:{x:-36.5,z:-46.03,y:1.85},copy:'The church holds impressive memorials of the Trefor family of Trevalyn Hall. Sion Trefor died in 1589 and is depicted reclining in alabaster. Dame Katherine Trevor and Sir Richard Trefor are also remembered in carved memorials.'},
  {title:'Medieval stained glass',p:{x:-28.7,z:-40},look:{x:-26,z:-45.82,y:3.4},copy:'All Saints has an exceptional collection of surviving medieval stained glass from around 1500. Thomas Stanley, Earl of Derby, financed the large east window, filled with saints. He helped Henry Tudor at Bosworth. The Lady Chapel’s scenes of the Life of the Virgin are also largely preserved.'},
- {title:'The Romano-British altar stone',p:{x:-28,z:-40},look:{x:-26.7,z:-45.25,y:1.1},copy:'Workmen discovered the Gresford Stone in 1907. The Roman-period altar had been reused in the medieval building. Its carved sides include a dedication connected with Nemesis, and a depression at its top held offerings. It probably belonged to a shrine dating roughly AD 100–350. The churchyard also contains six Commonwealth First World War graves.'}
+ {title:'The Romano-British altar stone',p:{x:-28,z:-40},look:{x:-29.5,z:-44.82,y:.80},copy:'Workmen discovered the Gresford Stone in 1907. The Roman-period altar had been reused in the medieval building. Its carved sides include a dedication connected with Nemesis, and a depression at its top held offerings. It probably belonged to a shrine dating roughly AD 100–350. The churchyard also contains six Commonwealth First World War graves.'}
 ];
 function bbJoshExhibits(){
  // Original block-art memorial painting with a pithead silhouette and open remembrance book.
@@ -2704,11 +2705,29 @@ function bbJoshExhibits(){
  box(m,.81,Z+.24,2.78,.28,.58,'#c5b69e');box(m+.45,1.12,Z+.36,1.24,.30,.42,'#ddd2bc');box(m-.36,1.28,Z+.36,.41,.38,.39,'#ddd2bc');box(m+.85,1.42,Z+.35,.46,.09,.45,'#b9ab94');
  for(const s of [-1,1])box(m+.40,1.43,Z+.35+s*.12,.65,.055,.12,'#b9ab94');
  box(m,2.63,Z+.18,2.86,.21,.32,'#d2c4a8');
- // Small Romano-British altar stone interpretive replica, carved on its faces.
- const a=-26.7,b=-45.10;
- box(a,.10,b,.77,.19,.68,'#777b72');box(a,.29,b,.55,.83,.52,'#91958b');box(a,1.12,b,.68,.17,.65,'#a1a499');box(a,1.29,b,.27,.026,.28,'#62675f');
- for(let j=0;j<3;j++)box(a,.44+j*.15,b+.267,.30,.035,.026,'#777d73');
- box(a-.28,.51,b,.027,.39,.11,'#777d73');box(a+.28,.51,b,.027,.39,.11,'#777d73');
+ // Freestanding, weathered Romano-British altar stone beside the last wooden pew.
+ // Original low-poly interpretation: stone only, using the existing church floor and seating.
+ const a=-29.5,b=-44.82;
+ box(a,.13,b,.98,.11,.87,'#85877c');
+ box(a,.24,b,.88,.12,.78,'#777a71');
+ box(a,.36,b,.62,.11,.57,'#9c9e94');
+ box(a-.015,.47,b,.56,.53,.53,'#90948b');
+ box(a-.035,1.0,b,.58,.065,.55,'#858a80');
+ box(a,1.065,b,.65,.06,.61,'#a6aa9f');
+ // Shallow dark offering recess, with a stone rim rather than a flat photograph.
+ box(a,1.125,b,.49,.018,.44,'#646c65');
+ for(const s of [-1,1]){
+  box(a+s*.225,1.125,b,.13,.045,.60,'#a3a69c');
+  box(a,1.125,b+s*.225,.35,.036,.14,'#9a9e93');
+ }
+ // Worn relief: incised panel borders and a simple standing figure on the aisle-facing face.
+ const F=b+.272;
+ for(const s of [-1,1]){box(a+s*.183,.51,F,.025,.43,.018,'#767e76');box(a+s*.13,.87,F,.041,.045,.022,'#a2a69a')}
+ box(a,.51,F,.38,.028,.021,'#777f76');box(a,.92,F,.25,.035,.021,'#797f76');
+ box(a,.76,F+.012,.105,.115,.027,'#a3a79c');box(a,.64,F+.012,.13,.13,.027,'#a0a499');
+ for(const s of [-1,1]){box(a+s*.043,.54,F+.014,.035,.12,.028,'#9fa398');box(a+s*.092,.65,F+.015,.033,.10,.023,'#989e94')}
+ // Side faces have weathered carving lines, not modern lettering.
+ for(const s of [-1,1])for(let j=0;j<3;j++)box(a+s*.294,.53+j*.12,b-.04,.021,.027,.31,'#777d75');
  // Carved choir-seat motifs and a colourful interpretive Lady Chapel window.
  for(let i=0;i<6;i++)for(const s of [-1,1]){const X=-43+i*2.4,Z=-40+s*3.65;box(X,.64,Z,.095,.16,.65,'#b38758');for(let j=0;j<3;j++)box(X+.058,.66,Z-.22+j*.22,.03,.10,.10,['#735437','#d2a56d'][j%2])}
  for(let i=0;i<3;i++)for(let j=0;j<3;j++){
@@ -2833,8 +2852,7 @@ const bbHistoryPics={"painting":"data:image/webp;base64,UklGRgI3AABXRUJQVlA4WAoA
 const bbHistorySurfaces=[
  {key:'painting',x:-35,z:-34.08,y:1.47,w:2.37,h:1.80,dir:1},
  {key:'effigy',x:-36.5,z:-45.19,y:.87,w:2.39,h:2.09,dir:-1},
- {key:'glass',x:-26,z:-45.82,y:2.30,w:1.49,h:2.03,dir:-1},
- {key:'altar',x:-30.1,z:-45.92,y:1.28,w:1.65,h:1.65,dir:-1}
+ {key:'glass',x:-26,z:-45.82,y:2.30,w:1.49,h:2.03,dir:-1}
 ];
 function bbHistoryPoint(s,u,v){return V(s.x+(u-.5)*s.w*s.dir,s.y+(1-v)*s.h,s.z)}
 let bbHistoryGL=null,bbHistorySoft=new Map();
