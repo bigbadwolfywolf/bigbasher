@@ -3282,9 +3282,9 @@ function bbGriffinActorMesh(j){
  for(const a of [p.wayne,...p.fans]){
   const staff=a===p.wayne,col={color:staff?'#202b36':['#58644b','#6b4650','#6a7381'][a.index%3],secondary:staff?'#14191e':'#343f47',body:{fashion:2,build:a.boss?2:0},appearance:{skinColor:staff?'#d6ab90':'#c89b7d',hair:staff?'#504139':a.index%2?'#6a4c3c':'#302b28',hairStyle:1},stripes:0};
   if(a.down){local(a,0,.05,0,.57,.25,1.0,col.color);local(a,0,.07,.65,.33,.30,.35,col.appearance.skinColor);local(a,0,.04,-.72,.44,.20,.65,'#303a41');continue}
-  humanModel(a.seated?{...a,crouched:true,poseHeight:.76}:a,col,a.walk||0,false);
+  humanModel(a.seated?{...a,posture:'seated',crouched:false,moving:false}:a,col,a.walk||0,false);
   if(a.punchT>0){const k=Math.sin(Math.PI*clamp(a.punchT/.38,0,1));local(a,.23,1.16,.24+k*.50,.16,.17,.40,col.appearance.skinColor)}
-  else if(!p.fight&&!p.finished&&!staff){const t=(matchElapsed+(a.index||0)*2.17)%8,k=t<1.1?Math.sin(t/1.1*Math.PI):0;local(a,.24,1.02+k*.40,.24+k*.09,.105,.16,.105,'#bc9750');local(a,.24,1.18+k*.40,.24+k*.09,.105,.035,.105,'#eee1bd')}
+  else if(!p.fight&&!p.finished&&!staff){const t=(matchElapsed+(a.index||0)*2.17)%8,k=t<1.1?Math.sin(t/1.1*Math.PI):0;const base=a.seated?.76/(a.scale||1):1.02;local(a,.24,base+k*.40,.24+k*.09,.105,.16,.105,'#bc9750');local(a,.24,base+.16+k*.40,.24+k*.09,.105,.035,.105,'#eee1bd')}
  }
  const d=bbGresPubAt()===j.venue?cityDrinkEffect():null;if(d?.sickPoint&&d.sickUntil>matchElapsed){const t=1-clamp((d.sickUntil-matchElapsed)/1.3,0,1);for(let i=0;i<8;i++){const u=clamp(t*1.7-i*.045,0,1);if(u>0&&u<1)local(d.sickPoint,Math.sin(i*2.4)*u*.24,1.16*(1-u*u),.48+u*1.15,.045,.055,.065,'#b4ab64')}}
 }
@@ -3739,11 +3739,11 @@ function bbRaceGuideNear(p){let g=bbJoshNearby(p,player.yaw+Math.PI/2);return {.
 function bbRaceTourOffer(message){
  const g=bbRaceGuideNear(player);bbRaceTour={run:jobRun,message,phase:'offer',index:0,josh:bbRaceActor(g),elapsed:0};
  bbJoshFace(bbRaceTour.josh,player);bbJoshAim({...g,y:g.y+1.55});stopInput();shots=[];tracers=[];
- bbRaceTourPanel('Would you like a tour of the Racecourse?','You’ve completed the Wrexham mission! I’m Josh, and I’d love to show you around Y Cae Ras and share the history of the ground and football club.',0,true);
- bbJoshButton('Yes, show me around',bbRaceTourStart);bbJoshButton('No, finish mission',bbRaceTourFinish)
+ bbRaceTourPanel('Would you like a tour of the Racecourse?','You’ve completed the Wrexham mission! Take an optional tour of Y Cae Ras with Josh, or skip straight to the mission results.',0,true);
+ bbJoshButton('Yes, take the tour',bbRaceTourStart);bbJoshButton('No thanks – finish mission',bbRaceTourFinish)
 }
 function bbRaceTourStart(){
- if(!bbRaceTourActive())return;bbRaceClearPanel();paused=false;stopInput();
+ if(!bbRaceTourActive()||bbRaceTour.phase!=='offer')return;bbRaceClearPanel();paused=false;stopInput();
  if(cityRide){const a=cityRide.car;if(!cityCarExit()){cityRide=null;cityCarPark(a);cityRideLock=1.2}}
  // The campaign can end elsewhere in the arena, so move to the pitch for the optional educational walk.
  const p=bbRacePitchPoint(-4,5);Object.assign(player,p,{crouched:false,vy:0,pitch:0,rollT:0});
@@ -3794,7 +3794,7 @@ const bbRaceHudPrior=updateHUD;
 updateHUD=function(...args){const out=bbRaceHudPrior(...args);if(bbRaceTourActive())bbJoshBadge.hidden=false;return out};
 const bbRaceInitPrior=initMission;initMission=function(...args){if(bbRaceTour){bbRaceTour=null;bbRaceClearPanel()}return bbRaceInitPrior(...args)};
 const bbRaceLobbyPrior=lobby;lobby=function(result,...args){if(bbRaceTourActive()){bbRaceTour.run.bbRaceTourSeen=true;bbRaceTour=null;bbRaceClearPanel();paused=false;result='win'}return bbRaceLobbyPrior(result,...args)};
-window.addEventListener('keydown',e=>{if(!bbRaceTourActive())return;if(e.code==='Escape'||e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();bbRaceTourFinish()}else if((e.code==='Enter'||e.key==='Enter')&&!bbJoshPanel.hidden&&!e.repeat){e.preventDefault();e.stopImmediatePropagation();$('bbJoshButtons').querySelector('button')?.click()}},true);
+window.addEventListener('keydown',e=>{if(!bbRaceTourActive())return;if(e.code==='Escape'||e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();bbRaceTourFinish()}else if((e.code==='Enter'||e.key==='Enter')&&!bbJoshPanel.hidden&&!e.repeat){if(e.target?.tagName==='BUTTON'&&$('bbJoshButtons').contains(e.target))return;e.preventDefault();e.stopImmediatePropagation();if(bbRaceTour.phase==='offer')bbRaceTourFinish();else $('bbJoshButtons').querySelector('button')?.click()}},true);
 
 // V35 — jungle robot-control objective, field learning and focus recovery.
 let bbRC=null,bbRCNextTry=0,bbRCModal=false,bbRCReceipt=null,bbRCFirstCollected=false,bbRCStartAfter=0;
