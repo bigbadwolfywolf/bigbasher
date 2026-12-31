@@ -939,8 +939,9 @@ const officeDrums=[],oldOfficeDrumSpots=[];
 for(const camp of TRIBE_CAMPS.slice(0,2)){
  for(let i=0;i<8;i++){
   oldOfficeDrumSpots.push({x:camp.x-camp.w*.40+(i%4)*1.25,z:camp.z-camp.d*.31+Math.floor(i/4)*1.5});
-  const x=camp.x+(i<4?-camp.w*.40+i*1.18:3.60+(i-4)*1.14),z=camp.z-camp.d/2+.88;
-  const b=[x,z,.88,1.16,.88,.12,'hqMorfiaDrum'];b.bbDrum=true;b.color=i%2?'#476f7a':'#5a6559';officeDrums.push(b);
+  // Rear storage stays against the back wall; office cover is spaced in front of the boss, not inside his collision radius.
+  const x=camp.x+(i<4?-camp.w*.40+i*1.18:3.60+(i-4)*1.14),z=camp.z-camp.d/2+(i<4?.88:3.30);
+  const b=[x,z,.88,1.16,.88,.12,'hqMorfiaDrum'];b.bbDrum=true;b.color=i%2?'#476f7a':'#5a6559';if(i>=4)b.bbOfficeRear=camp.z-camp.d/2;officeDrums.push(b);
  }
 }
 function ensureOfficeTiles(){
@@ -979,6 +980,16 @@ const initBeforeBarrelFire=initMission;
 initMission=function(...args){barrelFires.length=0;return initBeforeBarrelFire(...args)};
 const explodeBeforeBarrelFire=explodeDrum;
 explodeDrum=function(b){const was=wallIsBroken(b);const out=explodeBeforeBarrelFire(b);if(!was&&wallIsBroken(b))barrelFires.push({x:b[0],y:b[5]||0,z:b[1],seed:Math.random()*6.28});return out};
+// The relocated cover drums retain their game effect on the rear wall behind them.
+const rearOfficeBlastBefore=explodeDrum;
+explodeDrum=function(b){
+ const old=wallIsBroken(b),out=rearOfficeBlastBefore(b);
+ if(!old&&wallIsBroken(b)&&Number.isFinite(b.bbOfficeRear)){
+  const tile=storyBlocks.find(t=>t.bbMorfiaWall&&!wallIsBroken(t)&&Math.abs(t[1]-b.bbOfficeRear)<.05&&(t[5]||0)<.1&&Math.abs(t[0]-b[0])<=t[2]/2);
+  if(tile)breachPiece(tile,V(tile[0],.8,tile[1]));
+ }
+ return out;
+};
 const fireMeshBeforeBarrels=dynamicGeometry;
 dynamicGeometry=function(){
  const original=fireMeshBeforeBarrels();
@@ -993,6 +1004,76 @@ dynamicGeometry=function(){
   }
   const merged=new Float32Array(original.length+vertices.length);merged.set(original);merged.set(vertices,original.length);return merged;
  }finally{vertices=prior}
+};
+
+/* Keep scripted HQ characters at their own site, never at the player spawn.
+   Use the actual actor footprint and floor level, not safeGround's generic fallback. */
+function bbLocalBossSite(b){
+ if(map!==JUNGLE_MAP||!campaign()||!b||b.hp<=0)return null;
+ if(tribeMode()){
+  if(b.tribeBoss){const q=TRIBE_CAMPS[b.tribeCamp];if(!q)return null;const o=tribeOffice(q);return {kind:'office',center:o,y:0,inside:(x,z)=>x>o.divider+.95&&x<q.x+q.w/2-.95&&z>q.z-q.d/2+.95&&z<o.front-.95,seeds:[o,{x:o.x,z:o.z-.35},{x:o.x+.5,z:o.z},{x:o.x-.5,z:o.z}]}}
+  if(b.tribeCampGuard!==undefined){const q=TRIBE_CAMPS[b.tribeCampGuard];if(!q)return null;const j=Math.max(0,b.id-(1300+b.tribeCampGuard*10)),offsets=[[-5,1.6],[5,1.6],[-2,3.8],[2,3.8],[-7,4.8],[7,4.8],[-3.7,6],[3.7,6]],o=offsets[j%offsets.length];const p={x:q.x+o[0],z:q.z+q.d/2+o[1]};return {kind:'campGuard',center:p,y:0,inside:(x,z)=>Math.abs(x-q.x)<q.w/2+5&&z>q.z+q.d/2+.7&&z<q.z+q.d/2+9,seeds:[p]}}
+  if(b.tribeGoldGuard){const j=Math.max(0,b.id-1460),p=b.bbSombrero?{x:TRIBE_GOLD.x+4.3,z:TRIBE_GOLD.z+3.8}:{x:TRIBE_GOLD.x+(j-2)*2.4,z:TRIBE_GOLD.z+5+(j%2)*1.3};return {kind:'gold',center:p,y:0,inside:(x,z)=>Math.abs(x-TRIBE_GOLD.x)<7.1&&Math.abs(z-TRIBE_GOLD.z)<8.1,seeds:[p]}}
+ }
+ if(morfiaMode()&&b.morfiaBoss==='dealer'){
+  const q=MORFIA_HALL;return {kind:'dealer',center:q,y:q.y,inside:(x,z)=>Math.abs(x-JUNGLE_HQ.x)<8&&z>JUNGLE_HQ.z-6.4&&z<JUNGLE_HQ.z-.65,seeds:[q,{x:q.x,z:q.z-1},{x:q.x+1.7,z:q.z},{x:q.x-1.7,z:q.z}]};
+ }
+ if(b.objectiveGuard!=null&&b.guardPoint){const q=b.guardPoint,p=b.guardHome||q;return {kind:'objectiveGuard',center:q,y:p.y||0,inside:(x,z)=>Math.hypot(x-q.x,z-q.z)<19,seeds:[p,q]}}
+ return null;
+}
+function bbBossLocalPose(b,site,avoid=true){
+ const radius=robotRadius(b)+.035,height=robotHeight(b),y0=site.y||0;
+ const check=(x,z)=>{
+  if(!site.inside(x,z))return null;
+  const y=floorAt(x,z,y0+.18,radius);
+  if(Math.abs(y-y0)>.35||blocked(x,z,y,radius,height)||y<.5&&inRiver(x,z))return null;
+  if(avoid&&bots.some(o=>o!==b&&o.hp>0&&Math.abs(o.y-y)<1.8&&Math.hypot(o.x-x,o.z-z)<robotRadius(o)+radius+.2))return null;
+  return {x,z,y};
+ };
+ for(const p of site.seeds){const at=check(p.x,p.z);if(at)return at}
+ for(let r=.35;r<10;r+=.35)for(let k=0;k<24;k++){const a=k*Math.PI/12,at=check(site.center.x+Math.cos(a)*r,site.center.z+Math.sin(a)*r);if(at)return at}
+ return null;
+}
+function bbSetBossHome(b,p){
+ Object.assign(b,p,{guardHome:{...p},safePose:{...p},path:[],navT:0,stuckT:0,lostT:0,flipAngle:0});
+ if(b.ath){b.ath.vx=b.ath.vy=b.ath.vz=0;b.ath.route=[];b.ath.nav=0;b.ath.grounded=true}
+}
+function bbFixBossHome(b,site){
+ const p=bbBossLocalPose(b,site)||bbBossLocalPose(b,site,false);
+ if(p){bbSetBossHome(b,p);return true}
+ return false;
+}
+const tribeStartBeforeHQFix=tribeStart;
+tribeStart=function(...args){
+ const result=tribeStartBeforeHQFix(...args);
+ for(const b of bots){const site=bbLocalBossSite(b);if(site)bbFixBossHome(b,site)}
+ return result;
+};
+const morfiaSpawnBeforeHQFix=morfiaSpawnDealer;
+morfiaSpawnDealer=function(...args){
+ const result=morfiaSpawnBeforeHQFix(...args);
+ if(result){const b=morfiaDealer(),site=bbLocalBossSite(b);if(site)bbFixBossHome(b,site)}
+ return result;
+};
+const guardSpawnBeforeHQFix=addExtractionGuards;
+addExtractionGuards=function(...args){
+ const result=guardSpawnBeforeHQFix(...args);
+ if(map===JUNGLE_MAP&&campaign()&&!tribeMode())for(const b of bots){const site=bbLocalBossSite(b);if(site&&(!site.inside(b.x,b.z)||!robotIsClear(b)))bbFixBossHome(b,site)}
+ return result;
+};
+const ensureRobotBeforeHQFix=ensureRobotClear;
+ensureRobotClear=function(b){
+ const site=bbLocalBossSite(b);
+ if(!site||b.treePlatformFall||b.routeAmbush||b.fortGunner||b.canyonFall)return ensureRobotBeforeHQFix(b);
+ // Scripted bosses are anchored in offices. The guards can still move and fight at their posts.
+ if((site.kind==='office'||site.kind==='dealer'||site.kind==='campGuard')&&!site.inside(b.x,b.z)){
+  bbFixBossHome(b,site);return;
+ }
+ if(robotIsClear(b)){b.safePose={x:b.x,y:b.y,z:b.z};return}
+ const home=b.guardHome,safe=b.safePose;
+ for(const p of [safe,home])if(p&&site.inside(p.x,p.z)&&!blocked(p.x,p.z,p.y,robotRadius(b),robotHeight(b))){Object.assign(b,p);b.flipAngle=0;return}
+ // A damaged wall, barrel or other obstacle may invalidate the old post. Search locally only.
+ bbFixBossHome(b,site);
 };
 
 })();
