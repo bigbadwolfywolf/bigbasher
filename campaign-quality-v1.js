@@ -565,4 +565,170 @@ musicChoice=function(){
  return priorActionLobbyMusicChoice();
 };
 
+
+/* Campaign objective cards, Morfia destructible scenery and capture encounter. */
+const shownCards=new Set(),initCards=initMission;
+initMission=function(...args){shownCards.clear();return initCards(...args)};
+const guideBeforeReduction=missionGuide;
+missionGuide=function(){
+ const g=guideBeforeReduction();if(mode!=='play'||!campaign()||finishResult)return g;
+ const r=extractionRun;
+ if(extracting()&&r&&!evacRoute()&&!finaleTrapEscapeActive()){
+  if(tribeMode()){
+   if(['entry','canyon','bosses'].includes(r.step)){const b=tribeCurrentBoss(r);return ['forest-boss-card:'+(b?.tribeCamp??0),'CAPTURE THE FOREST BOSS','Follow This Way to the marked objective.','commander']}
+   return g;
+  }
+  if(morfiaMode()&&r.step==='morfiaBoss')return ['morfia-capture','Capture Morfia Boss From His HQ','Follow This Way. Land 10 hits, then one more to fire the capture net.','morfia-boss'];
+  if(['entry','canyon','asset'].includes(r.step)){
+   const a=nextExtractionAsset();if(!a)return null;
+   const title=morfiaMode()&&a.id==='A'?'RECOVER THE ACCESS KEY':morfiaMode()&&a.id==='B'?'SEIZE THE SHERBET STASH':'RECOVER '+extractionAssetName(a);
+   return ['asset-card:'+a.id,title,'Follow This Way to the marked asset.','safe'];
+  }
+  if(r.step==='bridge')return ['bridge-objective','COMPLETE THE BRIDGE OBJECTIVE','Follow This Way.','bridge'];
+  if(r.step==='escort'&&!havenMode())return ['campaign-return','RETURN TO THE HELIPAD','Follow This Way to extraction.','helicopter'];
+ }
+ if(cityContract()&&jobRun?.intro)return ['city-step-0','RESCUE THE MAYOR','Follow This Way to the stadium.','mayor'];
+ return g;
+};
+const refreshBeforeReduction=refreshMissionGuide;
+refreshMissionGuide=function(dt=0){
+ if(!campaign()||mode!=='play')return refreshBeforeReduction(dt);
+ const key=missionGuide()?.[0];
+ if(key&&shownCards.has(key)&&missionGuideKey!==key){missionGuideKey=key;missionGuideT=0}
+ const result=refreshBeforeReduction(dt);
+ if(key&&missionGuideKey===key&&missionGuideT>0&&!$('missionPrompt').hidden)shownCards.add(key);
+ return result;
+};
+const squadBeforeReduction=squadAskNext;
+squadAskNext=function(reason,start=false){if(campaign()&&!start)return false;return squadBeforeReduction(reason,start)};
+
+// Stable, independently destructible wall tiles and storage drums.
+const rearTiles=new Map();let drums=null;
+const overlapsBounds=(b,x0,z0,x1,z1)=>b[0]+b[2]/2>=x0-.1&&b[0]-b[2]/2<=x1+.1&&b[1]+b[4]/2>=z0-.1&&b[1]-b[4]/2<=z1+.1;
+function rearWall(b){return morfiaMode()&&b[6]==='hqWall'&&Math.abs(b[1]-(JUNGLE_HQ.z-8.15))<.05&&b[2]>20&&b[3]>9}
+function wallTiles(b){
+ const key=b.slice(0,7).join(',');if(rearTiles.has(key))return rearTiles.get(key);
+ const out=[],n=Math.ceil(b[2]/3),w=b[2]/n;
+ for(let k=0;k<n;k++)for(const [y,h] of [[0,3],[3,3],[6,2.8],[8.8,b[3]-8.8]]){if(h<=0)continue;const t=[b[0]-b[2]/2+(k+.5)*w,b[1],w,h,b[4],(b[5]||0)+y,b[6]];t.bbMorfiaWall=true;out.push(t)}
+ rearTiles.set(key,out);return out;
+}
+function morfiaDrums(){
+ if(drums)return drums;drums=[];const cols=['#427d91','#60857c','#4c8a9c','#77887a'];
+ function addDrum(x,z,y,i,factory){const b=[x,z,.88,1.16,.88,y,'hqMorfiaDrum'];b.bbDrum=true;b.color=cols[i%cols.length];b.factory=factory;drums.push(b)}
+ for(let i=0;i<10;i++)addDrum(JUNGLE_SUPPLY.x+(i%2?1:-1)*(5.8+(i%3)*.83),JUNGLE_SUPPLY.z-4+Math.floor(i/2)*1.8,.18,i,true);
+ for(const y of [0,6])for(const [i,x] of [-4.4,-3.3,3.3,4.4].entries())addDrum(JUNGLE_HQ.x+x,JUNGLE_HQ.z-7.25,y+.025,i,false);
+ return drums;
+}
+const hallGeometryBefore=morfiaHallBlockGeometry;
+morfiaHallBlockGeometry=function(b){if(!rearWall(b))return hallGeometryBefore(b);for(const tile of wallTiles(b)){const start=vertices.length;hallGeometryBefore(tile);wallCaptureKey(tile,start)}};
+const factoryBefore=morfiaFactorySet;
+morfiaFactorySet=function(){
+ const all=morfiaDrums(),oldBox=box;
+ box=function(x,y,z,...args){if([.18,1.25,.48].some(v=>Math.abs(y-v)<.001)&&all.some(b=>b.factory&&Math.abs(b[0]-x)<.01&&Math.abs(b[1]-z)<.01))return;return oldBox(x,y,z,...args)};
+ try{factoryBefore()}finally{box=oldBox}
+ for(const b of all){const [x,z,w,h,d,y]=b,start=vertices.length;roundSegment(V(x,y,z),V(x,y+h,z),.41,.41,b.color,12);for(const v of [.04,.35,1.08])roundSegment(V(x,y+v,z),V(x,y+v+.065,z),.445,.445,'#587179',12);wallCaptureKey(b,start)}
+};
+const physicsBeforeDrums=cityPhysicsBounds;
+cityPhysicsBounds=function(x0,z0,x1,z1){
+ const source=physicsBeforeDrums(x0,z0,x1,z1);if(map!==JUNGLE_MAP||!morfiaMode())return source;
+ const out=[];for(const b of source){if(rearWall(b)){if(!wallIsBroken(b))for(const t of wallTiles(b))if(overlapsBounds(t,x0,z0,x1,z1))out.push(t)}else out.push(b)}
+ for(const b of morfiaDrums())if(overlapsBounds(b,x0,z0,x1,z1))out.push(b);return out;
+};
+function nearBlock(p,b,r=.05){const y=b[5]||0;return Math.abs(p.x-b[0])<=b[2]/2+r&&Math.abs(p.z-b[1])<=b[4]/2+r&&p.y>=y-r&&p.y<=y+b[3]+r}
+const surfaceBeforeDrums=surfaceAt;
+surfaceAt=function(p,d=null){
+ if(map===JUNGLE_MAP&&morfiaMode())for(const b of cityPhysicsNear(p.x,p.z,.14)){if((b.bbDrum||b.bbMorfiaWall)&&!wallIsBroken(b)&&nearBlock(p,b,.075))return {zone:'wall',normal:d?mul(d,-1):V(0,0,1),surfaceKind:b[6],wallBlock:b}}
+ return surfaceBeforeDrums(p,d);
+};
+function breachPiece(b,p){
+ const key=b.bbDrum?b:wallKey(b);if(!key||wallIsBroken(b))return false;
+ wallDamage.set(key,{hits:20,visualHits:20,breached:true,arena:map});wallMaskGroup(key,true);navCache.clear();wallFragments(p,lite()?6:12);return true;
+}
+function explodeDrum(b){
+ const p=V(b[0],b[5]+.65,b[1]);if(!breachPiece(b,p))return;
+ visualBlast(p,2.6,true,{id:'morfia-drum',blast:1,color:'#ff9d50'},false);
+ for(const wall of cityPhysicsNear(p.x,p.z,2.3)){
+  if(wall.bbMorfiaWall&&nearBlock(p,wall,1.6))breachPiece(wall,V(wall[0],p.y,wall[1]));
+  else if(b.factory&&wallKey(wall)&&!wall.bbDrum&&Math.max(wall[2],wall[4])<8&&nearBlock(p,wall,1.3))breachPiece(wall,p);
+ }
+}
+const impactBeforeDrums=weaponImpact;
+weaponImpact=function(p,source,hit=false,location=null){
+ const b=location?.wallBlock;if(!hit&&b?.bbDrum&&!wallIsBroken(b)){
+ const count=(wallDamage.get(b)?.hits||0)+1;if(count>=3)explodeDrum(b);else wallDamage.set(b,{hits:count,visualHits:0,breached:false,arena:map});
+ }
+ return impactBeforeDrums(p,source,hit,location);
+};
+// Heavy weapon blast zone is a 2 x 2 game-metre square. Preserve other existing splash damage.
+function blastTerrain(p){
+ if(map!==CITY_MAP&&map!==JUNGLE_MAP||match==='friend')return;
+ for(const b of cityPhysicsNear(p.x,p.z,1.1)){
+  if(wallIsBroken(b)||!nearBlock(p,b,1))continue;
+  if(b.bbDrum)explodeDrum(b);else if(wallKey(b))breachPiece(b,p);
+ }
+}
+function blastSoldiers(p,source){
+ for(const b of [...bots,...heliPilots.filter(v=>!v.landed)]){
+  if(b.hp<=0||!b.humanEnemy||b.ally||b.escort||b.objectiveBoss||b.tribeBoss||b.morfiaBoss||b.finaleReserved||Math.abs(b.x-p.x)>1||Math.abs(b.z-p.z)>1||Math.abs(b.y+.85-p.y)>1.3)continue;
+  hitBot(b,Math.max(10000,b.hp*10),false,false,source,false,{zone:'area',point:V(b.x,b.y+.85,b.z),normal:null});
+ }
+}
+const boomBeforeHeavy=boom;
+boom=function(s,p,impact=null){if(s.blast&&!s.freeze){blastTerrain(p);blastSoldiers(p,s.weapon)}return boomBeforeHeavy(s,p,impact)};
+const grenadeBeforeHeavy=explodeGrenade;
+explodeGrenade=function(q){if(!q.g.smoke&&!q.g.blackout&&!q.g.freeze&&q.g.damage>0){blastTerrain(q.p);blastSoldiers(q.p,q.g.id)}return grenadeBeforeHeavy(q)};
+grenadeSolid=function(p,r=.13){
+ if(Math.abs(p.x)>LIMIT-r||p.z<worldMinZ()+r||p.z>LIMIT-r||p.y<r||p.y>ceiling-r||fortGateCollision(p.x,p.z,p.y-r,r,r*2))return true;
+ return cityPhysicsNear(p.x,p.z,r).some(b=>!wallIsBroken(b)&&nearBlock(p,b,r));
+};
+
+// Don Blanco portrait and live capture: ten distinct player shots, then the next shot nets him.
+const outfitBeforeDealer=enemySoldierOutfit;
+enemySoldierOutfit=function(b){const o=outfitBeforeDealer(b);if(b.morfiaBoss==='dealer'){o.body={...o.body,beard:0,mask:0};o.appearance={...o.appearance,skinColor:'#edc3a7',hair:'#171717',hairStyle:2};o.weaponKind='minigun'}return o};
+const artBeforeDealer=missionArt;
+missionArt=function(kind){
+ if(kind!=='morfia-boss')return artBeforeDealer(kind);
+ const prior=cityBossModel;cityBossModel=function(b){const a={...b,morfiaBoss:'dealer',humanEnemy:true,enemyWeapon:'minigun',hunter:false,cityStealthBoss:false};humanModel(a,enemySoldierOutfit(a),0,true)};
+ try{return artBeforeDealer('commander')}finally{cityBossModel=prior}
+};
+const hitBeforeDealer=hitBot;
+hitBot=function(b,dmg,freeze=false,head=false,source=currentGun().id,bounced=false,location=null){
+ if(campaign()&&morfiaMode()&&b?.morfiaBoss==='dealer'&&extractionRun?.step==='morfiaBoss'){
+  if(b.hp<=0||dmg<=0||morfiaBossLocked(b)||b.bbDealerNet)return;
+  if(!item(guns,source)||location?.shotSerial==null||b.bbDealerSerial===location.shotSerial)return;
+  b.bbDealerSerial=location.shotSerial;
+  b.bbDealerHits=(b.bbDealerHits||0)+1;
+  if(b.bbDealerHits<=10){b.hp=Math.max(1,b.maxHp*(1-b.bbDealerHits*.09));b.flash=.15;hitMark=.17;weaponImpact(location.point||V(b.x,b.y+1,b.z),source,true,location);if(b.bbDealerHits===10){b.captureT=999;announce('DON BLANCO INJURED · NEXT SHOT FIRES CAPTURE NET')}return}
+  b.bbDealerNet={from:eye(),to:V(b.x,b.y+1.15,b.z),t:0,duration:.4};b.captureT=999;announce('CAPTURE NET FIRED');return;
+ }
+ return hitBeforeDealer(b,dmg,freeze,head,source,bounced,location);
+};
+const dealerTickBefore=morfiaFinalBossTick;
+morfiaFinalBossTick=function(b,dt){
+ if(b.bbDealerNet){const n=b.bbDealerNet;n.t+=dt;if(n.t>=n.duration){extractionRun.bbDealerCaptured={...b,hp:1,bbDealerNet:null,captureT:0,walk:0};b.hp=0;b.bbDealerNet=null;creditCoins(500,'mission');announce('DON BLANCO CAPTURED ALIVE')}return}
+ if(b.bbDealerHits>=10)return;return dealerTickBefore(b,dt);
+};
+const extractionMeshBefore=extractionGeometry;
+extractionGeometry=function(){
+ extractionMeshBefore();
+ if(!morfiaMode()||!extractionRun||extractionMovie())return;
+ const b=bots.find(v=>v.bbDealerNet);if(b){const n=b.bbDealerNet,u=clamp(n.t/n.duration,0,1),p=add(n.from,mul(sub(n.to,n.from),u));tribeNetMesh(p.x,p.y-.65*u,p.z,.12+.55*u,.15+1.7*u)}
+ const a=extractionRun.bbDealerCaptured;if(a&&dist(a,player)<48){humanModel({...a,posture:'squat',crouched:true},enemySoldierOutfit(a),0,false);tribeNetMesh(a.x,a.y,a.z,.82,1.65)}
+};
+const announceBeforeCapture=announce;
+announce=function(s,...args){if(typeof s==='string'&&s.includes('DON BLANCO DEFEATED')&&extractionRun?.bbDealerCaptured)s=s.replace('DEFEATED','CAPTURED ALIVE');return announceBeforeCapture(s,...args)};
+
+// Jaw control points use the same pose transform as the head boxes.
+const faceBeforePose=hunterFaceArt;
+hunterFaceArt=function(b,camo=null){
+ const prior=bossLocalPoint;
+ bossLocalPoint=function(a,x,y,z){
+  if(a.gaitPose)return walkBodyPoint(a,x,y,z,'head');
+  const ph=a.poseHeight||1,f=a.flipAngle||0;if(!f&&ph===1)return prior(a,x,y,z);
+  const yy=y*ph-1,c=Math.cos(f),s=Math.sin(f),xr=a.sideFlip?x*c-yy*s:x,yr=a.sideFlip?x*s+yy*c+1:yy*c-z*s+1,zr=a.sideFlip?z:yy*s+z*c;
+  const sc=a.scale||1,sy=Math.sin(a.yaw),cy=Math.cos(a.yaw);return V(a.x+sc*(xr*cy+zr*sy),a.y+sc*yr,a.z+sc*(-xr*sy+zr*cy));
+ };
+ try{return faceBeforePose(b,camo)}finally{bossLocalPoint=prior}
+};
+
 })();
