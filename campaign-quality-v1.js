@@ -699,10 +699,10 @@ missionArt=function(kind){
 };
 const hitBeforeDealer=hitBot;
 hitBot=function(b,dmg,freeze=false,head=false,source=currentGun().id,bounced=false,location=null){
- if(campaign()&&morfiaMode()&&b?.morfiaBoss==='dealer'&&extractionRun?.step==='morfiaBoss'){
+ if(campaign()&&morfiaMode()&&b?.morfiaBoss==='dealer'&&extractionRun?.variant==='morfia'){
   if(b.hp<=0||dmg<=0||morfiaBossLocked(b)||b.bbDealerNet)return;
   if(!item(guns,source)||location?.shotSerial==null||b.bbDealerSerial===location.shotSerial)return;
-  b.bbDealerSerial=location.shotSerial;
+  b.bbDealerSerial=location.shotSerial;if(extractionRun.step!=='morfiaBoss')routeClean=false;
   b.bbDealerHits=(b.bbDealerHits||0)+1;
   if(b.bbDealerHits<=10){b.hp=Math.max(1,b.maxHp*(1-b.bbDealerHits*.09));b.flash=.15;hitMark=.17;weaponImpact(location.point||V(b.x,b.y+1,b.z),source,true,location);if(b.bbDealerHits===10){b.captureT=999;announce('DON BLANCO INJURED · NEXT SHOT FIRES CAPTURE NET')}return}
   b.bbDealerNet={from:eye(),to:V(b.x,b.y+1.15,b.z),t:0,duration:.4};b.captureT=999;announce('CAPTURE NET FIRED');return;
@@ -940,7 +940,7 @@ for(const camp of TRIBE_CAMPS.slice(0,2)){
  for(let i=0;i<8;i++){
   oldOfficeDrumSpots.push({x:camp.x-camp.w*.40+(i%4)*1.25,z:camp.z-camp.d*.31+Math.floor(i/4)*1.5});
   // Rear storage stays against the back wall; office cover is spaced in front of the boss, not inside his collision radius.
-  const x=camp.x+(i<4?-camp.w*.40+i*1.18:3.60+(i-4)*1.14),z=camp.z-camp.d/2+(i<4?.88:3.30);
+  const x=camp.x+(i<4?-camp.w*.40+i*1.18:i<6?3.60:camp.w/2-.85),z=camp.z-camp.d/2+(i<4?.88:2.70+((i-4)%2)*1.10);
   const b=[x,z,.88,1.16,.88,.12,'hqMorfiaDrum'];b.bbDrum=true;b.color=i%2?'#476f7a':'#5a6559';if(i>=4)b.bbOfficeRear=camp.z-camp.d/2;officeDrums.push(b);
  }
 }
@@ -1075,5 +1075,114 @@ ensureRobotClear=function(b){
  // A damaged wall, barrel or other obstacle may invalidate the old post. Search locally only.
  bbFixBossHome(b,site);
 };
+
+/* V15: persistent office bosses and a free, survivable lead operative. */
+const bbMorfiaSpawnPrior=morfiaSpawnDealer;
+morfiaSpawnDealer=function(r){
+ if(map!==JUNGLE_MAP||r?.variant!=='morfia')return bbMorfiaSpawnPrior(r);
+ if(r.dealerSpawned)return false;
+ const b=makeBot(1799),hp=Math.round(440*diffSpec().hp),pt={...MORFIA_HALL};
+ Object.assign(b,pt,{morfiaBoss:'dealer',name:'DON BLANCO · MORFIA BOSS',humanEnemy:true,scale:1.17,enemyWeapon:'minigun',hp,maxHp:hp,guardHome:{...pt},safePose:{...pt},guardPoint:{...pt},cooldown:3,objectiveBoss:true,morfiaFinalActive:true,poseHeight:1});
+ bots.push(b);r.dealerSpawned=true;const site=bbLocalBossSite(b);if(site)bbFixBossHome(b,site);return true;
+};
+const bbGuardsSpawnPrior=addExtractionGuards;
+addExtractionGuards=function(...args){
+ const result=bbGuardsSpawnPrior(...args);
+ if(map===JUNGLE_MAP&&match==='extraction'&&extractionRun?.variant==='morfia')morfiaSpawnDealer(extractionRun);
+ return result;
+};
+// Keep the boss in view in the negotiation variant as well, without skipping its dialogue objective.
+const bbFinalGuidePrior=missionGuide;
+missionGuide=function(){if(mode==='play'&&morfiaMode()&&extractionRun?.step==='morfiaBoss')return ['morfia-capture-office','CAPTURE MORFIA BOSS FROM HIS HQ','Don Blanco is in his main HQ office. You do not need to defeat every guard or destroy the barrels.'];return bbFinalGuidePrior()};
+morfiaFinalObjective=function(r){
+ if(r?.step!=='morfiaBoss')return null;
+ const q=morfiaDealer()||MORFIA_HALL;return hqAssetTarget({...q,insideHQ:true})||{p:q,name:'CAPTURE DON BLANCO · MAIN HQ'};
+};
+const bbFinalHUDPrior=extractionHUD;
+extractionHUD=function(...args){const result=bbFinalHUDPrior(...args);if(morfiaMode()&&extractionRun?.step==='morfiaBoss'){$('extractBonus').textContent='CAPTURE DON BLANCO';$('extractStatus').textContent='Follow GPS to his HQ office';}return result};
+const bbNegotiateDrawPrior=negotiationGeometry;
+negotiationGeometry=function(r){
+ bbNegotiateDrawPrior(r);
+ if(r?.step==='asset'||r?.step==='entry'||r?.step==='canyon'){
+  const p={...MORFIA_HALL,yaw:Math.atan2(player.x-MORFIA_HALL.x,player.z-MORFIA_HALL.z),poseHeight:1};
+  humanModel(p,enemySoldierOutfit({morfiaBoss:'dealer',id:1799,enemyWeapon:'minigun'}),0,false);
+ }
+};
+const bbStarter=operatorSpec('stone');
+bbStarter.fee=0;bbStarter.wage=0;bbStarter.skill='Free starter operative · steady support fire and reliable mission guidance.';
+function bbEnsureStarter(){
+ if(!operatorRoster.stone)operatorRoster.stone={xp:0,missions:0,wins:0,kit:cleanOperatorKit(null)};
+ if(!operatorActive.some(id=>operatorAllowed(operatorSpec(id))&&operatorRoster[id]))operatorActive=['stone'];
+}
+operatorPicks=function(){
+ if(guestStarter)return [operatorSpec(cityContract()?'muller':'stone')];
+ bbEnsureStarter();
+ const picks=operatorActive.map(operatorSpec).filter(p=>operatorAllowed(p)&&operatorRoster[p.id]).slice(0,3);
+ if(cityContract()&&mode==='play')return [operatorSpec('muller'),...picks.filter(p=>p.id!=='muller'&&p.id!=='stone')].slice(0,3);
+ return picks;
+};
+function bbIsLead(a){return !!a?.operator&&medicalContract()&&(a.bbLeadProtected||a.id===squadNamedLead||a===squadLeadOfficer())}
+const bbProtectedPrior=operatorProtected;
+operatorProtected=function(a){return bbIsLead(a)||bbProtectedPrior(a)};
+operatorStart=function(){squadFormation='normal';squadLeadCache=null;if(!operatorSupports())return;const picks=operatorPicks();if(!picks.length)return;academySquad=[];squadOrder='follow';squadAnchor=null;operatorSelected=0;squadPace=0;squadLastPlayer={x:player.x,z:player.z};
+ for(let i=0;i<picks.length;i++){const a=operatorSpawn(picks[i],i,picks.length);if(a){a.storyLoan=false;academySquad.push(a)}}
+ if(cityContract()){const a=academySquad.find(a=>a.operator==='muller');if(a){squadNamedLead=a.id;squadFormation='ahead';
+ if(jobRun?.intro){Object.assign(a,CITY_ENTRY,{yaw:0,path:[],goal:null,navT:0,safePose:{...CITY_ENTRY}});let i=0;for(const other of academySquad)if(other!==a){const q={x:-34+CITY_CAMPUS_DX-i%2*1.4,z:54+CITY_CAMPUS_DZ+Math.floor(i/2)*1.25,y:0};i++;Object.assign(other,q,{path:[],goal:null,safePose:{...q}})}for(const q of liveDogs()){const d=q.actor;if(d&&dist(d,player)<5){d.x=player.x+2.3;d.z=player.z+2.7;d.y=0}}}
+ }}const lead=squadLeadOfficer()||academySquad[0];if(lead){lead.bbLeadProtected=true;lead.bridgeSurvivor=true;squadNamedLead=lead.id}operatorSelected=lead?.id||0;const paid=guestStarter?0:academySquad.reduce((n,a)=>n+(a.storyLoan||cityContract()&&['muller','wayne'].includes(a.operator)?0:operatorSpec(a.operator).wage),0);coins-=paid;if(battleLedger)battleLedger.wages=paid;save();if(academySquad.length)announce('SQUAD DEPLOYED · '+academySquad.length+'/'+picks.length+' · '+academySquad.map(a=>a.name.split(' ')[0]).join(', '));else announce('NO CLEAR SQUAD SPAWN · NO WAGES CHARGED');
+};
+squadAskNext=function(reason,start=false){if(mode!=='play'||finishResult||!activeOperators().length)return false;const destination=squadNextDestination();if(!destination)return false;
+ if(start&&guestStarter&&!cityContract()&&squadRunGuideChoice==='ask'&&squadGuidePreference==='ask'){const lead=squadLeadOfficer();if(!lead)return false;squadNamedLead=lead.id;operatorSelected=lead.id;squadFormation='ahead';squadLeadCache=null;squadBriefingPending=null;squadBriefing=null;$('squadBriefingPanel').hidden=true;operatorClearOrder(lead);lead.path=[];lead.goal=null;lead.navT=0;lead.directCD=0;lead.coverCD=0;lead.lastAnchor=null;if(start&&!lead.guideGreeted){lead.guideGreeted=true;avatarCancelSpeech(false);avatarSpeak('Follow me, boss!',lead.name,0,false,true);announce(lead.name.toUpperCase()+' · FOLLOW ME, BOSS!')}academySquadHUD();return true}
+ squadBriefingPending={reason,destination,start};return squadOpenBriefing()};
+medicalBill=function(hits){return Math.min(5000,Math.max(0,hits||0)*10)};
+medicalHit=function(source,who='player',gunfire=true){
+ if(!medicalContract()||!battleLedger||!source||source.name==='BRIDGE BLAST')return;
+ const a=campaignAccount(),before=contractMedicalBill(),hits=battleLedger.medicalHits=(battleLedger.medicalHits||0)+1;
+ if(who==='player'&&gunfire){a.playerHits++;a.points=Math.max(0,a.points-1);campaignCharge('hitCosts',4)}
+ else if(who!=='player')a.teamHits++;
+ campaignCharge('medicalCosts',contractMedicalBill()-before);
+ if(hits%10===0&&hits<=500)announce('MEDICAL BILL · '+medicalMoney(contractMedicalBill())+(contractMedicalBill()>=5000?' · CAP REACHED':''));
+};
+operatorEnemyShot=function(b,preferred=null){
+ const o=V(b.x,botMuzzleY(b),b.z);
+ if(!preferred&&Math.random()>.26)return false;
+ const candidates=preferred?[preferred]:activeOperators();
+ const a=candidates.filter(a=>a.operator&&!a.withdrawn&&a.hp>0&&dist(a,b)<21&&lineClear(o,V(a.x,a.y+(a.crouched?.66:1.05),a.z))).sort((x,y)=>dist(x,b)-dist(y,b))[0];
+ if(!a)return false;
+ const q=V(a.x,a.y+(a.crouched?.66:1.05),a.z);addTrace(o,q,'#ff8e77',.13,1.5);b.flash=.10;enemyGunfire(b);
+ const profile=operatorSpec(a.operator),hitChance=Math.max(.12,.78-(a.level-1)*.027-(a.rollT>0?.52:0)-(a.crouched?.22:0)-(a.moving?.14:0)-(profile?.hero==='badger'&&(a.crouched||a.covering)?.15:0));if(Math.random()>hitChance)return true;if(profile?.hero==='captain'&&matchElapsed>=(a.guardReady||0)){a.guardReady=matchElapsed+6;a.shieldFlash=.44;sparkAt(q,'#9de7e1',6);sound(190,'triangle',.16,.025);return true;}
+ if(a.specialShield>0){a.specialShield--;a.shieldFlash=.44;sparkAt(q,'#9de7e1',6);return true}if(bbIsLead(a)){medicalHit(b,'team');a.hp=Math.max(1,a.hp-1);a.flash=.26;a.coverCD=0;a.expression='hurt';if(a.hp===1)a.healCD=Math.min(a.healCD||8,4);sparkAt(q,'#8efbd4',4);return true}if(operatorProtected(a)){a.shieldFlash=.35;a.flash=.15;sparkAt(q,'#8efbd4',5);return true}medicalHit(b,'team');a.hp=Math.max(0,a.hp-1);a.flash=.26;a.coverCD=0;a.expression='hurt';
+ if(a.hp<=0){a.withdrawn=true;a.walk=0;a.dispatch=null;if(actionFilmMode&&map===JUNGLE_MAP&&a.operator==='vale'&&b.hunter){a.dead=true;a.lastStand={t:0,target:b.id,fired:false,fallen:false};announce(a.name.toUpperCase()+' · LAST STAND')}else{queueDefeatScene(a,'operator',null,operatorOutfit(a));announce(a.name.toUpperCase()+' · WOUNDED · WITHDRAWN')}if(operatorSelected===a.id)operatorSelected=0}
+ return true
+};
+const bbStandStartPrior=startBridgeStand;
+startBridgeStand=function(f){
+ const lead=squadLeadOfficer();
+ if(lead)for(const a of activeOperators())a.bridgeSurvivor=a===lead;
+ return bbStandStartPrior(f);
+};
+const bbStandPosePrior=bridgeStandPose;
+bridgeStandPose=function(s){
+ const k=bbStandPosePrior(s);
+ if(s.t>=5.35){
+  const u=clamp((s.t-5.35)/1.4,0,1),z=s.z+.9*u;
+  k.operative={...k.operative,x:s.x+.48*(1-u),z,y:bridgeSupport(s.x+.48*(1-u),z)+1.18*(1-u)*(1-u),flipAngle:0,crouched:true,posture:'squat'};
+  k.fall=0;
+ }
+ return k;
+};
+const bbStandTickPrior=tickBridgeStand;
+tickBridgeStand=function(dt){
+ const result=bbStandTickPrior(dt),s=finaleFor()?.stand;
+ if(s&&!s.done&&s.t>=5.35)$('bridgeStandDetail').textContent='The operative survives · field medic ready';
+ return result;
+};
+finishBridgeStand=function(){const f=finaleFor(),s=f?.stand;if(!s||s.done)return;s.done=true;const a=s.actor;const rally=operatorSpawn(operatorSpec(a.operator),0,1);const p=rally?{x:rally.x,y:rally.y,z:rally.z}:{x:s.x,y:s.y,z:s.z};Object.assign(a,p,{hp:Math.max(1,Math.ceil(a.maxHp*.65)),dead:false,withdrawn:false,bridgeLost:false,bbLeadProtected:true,bridgeSurvivor:true,path:[],navT:0,goal:null,dispatch:null,rollT:0,flipAngle:0,crouched:false,posture:null,walk:0,safePose:{...p},expression:'hurt',lastStand:null});operatorSelected=a.id;squadNamedLead=a.id;if(battleLedger){const before=contractMedicalBill();battleLedger.medicalHits=(battleLedger.medicalHits||0)+50;campaignCharge('medicalCosts',contractMedicalBill()-before);battleLedger.medicalRecoveries=(battleLedger.medicalRecoveries||0)+1;}ensureFinaleTrap(f);finaleGrantEscape(f,18);const b=s.hunter,q=finalePursuitStart(b);if(q){Object.assign(b,q,{finaleStage:'pursue',camouflage:true,finaleReserved:!f.baitDeclined,cloakRevealUntil:matchElapsed+6,safePose:{...q},hunterHop:null,hunterPendingHop:null,hunterHideUntil:0,cooldown:8})}else{b.finaleStage='perch';b.hunterHop=null;b.cooldown=8;b.finaleReveal=matchElapsed+8}if(!vehicleOn){player.yaw=0;player.pitch=0;player.rollT=0;standPlayer()}$('bridgeStandCinema').hidden=true;clearInput();if(localGame)localRejoin(false,true);announce('RUN TO THE GOLD TRAP MARKER · '+s.actor.name.toUpperCase()+' HELD THE BRIDGE AND SURVIVED');refreshMissionGuide();objectiveNavHUD();updateHUD()};
+const bbOperatorShopPrior=renderOperators;
+renderOperators=function(){
+ bbEnsureStarter();bbOperatorShopPrior();
+ const p=document.querySelector('.operator-intro p');
+ if(p)p.textContent='Callum Stone is your free starter operative. Recruit additional operators in the armoury. Your lead guide survives campaign combat; medical treatment is charged to campaign funds, capped at £5,000 in total. Elite contracts may require extra operators. Your dogs still join you.';
+};
+bbEnsureStarter();operatorLobbyStatus();
 
 })();
