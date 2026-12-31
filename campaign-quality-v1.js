@@ -1756,7 +1756,7 @@ function bbGresHouse(x,z,w,d,h,face,seed){
  [-34,24,6,7,4,0],[-45,24,7,7,4,0],[-55,29,6,7,4.3,0],[-44,52,7,6,4.3,1],[-55,53,6,7,4.3,1]].forEach((a,i)=>bbGresHouse(...a,i));
 // Additional detached and terraced homes, with original façades and gardens.
 function bbGresSegGap(x,z,r){const dx=r.X-r.x,dz=r.Z-r.z,t=Math.max(0,Math.min(1,((x-r.x)*dx+(z-r.z)*dz)/(dx*dx+dz*dz||1)));return Math.hypot(x-r.x-t*dx,z-r.z-t*dz)}
-const bbGresCricket={x:-3,z:151,rx:29,rz:30},bbGresFootball={x:-52,z:165,w:32,d:47},bbGresFuel={x:52,z:146};
+const bbGresCricket={x:-3,z:151,rx:26.16,rz:27.06},bbGresFootball={x:-52,z:165,w:32,d:47},bbGresFuel={x:52,z:146};
 const bbGresSouthHomes=[];
 for(const r of bbGresRoads.slice(bbGresResidentialRoadStart)){
  const dx=r.X-r.x,dz=r.Z-r.z,len=Math.hypot(dx,dz);
@@ -1792,6 +1792,17 @@ bbGresWall(-54,-40,6.5,15,7);
 bbGresWall(-48.4,-30.9,.45,3.6,5);
 bbGresWall(-43.1,-30.9,.45,3.6,5);
 bbGresWall(-45.8,-30.9,5.5,.3,5,3.6);
+// Solid sandstone around each arched opening, leaving the actual passage open.
+function bb43ArchJamb(x,z,left,right,half,spring,top,wallTop,depth){
+ const add=(l,r,y,h)=>{if(r-l>.01&&h>.01)bbGresWall((l+r)/2,z,r-l,h,depth,y)};
+ add(left,x-half,0,spring);add(x+half,right,0,spring);
+ const rows=8,step=(top-spring)/rows;
+ for(let i=0;i<rows;i++){const y=spring+i*step,w=half*(1-i/rows);add(left,x-w,y,step+.012);add(x+w,right,y,step+.012)}
+ add(left,right,top,wallTop-top)
+}
+bb43ArchJamb(-45.8,-28.4,-48.4,-43.1,1.35,2.12,3.00,3.60,.45);
+bb43ArchJamb(-45.8,-33.5,-47.5,-44.0,1.35,2.12,3.05,3.21,.45);
+bb43ArchJamb(-48.3,-46.5,-49.15,-47.45,.85,2.16,2.75,2.76,.45);
 bbGresCollider(-36,-20,2.7,4,2.7);
 bbGresCollider(-24.5,-40,1.35,1.18,6.45); // altar
 bbGresCollider(-29.5,-44.82,.98,1.17,.87,.13,'gresSolid'); // protected freestanding Roman altar replica
@@ -2239,7 +2250,7 @@ function bbGresSportsMesh(){
  box(c.x,.069,c.z,7.5,.03,18.5,'#a8a079');box(c.x,.103,c.z,3.1,.018,16,'#c5b68c');
  for(const k of [-1,1]){const z=c.z+k*6.75;bbGresPitchLine(c.x-1.45,z,c.x+1.45,z,.06);bbGresPitchLine(c.x-1.65,z-k*1.0,c.x+1.65,z-k*1.0,.06);for(const a of [-1,0,1])box(c.x+a*.115,.12,z,.06,.61,.06,'#eae4c8');box(c.x,.73,z,.28,.045,.065,'#a88b51')}
  bbGresClubMesh(bbGresClubs[0]);
- for(const X of [12,22]){box(X,.39,130.5,2.4,.13,.65,'#997446');box(X,.52,130.22,2.4,.45,.12,'#997446')}
+ for(const X of [12,22]){box(X,.39,125.5,2.4,.13,.65,'#997446');box(X,.52,125.22,2.4,.45,.12,'#997446')}
  box(f.x,.035,f.z,f.w+3,.025,f.d+3,'#609348');for(let i=0;i<10;i++)box(f.x,.066,f.z-f.d/2+(i+.5)*f.d/10,f.w,.019,f.d/10,i%2?'#6aa54f':'#78b05b');
  const L=f.x-f.w/2+.7,R=f.x+f.w/2-.7,F=f.z-f.d/2+1.4,B=f.z+f.d/2-1.4;
  for(const [x,z,X,Z] of [[L,F,R,F],[R,F,R,B],[R,B,L,B],[L,B,L,F],[L,f.z,R,f.z]])bbGresPitchLine(x,z,X,Z);
@@ -3604,13 +3615,19 @@ const bbTurfWC=bbVenueWC({city:true,x:CITY_PUB_X,z:CITY_PUB_Z,w:CITY_PUB_W,d:CIT
 const bbGresPubWCs=bbGresPubs.filter(v=>v.id==='griffin'||v.id==='legion').map(v=>bbVenueWC(v));
 cityPhysCount=-1;cityPubObstacles=null;cityPubGrid=null;
 const bbGresClubs=[
- {name:'CRICKET CLUB',x:17,z:125,w:13.2,d:8,h:3.15,color:'#b5a488',roof:'#43564a',football:false,parts:[]},
+ {name:'CRICKET CLUB',x:17,z:120,w:13.2,d:8,h:3.15,color:'#b5a488',roof:'#43564a',football:false,parts:[]},
  {name:'FOOTBALL CLUB',x:-52,z:135,w:13.2,d:8,h:3.15,color:'#b7a78b',roof:'#44584b',football:true,parts:[]}
 ];
 function bbClubInit(v){
  const {x,z,w,d,h}=v,L=x-w/2,R=x+w/2,B=z-d/2,F=z+d/2,c=1.45;
  const part=(X,Z,W,H,D,Y=0,col=v.color,kind='wall')=>bbFacilityPart(v,X,Z,W,H,D,Y,col,kind);
- part(L,z,.24,h,d);part(R,z,.24,h,d);part(x,B,w,h,.24);for(const [a,b] of [[L,x-.95],[x+.95,R]])part((a+b)/2,F,b-a,h,.24);
+ part(L,z,.24,h,d);part(R,z,.24,h,d);
+ if(v.football){
+  const doors=[x-3.85,x+3.85],half=.92;let from=L;
+  for(const X of doors){part((from+X-half)/2,B,X-half-from,h,.24);part(X,B,2*half,h-2.28,.24,2.28);from=X+half}
+  part((from+R)/2,B,R-from,h,.24)
+ }else part(x,B,w,h,.24);
+ for(const [a,b] of [[L,x-.95],[x+.95,R]])part((a+b)/2,F,b-a,h,.24);
  part(x,F,1.9,h-2.28,.24,2.28);part(x,z,w,.20,d,h,'#e4decb');
  for(const s of [-1,1]){
   const X=x+s*c,room=(X+(s<0?L:R))/2,doorZ=z+1.8;
@@ -3618,9 +3635,9 @@ function bbClubInit(v){
   part(X,doorZ,.16,h-2.1,1.4,2.1,'#d9d4c5');
   // Benches around the room and a central island bench, in the existing football-club style.
   const edge=s<0?L:R;
-  part(edge-s*.46,z,.57,.48,d-1.0,0,'#93704b','bench');part(room,B+.45,Math.abs(edge-X)-1.05,.48,.55,0,'#93704b','bench');
+  part(edge-s*.46,z,.57,.48,d-1.0,0,'#93704b','bench');if(!v.football)part(room,B+.45,Math.abs(edge-X)-1.05,.48,.55,0,'#93704b','bench');
   part(room,F-.45,Math.abs(edge-X)-1.05,.48,.55,0,'#93704b','bench');
-  if(v.football)part(room,z,.62,.48,2.20,0,'#99754d','bench');
+  if(v.football)part(room,z+.35,.62,.48,2.20,0,'#99754d','bench');
  }
  bbWCBuild(v,x-c+.17,x+c-.17,B+.20,B+2.65,false)
 }
@@ -3637,6 +3654,20 @@ function bbGresClubMesh(v){
  }
  for(const s of [-1,1])box(x+s*.99,0,F+.16,.14,2.29,.23,'#465f55');box(x,2.28,F+.15,2.12,.17,.25,'#465f55');box(x-.99,0,F-.55,.10,2.12,1.15,'#6c846b');box(x-.91,.98,F-.95,.15,.09,.09,'#c4bfad');
  bbGriffinSign(x,2.78,F+.23,v.name,1);
+ if(v.football){
+  for(const k of [-1,1]){
+   const X=x+k*3.85;
+   for(const side of [-1,1])box(X+side*.92,0,B-.16,.14,2.28,.25,'#405c55');
+   box(X,2.28,B-.16,2.06,.18,.25,'#405c55');
+   box(X-k*.86,0,B+.61,.10,2.12,1.16,'#536d65');
+   box(X-k*.80,1.01,B+1.06,.12,.09,.10,'#d1be85');
+   bbGriffinSign(X,2.62,B-.19,k<0?'HOME CHANGING':'AWAY CHANGING',-1);
+   box(X,.06,B-1.38,2.1,.045,2.75,'#c1bdb0');
+   const pathX=x+k*(w/2+1.05);box(pathX,.06,z+4.4,1.6,.045,16.5,'#c1bdb0');
+   box((pathX+X)/2,.06,B-2.5,Math.abs(pathX-X)+1.6,.045,1.6,'#c1bdb0')
+  }
+  bbGriffinSign(x,3.02,B-.23,'GRESFORD FC',-1);
+ }
  for(const wc of bbVillageWCs.filter(w=>w.venue===v))bbWCMesh(wc)
 }
 const bbTurfBlockMesh33=cityBlockMesh;
@@ -4330,10 +4361,13 @@ function bbCarDrive37(dt,mx,mz){
  }
  const start={x:a.x,z:a.z,y:a.y};
  if(r.bbContact&&sign&&sign!==r.bbContact.sign)r.bbContact=null;
- const steering=sign||Math.sign(r.speed)||1,turn=mx*dt*1.85*(steering<0?-1:1);
+ const steering=sign||Math.sign(r.speed)||1,turn=mx*dt*2.30*(steering<0?-1:1);
  // Allow rotation at rest and through a safe partial turn rather than freezing the steering.
  if(Math.abs(turn)>.0001){
-  for(const fraction of [1,.5,.25]){const yaw=a.yaw+turn*fraction;if(bbCarObstacleHeight(a,a.x,a.z,yaw,false)!==null){a.yaw=yaw;player.yaw=a.yaw;break}}
+  let rotated=false;
+  for(const fraction of [1,.5,.25,.10]){const yaw=a.yaw+turn*fraction,h=bbCarObstacleHeight(a,a.x,a.z,yaw,false);if(h!==null){a.yaw=yaw;player.yaw=a.yaw;height=h;rotated=true;break}}
+  // In tight parking spaces permit a short, collision-checked reposition to make room to turn.
+  if(!rotated){const yaw=a.yaw+turn;outer:for(const n of [.12,.25,.45,.65])for(const off of [Math.PI,-Math.PI/2,Math.PI/2,0]){const t=a.yaw+off,x=a.x+Math.sin(t)*n,z=a.z+Math.cos(t)*n,h=bbCarObstacleHeight(a,x,z,yaw,false);if(h!==null&&bbCarObstacleHeight(a,x,z,a.yaw,false)!==null){a.x=x;a.z=z;a.yaw=yaw;height=h;break outer}}}
  }
  const throttle=r.bbContact?.cooldown>0?0:mz,target=throttle>=0?throttle*20:throttle*7,rate=Math.abs(throttle)<.05?20:12;
  r.speed+=clamp(target-r.speed,-rate*dt,rate*dt);
@@ -4557,8 +4591,8 @@ bbGresHouseMesh=function(h){
  for(const {b,type} of h.bbFurniture){const [X,Z,W,H,D]=b;if(type==='sofa'){box(X,.02,Z,W,.36,D,'#665749');box(X,.38,Z,W,.18,D,'#8b806b');box(X-W*.36,.53,Z,.17,.48,D,'#78695b');for(const s of [-1,1])box(X,.39,Z+s*(D/2-.13),W,.28,.26,'#776b5e')}else{box(X,.74,Z,W,.09,D,'#88694a');for(const sx of [-1,1])for(const sz of [-1,1])box(X+sx*(W/2-.10),.03,Z+sz*(D/2-.10),.09,.72,.09,'#775b42');box(X,.84,Z,.28,.045,.25,'#ded7c4')}}
  for(const xx of [-1,1]){const start=vertices.length;box(x+xx*(w/2-.75),0,z+sg*(d/2+3),1.45,.68,.28,'#9a9180');box(x+xx*(w/2-.75),.68,z+sg*(d/2+3),1.52,.09,.35,'#bdb49c');wallCaptureKey(h.gardens[xx===-1?0:1],start);box(x+xx*(w/2-.5),.05,z+sg*(d/2+1),.75,.8,.75,'#567f40')}
 };
-const bbMayorClub={x:17,z:125},bbMayorCorner={x:21.6,z:122.65,y:0},bbMayorDoor={x:17,z:129.25,y:0},bbMayorRoomDoor={x:18.45,z:126.8,y:0},bbMayorAltar={x:-26.15,z:-40,y:0};
-function bbMayorInside(p){return p.x>10.45&&p.x<23.55&&p.z>121.1&&p.z<128.98}
+const bbMayorClub={x:17,z:120},bbMayorCorner={x:21.6,z:117.65,y:0},bbMayorDoor={x:17,z:124.25,y:0},bbMayorRoomDoor={x:18.45,z:121.8,y:0},bbMayorAltar={x:-26.15,z:-40,y:0};
+function bbMayorInside(p){return p.x>10.45&&p.x<23.55&&p.z>116.1&&p.z<123.98}
 function bbMayorInRoom(p){return bbMayorInside(p)&&p.x>18.56}
 function bbMayorValid(p,r=.32){return !blocked(p.x,p.z,p.y||0,r,1.82)}
 function bbMayorRoomSpot(x,z,r=.34,h=1.82,exclude=[]){
@@ -4570,15 +4604,15 @@ function bbMayorRoomSpot(x,z,r=.34,h=1.82,exclude=[]){
 }
 function bbMayorGuardSpot(b,m,x,z){
  const used=[m.actor,...m.guards.filter(q=>q!==b&&q.hp>0)];
- return bbMayorRoomSpot(x,z,robotRadius(b)+.04,robotHeight(b),used)||bbMayorRoomSpot(20.9,124.8,robotRadius(b)+.04,robotHeight(b),used)||bbMayorRoomSpot(x,z,robotRadius(b)+.04,robotHeight(b))
+ return bbMayorRoomSpot(x,z,robotRadius(b)+.04,robotHeight(b),used)||bbMayorRoomSpot(20.9,119.8,robotRadius(b)+.04,robotHeight(b),used)||bbMayorRoomSpot(x,z,robotRadius(b)+.04,robotHeight(b))
 }
 function bbMayorStart(r){
- const p=bbMayorRoomSpot(bbMayorCorner.x,bbMayorCorner.z)||{x:21.6,z:123.2,y:0};
+ const p=bbMayorRoomSpot(bbMayorCorner.x,bbMayorCorner.z)||{x:21.6,z:118.2,y:0};
  const a={...p,id:29100,hp:100,scale:1,yaw:Math.PI*.75,walk:0,moving:false,name:'MAYOR',bound:true,trail:[],navT:0,path:[],stuck:0};
  const m=r.mayor={actor:a,guards:[],released:false,delivered:false,boarded:false,phase:'rescue',navStage:0,escortStage:0};
- for(const [i,[x,z]] of [[19.8,126.4],[21.8,125.0],[19.9,123.3]].entries()){
+ for(const [i,[x,z]] of [[19.8,121.4],[21.8,120.0],[19.9,118.3]].entries()){
   const b=bbGresEnemy(29101+i,{x,z,y:0},{gresKind:'mayor',name:'HOSTAGE GUARD '+(i+1),humanEnemy:true,hunter:false,boss:false,objectiveBoss:false,scale:1,hp:125+15*i,enemyWeapon:['rifle','uzi','shotgun'][i],armor:'#4c5353'});
-  const pos=bbMayorGuardSpot(b,m,x,z);if(pos)Object.assign(b,pos,{home:{...pos},safePose:{...pos}});else Object.assign(b,{x:20.8,z:124.7,y:0,home:{x:20.8,z:124.7,y:0},safePose:{x:20.8,z:124.7,y:0}});
+  const pos=bbMayorGuardSpot(b,m,x,z);if(pos)Object.assign(b,pos,{home:{...pos},safePose:{...pos}});else Object.assign(b,{x:20.8,z:119.7,y:0,home:{x:20.8,z:119.7,y:0},safePose:{x:20.8,z:119.7,y:0}});
   m.guards.push(b);bots.push(b)
  }
  announce('NEW OBJECTIVE · RESCUE THE MAYOR AT THE CRICKET CLUB');refreshMissionGuide();objectiveNavHUD()
@@ -4661,9 +4695,9 @@ function bbMayorCricketNav(m){
  }
  if(m.navStage===1){if(p.z>-28||!bbMayorYard(p))m.navStage=2;else return{p:{x:-45.8,z:-27.0,y:0},name:'CRICKET CLUB · CHURCH EXIT'}}
  if(m.navStage===2){if(!bbMayorYard(p))m.navStage=4;else return{p:{x:g.front,z:g.F+1.5,y:0},name:'CRICKET CLUB · LEAVE CHURCHYARD'}}
- if(m.navStage===4){if(bbMayorInside(p))m.navStage=5;else return{p:{x:17,z:127.9,y:0},name:'RESCUE MAYOR · CRICKET CLUB'}}
- if(m.navStage===5){if(bbMayorInRoom(p))m.navStage=6;else if(Math.abs(p.z-126.8)>.65)return{p:{x:17,z:126.8,y:0},name:'CHANGING ROOM ENTRANCE'};else return{p:{x:20.0,z:126.8,y:0},name:'ENTER CHANGING ROOM'}}
- if(!bbMayorInRoom(p))return{p:{x:19.9,z:126.8,y:0},name:'RETURN TO THE CHANGING ROOM'};
+ if(m.navStage===4){if(bbMayorInside(p))m.navStage=5;else return{p:{x:17,z:122.9,y:0},name:'RESCUE MAYOR · CRICKET CLUB'}}
+ if(m.navStage===5){if(bbMayorInRoom(p))m.navStage=6;else if(Math.abs(p.z-121.8)>.65)return{p:{x:17,z:121.8,y:0},name:'CHANGING ROOM ENTRANCE'};else return{p:{x:20.0,z:121.8,y:0},name:'ENTER CHANGING ROOM'}}
+ if(!bbMayorInRoom(p))return{p:{x:19.9,z:121.8,y:0},name:'RETURN TO THE CHANGING ROOM'};
  const guard=m.guards.filter(b=>b.hp>0).sort((a,b)=>dist(a,p)-dist(b,p))[0];return{p:guard||m.actor,name:guard?'DEFEAT HOSTAGE GUARDS':'UNTIE THE MAYOR'}
 }
 function bbMayorEscortNav(m){
@@ -4671,10 +4705,10 @@ function bbMayorEscortNav(m){
  if(bbGresChurchInside(p))m.escortStage=Math.max(m.escortStage,4);
  else if(bbMayorPorch(p))m.escortStage=Math.max(m.escortStage,3);
  else if(bbMayorYard(p))m.escortStage=Math.max(m.escortStage,2);
- else if(!bbMayorInside(p)&&p.z>129.05)m.escortStage=Math.max(m.escortStage,1);
+ else if(!bbMayorInside(p)&&p.z>124.05)m.escortStage=Math.max(m.escortStage,1);
  if(m.escortStage===0){
-  if(bbMayorInRoom(p)){if(Math.abs(p.z-126.8)>.65)return{p:{x:19.85,z:126.8,y:0},name:'ESCORT MAYOR · CHANGING ROOM EXIT'};return{p:{x:17,z:126.8,y:0},name:'ESCORT MAYOR · LEAVE CHANGING ROOM'}}
-  if(bbMayorInside(p))return{p:{x:17,z:130.5,y:0},name:'ESCORT MAYOR · CLUB EXIT'};
+  if(bbMayorInRoom(p)){if(Math.abs(p.z-121.8)>.65)return{p:{x:19.85,z:121.8,y:0},name:'ESCORT MAYOR · CHANGING ROOM EXIT'};return{p:{x:17,z:121.8,y:0},name:'ESCORT MAYOR · LEAVE CHANGING ROOM'}}
+  if(bbMayorInside(p))return{p:{x:17,z:125.5,y:0},name:'ESCORT MAYOR · CLUB EXIT'};
   m.escortStage=1
  }
  if(m.escortStage===1){if(bbMayorYard(p))m.escortStage=2;else return{p:{x:g.front,z:g.F-.8,y:0},name:'ESCORT MAYOR · CHURCH GATE'}}
@@ -4815,6 +4849,7 @@ bbGresSportsMesh=function(){
  for(const k of [-1,1]){const x=X+k*5.25;box(x,0,139.55,.17,3.36,.18,'#637277');box(x,0,142.55,.16,3.36,.16,'#637277')}
  for(let i=0;i<18;i++)box(X-5.4+i*.62,1.0,139.40,.08,2.32,.10,'#718080');
  box(X,3.32,142.63,11.25,.48,.18,'#384648');bbGriffinSign(X,3.27,142.79,'JOHNNY STAND',1);
+ for(const k of [-1,1]){const sx=X+k*8.3;box(sx,0,143.8,.13,1.95,.13,'#4b5c55');bbGriffinSign(sx,1.72,143.85,k<0?'HOME CHANGING':'AWAY CHANGING',1)}
  for(const k of [-1,1])box(bb42F.x,.11,bb42F.z+k*15,.18,.025,.18,'#fff8df');
 };
 for(const k of ['gresHomePartition','gresHomeFurniture'])bbGresDamageKinds.add(k);
@@ -4854,5 +4889,27 @@ capturedHeliHit=function(){
 };
 const bb42HeliHUD=hqVehicleHUD;
 hqVehicleHUD=function(...args){const out=bb42HeliHUD(...args),f=capturedHeli(),el=$('hqFlightStatus');if(map===JUNGLE_MAP&&f&&el&&!el.hidden)el.textContent=el.textContent.replace(/\d+\/30 HITS/,(f.hits*2+(hqRide.vehicle.bbArmorRemainder||0))+'/60 HITS');return out};
+
+
+/* v43: accept all normal steering controls without the camera resetting the car heading. */
+const bb43Keyboard=keyboardMovement;
+keyboardMovement=function(dt){if(cityRide?.stage==='drive'&&bbCarDriveWorld())return{x:(keys.arrowright?1:0)-(keys.arrowleft?1:0),z:(keys.arrowup?1:0)-(keys.arrowdown?1:0)};return bb43Keyboard(dt)};
+const bb43Aim=aim;
+aim=function(dx,dy,scale=.00255){
+ if(cityRide?.stage==='drive'&&bbCarDriveWorld()&&mode==='play'&&!paused){
+  cityRide.bbAimTurn=clamp((cityRide.bbAimTurn||0)+dx*scale,-.8,.8);player.pitch=clamp(player.pitch-dy*scale,-.65,.65);return
+ }return bb43Aim(dx,dy,scale)
+};
+const bb43Drive=cityCarMove;
+cityCarMove=function(dt,mx,mz){
+ if(cityRide?.stage==='drive'&&bbCarDriveWorld()){
+  const r=cityRide,k=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);
+  const analog=Math.abs(padInput.x||0)>.15?padInput.x:Math.abs(joy.x||0)>.15?joy.x:0;
+  const manual=k||analog;
+  if(manual){mx=manual;r.bbAimTurn=0}
+  else if(Math.abs(r.bbAimTurn||0)>.002){const step=clamp(r.bbAimTurn,-2.3*dt,2.3*dt);mx=step/Math.max(.0001,2.3*dt);r.bbAimTurn-=step}
+ }
+ return bb43Drive(dt,clamp(mx,-1,1),clamp(mz,-1,1))
+};
 
 })();
