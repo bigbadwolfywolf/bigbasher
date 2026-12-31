@@ -3866,9 +3866,9 @@ function bbRCOffer(site){
 }
 function bbRCBonus(r){
  if(bbRC!==r)return;
- bbRCScreen('CONTROL CENTRE SECURED','ROBOT NETWORK OFFLINE','Robot reinforcements are disabled. Continue the jungle mission or use the safe room for optional field learning and a focus break.');
+ bbRCScreen('CONTROL CENTRE SECURED','ROBOT NETWORK OFFLINE','Robot reinforcements are disabled. Continue the jungle mission or use the safe room for optional field learning and a focus break.'+(r.heavyReward?' '+r.heavyReward:''));
  if(!r.learned)button('FIELD GUIDE COURSE · +£500',()=>bbRCStudy(r));
- if(!r.focused)button('15-SECOND MEDITATION · +25 HEALTH',()=>bbRCFocus(r));
+ if(!r.focused)button('30-SECOND MEDITATION · UNLOCK HEAVY OPERATOR',()=>bbRCFocus(r));
  button('RETURN TO THE MISSION',()=>{r.phase='done';bbRCDismiss();announce('CONTROL CENTRE COMPLETE · CONTINUE MISSION');refreshMissionGuide();objectiveNavHUD()});
 }
 function bbRCStudy(r){
@@ -3878,9 +3878,9 @@ function bbRCStudy(r){
  button('SKIP LESSON',()=>bbRCBonus(r));
 }
 function bbRCFocus(r){
- bbRCScreen('MEDITATION · RESET YOUR FOCUS','15 SECONDS · OPTIONAL','Relax your shoulders. Breathe at a comfortable, natural pace. Bring your attention back to the circle.');
+ bbRCScreen('MEDITATION · RESET YOUR FOCUS','30 SECONDS · OPTIONAL','Relax your shoulders. Breathe at a comfortable, natural pace. Bring your attention back to the circle.');
  const orb=document.createElement('div');orb.style.cssText='margin:18px auto;width:86px;height:86px;border-radius:50%;background:#69d5c0;box-shadow:0 0 26px #69d5c080;animation:bbRCBreathe 5s ease-in-out infinite';options.append(orb);
- button('SKIP FOCUS BREAK',()=>bbRCBonus(r));const start=performance.now(),tick=()=>{if(bbRC!==r||modal.hidden||heading.textContent!=='MEDITATION · RESET YOUR FOCUS'||!orb.isConnected)return;const left=Math.max(0,15-(performance.now()-start)/1000);status.textContent='FOCUS · '+Math.ceil(left)+' SECONDS';if(left>0){requestAnimationFrame(tick);return}r.focused=true;player.hp=Math.min(player.maxHp,player.hp+25);bbRCBonus(r)};requestAnimationFrame(tick)
+ button('SKIP FOCUS BREAK',()=>bbRCBonus(r));const start=performance.now(),tick=()=>{if(bbRC!==r||modal.hidden||heading.textContent!=='MEDITATION · RESET YOUR FOCUS'||!orb.isConnected)return;const left=Math.max(0,30-(performance.now()-start)/1000);status.textContent='FOCUS · '+Math.ceil(left)+' SECONDS';if(left>0){requestAnimationFrame(tick);return}r.focused=true;bbHeavyEarn(r);bbRCBonus(r)};requestAnimationFrame(tick)
 }
 const bbRCStyle=document.createElement('style');bbRCStyle.textContent='@keyframes bbRCBreathe{0%,100%{transform:scale(.85);opacity:.65}50%{transform:scale(1.15);opacity:1}}#bb-case button:focus-visible{outline:3px solid #ffe69f;outline-offset:2px}';document.head.append(bbRCStyle);
 function bbRCQuiz(r){
@@ -3955,5 +3955,101 @@ const bbRCDynamicPrior=dynamicGeometry;dynamicGeometry=function(...args){
  }finally{vertices=old}
 };
 window.addEventListener('keydown',e=>{if(!bbRCModal||modal.hidden)return;if(e.code==='Digit1'||e.code==='Digit2'||e.code==='Digit3'||e.code==='Enter'){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)options.querySelectorAll('button')[e.code==='Digit3'?2:e.code==='Digit2'?1:0]?.click()}},true);
+
+
+// V36 — 30-second focus reward: deploy a permanent heavy support operative.
+const bbHeavyId='atlas_heavy',bbHeavyKey='bbAtlasHeavyReward:v1';
+const bbHeavyProfile={id:bbHeavyId,name:'Atlas',role:'Heavy support operator',background:'Fictional jungle support operative',skill:'Unlocked by the 30-second meditation in the Robot Control Centre. Two shoulder rockets per mission and rapid minigun support.',fee:0,wage:0,hp:240,damage:96,rate:.34,speed:5.3,range:29,color:'#263b42',skin:'#a88365',hair:'#2c2824',hairStyle:3,build:1,height:4};
+OPERATOR_PROFILES.push(bbHeavyProfile);
+let bbHeavyPending=false,bbHeavySite=null;
+const bbHeavyAllowedPrior=operatorAllowed;
+operatorAllowed=function(p){return p?.id===bbHeavyId?!!operatorRoster[bbHeavyId]:bbHeavyAllowedPrior(p)};
+function bbHeavyKit(){return cleanOperatorKit({armour:'heavy',weapon:'rotary',ownedArmour:['heavy'],ownedWeapons:['rotary']})}
+function bbHeavyRestore(){
+ if(operatorRoster[bbHeavyId])return;
+ try{
+  const earned=JSON.parse(gameStorage.getItem(bbHeavyKey)||'null');
+  const saved=JSON.parse(gameStorage.getItem(storeKey)||'null'),original=saved?.operatorRoster?.[bbHeavyId];
+  if(!original&&earned?.unlocked!==true)return;
+  const row=original||earned;
+  operatorRoster[bbHeavyId]={xp:clamp(Number(row.xp)||0,0,900),missions:Math.max(0,Number(row.missions)||0),wins:Math.max(0,Number(row.wins)||0),kit:bbHeavyKit()};
+  if((saved?.operatorActive?.includes(bbHeavyId)||earned?.selected)&&!operatorActive.includes(bbHeavyId)&&operatorActive.length<3)operatorActive.push(bbHeavyId);
+ }catch{}
+}
+bbHeavyRestore();
+const bbHeavyPickPrior=operatorPicks;
+operatorPicks=function(...args){bbHeavyRestore();return bbHeavyPickPrior(...args)};
+const bbHeavySavePrior=save;
+save=function(...args){
+ const r=operatorRoster[bbHeavyId];
+ if(r)try{gameStorage.setItem(bbHeavyKey,JSON.stringify({unlocked:true,xp:r.xp||0,missions:r.missions||0,wins:r.wins||0,selected:operatorActive.includes(bbHeavyId)}))}catch{}
+ return bbHeavySavePrior(...args)
+};
+function bbHeavyConfigure(a){if(!a)return null;Object.assign(a,{scale:1.3,kit:bbHeavyKit(),specialUses:{},labRockets:2,labRocketPose:0,hp:7,maxHp:7,vehicleMounted:false,bbHeavy:true});return a}
+const bbHeavySpawnPrior=operatorSpawn;
+operatorSpawn=function(p,i,n){const a=bbHeavySpawnPrior(p,i,n);return p?.id===bbHeavyId?bbHeavyConfigure(a):a};
+const bbHeavyRatePrior=operatorRate;
+operatorRate=function(p,lvl){return p?.id===bbHeavyId?.32:bbHeavyRatePrior(p,lvl)};
+function bbHeavyDeploy(){
+ if(!bbHeavyPending||mode!=='play'||map!==JUNGLE_MAP||finishResult)return false;
+ // Only one reward operative at a time. A repeat meditation rearms the existing Atlas.
+ const existing=academySquad.find(a=>a.operator===bbHeavyId);
+ if(existing){
+  if(existing.withdrawn){existing.withdrawn=false;existing.lastStand=null;existing.dead=false;existing.goal=null;existing.path=[]}
+  existing.hp=existing.maxHp;existing.labRockets=2;existing.cooldown=.2;bbHeavyPending=false;return true
+ }
+ const a=operatorSpawn(bbHeavyProfile,academySquad.length,academySquad.length+1);if(!a)return false;
+ const site=bbHeavySite||player,spots=[];
+ for(const r of [5,7,9,11])for(let i=0;i<12;i++){const angle=i*Math.PI/6;spots.push({x:site.x+Math.sin(angle)*r,z:site.z+Math.cos(angle)*r})}
+ const safe=spots.map(p=>({...p,y:Math.max(bridgeSupport(p.x,p.z),floorAt(p.x,p.z,player.y+.2,.35))})).find(p=>Math.abs(p.y-player.y)<1.1&&!inRiver(p.x,p.z)&&!blocked(p.x,p.z,p.y,.67,3.5)&&academySquad.every(o=>dist(o,p)>1.5)&&bots.every(b=>b.hp<=0||dist(b,p)>2));
+ if(safe)Object.assign(a,safe,{safePose:{...safe}});
+ else if(blocked(a.x,a.z,a.y,.67,3.5))return false;
+ a.id=Math.max(799,...academySquad.map(o=>Number(o.id)||799))+1;
+ a.bbLeadProtected=false;a.bridgeSurvivor=false;a.storyLoan=false;
+ academySquad.push(a);bbHeavyPending=false;bbHeavySite=null;squadLeadCache=null;
+ announce('ATLAS JOINED YOUR SQUAD · MINIGUN + 2 SHOULDER ROCKETS');
+ return true
+}
+function bbHeavyEarn(r){
+ bbHeavyRestore();
+ if(!operatorRoster[bbHeavyId])operatorRoster[bbHeavyId]={xp:0,missions:0,wins:0,kit:bbHeavyKit()};
+ if(!operatorActive.includes(bbHeavyId)&&operatorActive.length<3)operatorActive.push(bbHeavyId);
+ bbHeavyPending=true;bbHeavySite=r.site;const deployed=bbHeavyDeploy();
+ save();
+ r.heavyReward=deployed?'ATLAS HAS JOINED YOUR SQUAD · MINIGUN + 2 SHOULDER ROCKETS':'ATLAS UNLOCKED · WILL JOIN WHEN THERE IS ROOM';
+}
+const bbHeavyMissionPrior=updateMission;
+updateMission=function(dt){const result=bbHeavyMissionPrior(dt);if(!paused&&bbHeavyPending)bbHeavyDeploy();return result};
+const bbHeavyResetPrior=resetWorld;
+resetWorld=function(...args){bbHeavyPending=false;bbHeavySite=null;return bbHeavyResetPrior(...args)};
+const bbHeavyModelPrior=operatorHeroModel;
+operatorHeroModel=function(a,...args){
+ if(a.operator!==bbHeavyId)return bbHeavyModelPrior(a,...args);
+ // Physically 30% larger than a regular actor; tall 210 cm base and enlarged visual rig make him slightly taller than the largest hunter.
+ const pose={...a,scale:1.53,poseHeight:1},outfit=operatorOutfit(pose);outfit.body={...outfit.body,build:1,height:4,fashion:1};outfit.weaponKind='minigun';outfit.color='#252e33';outfit.secondary='#515f62';
+ humanModel(pose,outfit,a.walk||0,true);
+ const ht=210/180,drop=a.crouched?stanceDrop(a.posture||'kneel')*ht*pose.scale:0;
+ const gear={...pose,y:pose.y-drop,gaitPose:null,flipAngle:0,rollT:0,poseHeight:1};
+ // Armoured mount, permanent launcher tube, forward aperture, rear end cap and shoulder straps.
+ local(gear,-.34,1.17*ht,-.04,.36,.24*ht,.45,'#343f45');
+ local(gear,-.44,1.36*ht,-.02,.27,.24,.80,'#35474a');
+ local(gear,-.44,1.38*ht,.38,.30,.28,.15,'#6b7976');
+ local(gear,-.44,1.425*ht,.47,.17,.16,.025,'#161e21');
+ local(gear,-.44,1.38*ht,-.42,.30,.28,.10,'#495a5d');
+ local(gear,-.44,1.43*ht,.05,.30,.08,.14,'#9aa99f');
+ local(gear,-.25,1.05*ht,.15,.10,.32,.10,'#8b9a91');
+ if(a.labRocketPose>matchElapsed)local(gear,-.44,1.41*ht,.61,.19,.20,.22,'#ffc270')
+};
+const bbHeavyRocketPrior=fireLabRocket;
+fireLabRocket=function(a,from,q){
+ if(a.operator!==bbHeavyId)return bbHeavyRocketPrior(a,from,q);
+ if(!(a.labRockets>0))return false;
+ const sy=Math.sin(a.yaw),cy=Math.cos(a.yaw),origin=V(a.x-.44*1.53*cy+.58*1.53*sy,a.y+1.48*(210/180)*1.53-(a.crouched?stanceDrop(a.posture||'kneel')*(210/180)*1.53:0),a.z+.44*1.53*sy+.58*1.53*cy);
+ const delta=sub(q,origin),l=len(delta);if(l<=5||l>=45||!lineClear(origin,q)||dist(q,player)<4)return false;
+ const v=unit(delta);if(bodyRay(origin,v,player,l,true)<l-.04)return false;
+ a.labRockets--;a.labRocketPose=matchElapsed+.7;a.cooldown=1.1;a.gunFlash=.22;
+ shots.push({p:add(origin,mul(v,.12)),d:v,v:29,life:Math.min(1.7,l/29+.12),damage:130,color:'#ffb16d',source:'lab-rocket',labRocket:true});
+ sound(125,'sawtooth',.16,.045);return true
+};
 
 })();
