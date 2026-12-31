@@ -252,6 +252,12 @@ function nearCampaignObjective(){
  if(match==='contract'&&jobRun){pts.push(jobRun.person,jobRun.exit,jobRun.stadium,jobRun.hall,jobRun.safe,jobRun.base,jobRun.build,...(jobRun.cargo||[]),...(jobRun.materials||[]));}
  return pts.some(p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.z)&&Math.hypot(player.x-p.x,player.z-p.z)<=40);
 }
+// Wrexham campaign: boost player movement on foot by 50%, preserving distance and other modifiers.
+const baseCityJourneySpeed=cityJourneySpeed;
+cityJourneySpeed=function(){
+ const original=baseCityJourneySpeed();
+ return map===CITY_MAP&&cityRunActive()&&!vehicleOn&&!cityRide?original*1.5:original;
+};
 const baseMovementMultiplier=movementSpeedMultiplier;
 function campaignTravelSpeed(){
  const suit=item(suits,suitOn)?.speed||1;
