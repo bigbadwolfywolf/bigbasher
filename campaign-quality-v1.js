@@ -3764,7 +3764,7 @@ const bbRaceLobbyPrior=lobby;lobby=function(result,...args){if(bbRaceTourActive(
 window.addEventListener('keydown',e=>{if(!bbRaceTourActive())return;if(e.code==='Escape'||e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();bbRaceTourFinish()}else if((e.code==='Enter'||e.key==='Enter')&&!bbJoshPanel.hidden&&!e.repeat){e.preventDefault();e.stopImmediatePropagation();$('bbJoshButtons').querySelector('button')?.click()}},true);
 
 // V35 — jungle robot-control objective, field learning and focus recovery.
-let bbRC=null,bbRCNextTry=0,bbRCModal=false;
+let bbRC=null,bbRCNextTry=0,bbRCModal=false,bbRCReceipt=null,bbRCFirstCollected=false,bbRCStartAfter=0;
 const bbRCCodeBank=[
  ['What is an algorithm?','A list of steps to solve a problem','A type of battery','An algorithm is a sequence of instructions.'],
  ['A loop repeats a command 4 times. How many times does the command run?','4','1','A loop repeats the instructions.'],
@@ -3815,7 +3815,7 @@ function bbRCEligible(){return mode==='play'&&map===JUNGLE_MAP&&campaign()&&!fin
 function bbRCRobot(b){return b&&!b.humanEnemy&&!b.hunter&&!b.boss&&!b.objectiveBoss&&!b.tribeBoss&&!b.tribeGoldGuard&&!b.fortGunner&&!b.finaleStage&&!b.morfiaBoss&&!b.operator&&!b.cityCombatVehicle&&!b.bbRCScientist&&!b.bbRCGuard&&!b.friendly&&!b.ally}
 function bbRCPowerOff(b){if(!bbRCRobot(b)||b.hp<=0)return false;b.hp=0;b.bbRCOffline=true;b.respawn=0;b.walk=0;b.moving=false;b.dogHolding=false;if(dist(player,b)<24)sparkAt(V(b.x,b.y+1,b.z),'#83dbe9',7);return true}
 function bbRCDisable(){if(!bbRC?.off||!bbRCEligible())return 0;let n=0;for(const b of bots)if(bbRCPowerOff(b))n++;return n}
-function bbRCRemove(){if(bbRC?.gates)fortGates=fortGates.filter(g=>!bbRC.gates.includes(g));if(bbRC?.blocks){const list=arenas[JUNGLE_MAP].blocks;for(const o of bbRC.blocks){const i=list.indexOf(o);if(i>=0)list.splice(i,1)}navCache.clear()}if(bbRCModal){modal.hidden=true;bbRCModal=false}bbRC=null;bbRCNextTry=0}
+function bbRCRemove(){if(bbRC?.gates)fortGates=fortGates.filter(g=>!bbRC.gates.includes(g));if(bbRC?.blocks){const list=arenas[JUNGLE_MAP].blocks;for(const o of bbRC.blocks){const i=list.indexOf(o);if(i>=0)list.splice(i,1)}navCache.clear()}if(bbRCModal){modal.hidden=true;bbRCModal=false}bbRC=null;bbRCNextTry=0;bbRCReceipt=null;bbRCFirstCollected=false;bbRCStartAfter=0}
 const bbRCResetPrior=resetWorld;resetWorld=function(...args){bbRCRemove();return bbRCResetPrior(...args)};
 const bbRCLobbyPrior=lobby;lobby=function(...args){const result=bbRCLobbyPrior(...args);if(mode!=='play')bbRCRemove();return result};
 // Fortified woodland research lodge: one distinct campaign objective.
@@ -3883,21 +3883,46 @@ function bbRCFind(){
  }candidates.sort((a,b)=>a.score-b.score);return candidates[0]||null
 }
 function bbRCReady(){
- if(!bbRCEligible()||insertionActive()||extractionMovie()||bridgeStandActive()||vehicleOn||capturedAirborne()||playerChute||paused||!modal.hidden)return false;
+ if(!bbRCEligible()||insertionActive()||extractionMovie()||bridgeStandActive()||vehicleOn||capturedAirborne()||playerChute||paused||!modal.hidden||bbRCReceipt||matchElapsed<bbRCStartAfter)return false;
+ // Never divert away from an uncollected first asset. Give its regular success banner time to finish.
+ if(captureAssets.length&&!bbRCFirstCollected&&!captureAssets.some(p=>p.done))return false;
  if(tribeMode())return extractionRun?.step==='bosses'&&extractionRun.bosses?.some(b=>b.tribeCaptured)||extractionRun?.step==='goldTalk';
- if(extracting()){const r=extractionRun;if(!r||r.evacRequested||r.evacWaiting||!['asset','find','morfiaBoss','netBoss'].includes(r.step))return false;return captureAssets.some(p=>p.done)||matchElapsed>=55}
+ if(extracting()){const r=extractionRun;if(!r||r.evacRequested||r.evacWaiting||!['asset','find','morfiaBoss','netBoss'].includes(r.step))return false;return bbRCFirstCollected||captureAssets.some(p=>p.done)||(!captureAssets.length&&matchElapsed>=55)}
  if(jobRun?.kind==='bridgebuild')return jobRun.step>=1;
- return captureAssets.some(p=>p.done)||jobRun?.step>=1||jobRun?.wave>=2||matchElapsed>=55;
+ return bbRCFirstCollected||captureAssets.some(p=>p.done)||jobRun?.step>=1||jobRun?.wave>=2||(!captureAssets.length&&matchElapsed>=55);
 }
+function bbRCInsideLab(p,r){return Math.abs(p.x-r.site.x)<4.72&&p.z>r.site.z-5.40&&p.z<r.site.z+3.55&&Math.abs((p.y||0)-r.floorY)<.95}
+function bbRCGuardSpot(r,b,p){
+ const radius=robotRadius(b)+.025,h=robotHeight(b),tryAt=(x,z,y)=>{
+  if(Math.abs(x-r.site.x)>10.8||Math.abs(z-r.site.z)>10.8||blocked(x,z,y,radius,h)||Math.abs(floorAt(x,z,y+.065,radius)-y)>.07)return null;
+  return{x,z,y}
+ };
+ for(const d of [0,.22,.45,.75,1.0,1.4,2])for(let n=0;n<12;n++){
+  const a=n*Math.PI/6,q=tryAt(p.x+Math.sin(a)*d,p.z+Math.cos(a)*d,p.y);if(q&&(!b.bbRCScientist||bbRCInsideLab(q,r)))return q
+ }
+ const options=b.bbRCScientist?[[0,-1,r.floorY],[0,0,r.floorY],[1.5,-1,r.floorY]]:[[0,.75,r.floorY],[2.1,-.5,r.floorY],[-3.8,8.8,0],[3.8,8.8,0],[7.0,7.8,0],[-7.0,7.8,0]];
+ for(const [x,z,y] of options){const q=tryAt(r.site.x+x,r.site.z+z,y);if(q)return q}
+ return null
+}
+function bbRCAnchor(r,b){
+ const p=b.bbRCHome||{x:b.x,z:b.z,y:b.y};const q=bbRCGuardSpot(r,b,p);if(q){Object.assign(b,q,{bbRCHome:{...q},safePose:{...q}});return true}return false
+}
+const bbRCEnsurePrior=ensureRobotClear;ensureRobotClear=function(b){
+ const r=bbRC;if(!bbRCEligible()||!r||(!b.bbRCGuard&&!b.bbRCScientist))return bbRCEnsurePrior(b);
+ if(b.hp<=0||b.bbRCCaptured)return;
+ if(robotIsClear(b)&&Math.abs(b.x-r.site.x)<11&&Math.abs(b.z-r.site.z)<11&&(!b.bbRCScientist||bbRCInsideLab(b,r))){b.safePose={x:b.x,z:b.z,y:b.y};return}
+ bbRCAnchor(r,b);b.flipAngle=0
+};
+
 function bbRCSpawn(r){
  const {x,z}=r.site;r.blocks=[];r.parts=bbRCLayout();r.floorY=bbRCY;
  for(const p of r.parts){const o=[x+p.x,z+p.z,p.w,p.h,p.d,p.y,p.kind];r.blocks.push(o);arenas[JUNGLE_MAP].blocks.push(o)}
  r.gates=[-1,1].map(side=>({id:'bb-robot-'+side,x,z:z+side*12,y:0,half:2.5,leaves:[-1,1].map(side=>({side,hits:0,angle:0,target:0,broken:false,lastSerial:null}))}));fortGates.push(...r.gates);
  r.asset={id:'RC',x,z:z+10,y:0,done:false};r.console={x,z:z-3.25,y:bbRCY};navCache.clear();
  const sci=makeBot(21000);Object.assign(sci,{id:21000,x,z:z-2.0,y:bbRCY,yaw:0,hp:165,maxHp:165,humanEnemy:true,hunter:false,boss:false,objectiveBoss:false,bbRCScientist:true,name:'DR CIRCUIT · CONTROL CENTRE SCIENTIST',scale:1,armor:'#e9e9e1',enemyWeapon:'sidearm',cooldown:1.4,respawn:0});
- r.scientist=sci;r.guards=[];bots.push(sci);
+ r.scientist=sci;r.guards=[];bbRCAnchor(r,sci);bots.push(sci);
  const spots=[[-8.7,-3.4,bbRCTowerY],[8.7,-3.4,bbRCTowerY],[-3.8,8.8,0],[3.8,8.8,0],[2.4,-.4,bbRCY]];
- for(let i=0;i<spots.length;i++){const b=makeBot(21001+i),g=spots[i];Object.assign(b,{x:x+g[0],z:z+g[1],y:g[2],yaw:0,hp:Math.round(105*diffSpec().hp),maxHp:Math.round(105*diffSpec().hp),humanEnemy:true,hunter:false,boss:false,objectiveBoss:false,bbRCGuard:true,name:'CONTROL CENTRE · HUMAN GUARD',enemyWeapon:['rifle','rifle','uzi','rifle','sidearm'][i],cooldown:1.5+i*.25,respawn:0});r.guards.push(b);bots.push(b)}
+ for(let i=0;i<spots.length;i++){const b=makeBot(21001+i),g=spots[i];Object.assign(b,{x:x+g[0],z:z+g[1],y:g[2],yaw:0,hp:Math.round(105*diffSpec().hp),maxHp:Math.round(105*diffSpec().hp),humanEnemy:true,hunter:false,boss:false,objectiveBoss:false,bbRCGuard:true,name:'CONTROL CENTRE · HUMAN GUARD',enemyWeapon:['rifle','rifle','uzi','rifle','sidearm'][i],cooldown:1.5+i*.25,respawn:0});bbRCAnchor(r,b);r.guards.push(b);bots.push(b)}
  r.phase='raid';announce('NEW ASSET · ROBOT CONTROL CENTRE · CAPTURE THE SCIENTIST');refreshMissionGuide();objectiveNavHUD();
 }
 const bbRCFortSyncPrior=fortSync;fortSync=function(...args){bbRCFortSyncPrior(...args);if(bbRC?.gates)for(const g of bbRC.gates)if(!fortGates.includes(g))fortGates.push(g)};
@@ -3962,28 +3987,73 @@ const bbRCBotPrior=updateBot;updateBot=function(b,dt){
   }
  }return bbRCBotPrior(b,dt)
 };
-const bbRCObjectivePrior=objectiveTarget;objectiveTarget=function(...args){
- const r=bbRC;if(bbRCEligible()&&r?.phase==='raid'){const s=r.scientist,goal=s.bbRCCaptured?r.console:s,dx=player.x-r.site.x,dz=player.z-r.site.z;
-  let p=goal;if(Math.abs(dx)>11.65||Math.abs(dz)>11.65)p={x:r.site.x,z:r.site.z+(dz<0?-12:12),y:0};else if(dz<-5.9&&Math.abs(dx)<5.85)p={x:r.site.x+(dx<0?-6.1:6.1),z:r.site.z-7.0,y:0};else if(dz<3.9&&Math.abs(dx)>5.0)p={x:r.site.x+Math.sign(dx)*6.1,z:r.site.z+7.5,y:0};else if(dz>3.9&&player.y<bbRCY-.10)p={x:r.site.x,z:r.site.z+5.65,y:bbRCY};else if(dz>4&&player.y>=bbRCY-.10)p={x:r.site.x,z:r.site.z+2.8,y:bbRCY};
-  return{p,name:s.bbRCCaptured?'ROBOT CONTROL · COMPUTER':s.bbRCSurrender?'CAPTURE THE SCIENTIST':'ROBOT CONTROL CENTRE'}
- }return bbRCObjectivePrior(...args)
+function bbRCLiving(r){return r.guards.filter(b=>b.hp>0)}
+function bbRCTarget(r){
+ const s=r.scientist,guards=bbRCLiving(r),inside=bbRCInsideLab(player,r),dx=player.x-r.site.x,dz=player.z-r.site.z;
+ let goal=guards.length?guards.slice().sort((a,b)=>dist(player,a)-dist(player,b))[0]:s,p=goal;
+ const name=guards.length?'CLEAR GUARDS · '+guards.length+' LEFT':s.bbRCCaptured?'ACCESS MAIN COMPUTER':'CAPTURE THE SCIENTIST';
+ if(Math.abs(dx)>11.65||Math.abs(dz)>11.65)p={x:r.site.x,z:r.site.z+(dz<0?-12:12),y:0};
+ else if(inside&&!bbRCInsideLab(goal,r))p={x:r.site.x,z:r.site.z+4.65,y:r.floorY};
+ else if(!inside&&bbRCInsideLab(goal,r)){
+  if(dz<-5.9&&Math.abs(dx)<5.85)p={x:r.site.x+(dx<0?-6.1:6.1),z:r.site.z-7.0,y:0};
+  else if(dz<3.9&&Math.abs(dx)>5.0)p={x:r.site.x+Math.sign(dx)*6.1,z:r.site.z+7.5,y:0};
+  else if(dz>3.9&&player.y<r.floorY-.12)p={x:r.site.x,z:r.site.z+5.65,y:r.floorY};
+  else if(dz>3.55)p={x:r.site.x,z:r.site.z+2.8,y:r.floorY}
+ }
+ return{p,name}
+}
+const bbRCObjectivePrior=objectiveTarget;objectiveTarget=function(...args){const r=bbRC;return bbRCEligible()&&r?.phase==='raid'?bbRCTarget(r):bbRCObjectivePrior(...args)};
+const bbRCNavPrior=objectiveNavHUD;objectiveNavHUD=function(...args){
+ const v=bbRCNavPrior(...args),r=bbRC;if(bbRCEligible()&&r?.phase==='raid'){const n=bbRCLiving(r).length;$('objectiveNavName').textContent=n?'Guards: '+n+' left':r.scientist.bbRCCaptured?'Computer':'Scientist · approach'}return v
 };
-const bbRCGuidePrior=missionGuide;missionGuide=function(...args){const r=bbRC;if(bbRCEligible()&&r?.phase==='raid')return ['bb-robot:'+!!r.scientist.bbRCCaptured+':'+!!r.scientist.bbRCSurrender,'ROBOT CONTROL CENTRE',r.scientist.bbRCCaptured?'Approach the main computer and crack the code.':r.scientist.bbRCSurrender?'Clear the human guards, then approach the surrendered scientist.':'Enter the fortified lodge, clear its guards and capture the scientist.'];return bbRCGuidePrior(...args)};
-const bbRCAssetsPrior=updateAssets;updateAssets=function(dt){if(bbRCEligible()&&bbRC?.phase==='raid')return;return bbRCAssetsPrior(dt)};
+const bbRCGuidePrior=missionGuide;missionGuide=function(...args){const r=bbRC;if(bbRCEligible()&&r?.phase==='raid'){const n=bbRCLiving(r).length;return ['bb-robot:'+n+':'+!!r.scientist.bbRCCaptured,'ROBOT CONTROL CENTRE',n?'Defeat the '+n+' remaining human guards. The scientist will surrender automatically.':r.scientist.bbRCCaptured?'Access the main computer and crack the code.':'All guards defeated. Approach the scientist to capture him and access the computer.']}return bbRCGuidePrior(...args)};
+ // Normal assets stay collectible and their usual receipt is preserved even while the lab is active.
+const bbRCAssetAwardPrior=awardAsset;awardAsset=function(p){
+ const before=!!p.done,n=assetNumber(p),v=bbRCAssetAwardPrior(p);
+ if(!before&&p.done&&bbRCEligible()){bbRCFirstCollected=true;bbRCReceipt={number:n};bbRCStartAfter=Math.max(bbRCStartAfter,matchElapsed+5.0)}
+ return v
+};
+const bbRCAdvancePrior=captureAdvanceTick;captureAdvanceTick=function(dt){
+ if(!bbRCReceipt||!bbRCEligible()||paused)return bbRCAdvancePrior(dt);
+ const n=bbRCReceipt.number;bbRCReceipt=null;capturedAdvance=null;const next=nextOrderedAsset(),target=objectiveTarget();
+ const detail=bbRC?.phase==='raid'?'Continue with the Robot Control Centre objective.':next?'Now go to Asset '+assetNumber(next)+' ('+assetContents(next).toLowerCase()+').':target?'Now go to '+target.name+'.':'All assets secured. Continue your mission.';
+ showOrderNotice('WELL DONE · ASSET '+n+' SECURED',detail);bbRCStartAfter=Math.max(bbRCStartAfter,matchElapsed+4.9)
+};
+
 const bbRCFinishPrior=finishMission;finishMission=function(win,...args){if(win&&bbRCEligible()&&bbRC?.phase==='raid'&&!bbRC.off){bbRC.pendingWin=[win,...args];announce('SECURE THE ROBOT CONTROL CENTRE FIRST');return}return bbRCFinishPrior(win,...args)};
+function bbRCCapturePrompt(r){
+ if(r.capturePrompt||r.off||!modal.hidden)return false;
+ const s=r.scientist;r.capturePrompt=true;s.bbRCSurrender=true;s.bbRCCaptured=true;s.hp=0;s.cooldown=999;
+ announce('SCIENTIST CAPTURED · COMPUTER ACCESS GRANTED');refreshMissionGuide();objectiveNavHUD();
+ bbRCScreen('SCIENTIST CAPTURED','ROBOT CONTROL CENTRE','All guards are defeated. Dr Circuit has surrendered and unlocked the main computer. Answer the maths and coding questions to shut down the robot network.');
+ button('ACCESS COMPUTER · CRACK THE CODE',()=>{if(bbRC!==r||r.off)return;r.capturePrompt=false;bbRCQuiz(r)});
+ return true
+}
+function bbRCRaidTick(r){
+ const s=r.scientist;
+ if(!bots.includes(s)&&!s.bbRCCaptured)bots.push(s);
+ for(const b of r.guards)if(b.hp>0&&!bots.includes(b))bots.push(b);
+ if(s.hp<=0&&!s.bbRCCaptured){s.hp=1;s.bbRCSurrender=true}
+ const n=bbRCLiving(r).length,inside=bbRCInsideLab(player,r);
+ if(n){
+  if(inside&&dist(player,s)<4.5&&r.lastGuardHint!==n){r.lastGuardHint=n;announce('SCIENTIST PROTECTED · '+n+' GUARDS LEFT');showOrderNotice('CLEAR THE CONTROL CENTRE GUARDS','Defeat the '+n+' remaining human guards. Follow the waypoint to find them.');refreshMissionGuide();objectiveNavHUD()}
+  return false
+ }
+ // Surrender does not require shooting the scientist, and interaction is available from either the scientist or the main console.
+ if(!s.bbRCSurrender){s.bbRCSurrender=true;s.hp=Math.max(1,s.hp);s.cooldown=999;announce('ALL GUARDS DEFEATED · SCIENTIST SURRENDERED');refreshMissionGuide();objectiveNavHUD()}
+ if(inside&&(dist(player,s)<3.3||dist(player,r.console)<2.7)&&modal.hidden){
+  if(!s.bbRCCaptured)return bbRCCapturePrompt(r);
+  if(!r.capturePrompt&&!r.off){bbRCQuiz(r);return true}
+ }
+ return false
+}
 const bbRCUpdatePrior=updateMission;updateMission=function(dt){
  if(bbRCEligible())bbRCDisable();
  const result=bbRC?.pendingWin&&!bbRC.off?(matchElapsed+=dt,false):bbRCUpdatePrior(dt);
- if((result&&!bbRC?.pendingWin)||!bbRCEligible()||paused)return result;
+ if(!bbRCEligible()||paused)return result;
  if(bbRC?.blocks){for(const o of bbRC.blocks)if(!arenas[JUNGLE_MAP].blocks.includes(o))arenas[JUNGLE_MAP].blocks.push(o);for(const g of bbRC.gates)if(!fortGates.includes(g))fortGates.push(g)}
- if(!bbRC&&matchElapsed>=bbRCNextTry&&bbRCReady()){bbRCNextTry=matchElapsed+8;const site=bbRCFind();if(site){bbRCOffer(site);return false}}
- const r=bbRC;if(r?.phase==='raid'){
-  const s=r.scientist;if(!bots.includes(s)&&!s.bbRCCaptured)bots.push(s);
-  for(const b of r.guards)if(b.hp>0&&!bots.includes(b))bots.push(b);
-  if(s.hp<=0&&!s.bbRCCaptured){s.hp=1;s.bbRCSurrender=true}
-  if(s.bbRCSurrender&&!s.bbRCCaptured&&r.guards.every(b=>b.hp<=0)&&dist(player,s)<2.2&&Math.abs(player.y-s.y)<1.5){s.bbRCCaptured=true;s.hp=0;announce('SCIENTIST CAPTURED · APPROACH COMPUTER');refreshMissionGuide()}
-  if(s.bbRCCaptured&&dist(player,r.console)<1.65&&Math.abs(player.y-r.floorY)<.85&&modal.hidden){bbRCQuiz(r);return true}
- }
+ if(!result&&!bbRC&&matchElapsed>=bbRCNextTry&&bbRCReady()){bbRCNextTry=matchElapsed+8;const site=bbRCFind();if(site){bbRCOffer(site);showOrderNotice('NEW ASSET · ROBOT CONTROL CENTRE','Follow the waypoint, defeat the guards, then speak to the scientist.');return false}}
+ const r=bbRC;if(r?.phase==='raid'&&bbRCRaidTick(r))return true;
  bbRCDisable();return r?.pendingWin&&!r.off?false:result
 };
 
@@ -4186,7 +4256,7 @@ fireLabRocket=function(a,from,q){
 // V37 — one rebound per sustained vehicle collision, with stationary steering and escape.
 const bbCarActors37=bbCarActors;
 bbCarActors=function(){return bbCarActors37().filter(a=>a&&!a.destroyed)};
-function bbCarSyncPose(a,h){a.y=h+.025;Object.assign(player,{x:a.x,z:a.z,y:h,vy:0});jumpRequest=false}
+function bbCarSyncPose(a,h){a.y=h+.025;Object.assign(player,{x:a.x,z:a.z,y:h,yaw:a.yaw,vy:0});jumpRequest=false}
 function bbCarContactDirection(a,r,mz){
  const sign=Math.sign(r.speed)||Math.sign(mz)||1;
  return{dx:Math.sin(a.yaw)*sign,dz:Math.cos(a.yaw)*sign}
@@ -4239,7 +4309,7 @@ function bbCarEscape40(a,r,hit,sign,quiet=false){
  if(!best&&a.bbDriveSafe){const p=a.bbDriveSafe;test(p.x,p.z,back,0)}
  if(!best&&!fallback){const p=map===bbGresMap?bbGresStart:CITY_START;outer:for(let n=0;n<=24;n+=2)for(let k=0;k<16;k++){const t=k*Math.PI/8;if(test(p.x+Math.sin(t)*n,p.z+Math.cos(t)*n,back,n))break outer}}
  const spot=best||fallback;if(!spot){r.speed=0;return false}
- a.x=spot.x;a.z=spot.z;a.yaw=spot.yaw;player.yaw+=Math.atan2(Math.sin(a.yaw-oldYaw),Math.cos(a.yaw-oldYaw));bbCarSyncPose(a,spot.y);
+ a.x=spot.x;a.z=spot.z;a.yaw=spot.yaw;bbCarSyncPose(a,spot.y);
  a.bbDriveSafe={x:a.x,z:a.z,yaw:a.yaw};r.speed=0;r.bbContact={cooldown:.32,travel:0,sign:dir};
  if(!quiet){shake=Math.max(shake,.15);sound(82,'triangle',.17,.05)}
  return true
@@ -4261,7 +4331,7 @@ function bbCarDrive37(dt,mx,mz){
  const steering=sign||Math.sign(r.speed)||1,turn=mx*dt*1.85*(steering<0?-1:1);
  // Allow rotation at rest and through a safe partial turn rather than freezing the steering.
  if(Math.abs(turn)>.0001){
-  for(const fraction of [1,.5,.25]){const yaw=a.yaw+turn*fraction;if(bbCarObstacleHeight(a,a.x,a.z,yaw,false)!==null){a.yaw=yaw;player.yaw+=turn*fraction;break}}
+  for(const fraction of [1,.5,.25]){const yaw=a.yaw+turn*fraction;if(bbCarObstacleHeight(a,a.x,a.z,yaw,false)!==null){a.yaw=yaw;player.yaw=a.yaw;break}}
  }
  const throttle=r.bbContact?.cooldown>0?0:mz,target=throttle>=0?throttle*20:throttle*7,rate=Math.abs(throttle)<.05?20:12;
  r.speed+=clamp(target-r.speed,-rate*dt,rate*dt);
@@ -4643,4 +4713,8 @@ const bbHomeDoorsDynPrior=dynamicGeometry;dynamicGeometry=function(...args){
   if(!meshes.length)return base;const out=new Float32Array(length);out.set(base);let pos=base.length;for(const m of meshes){out.set(m,pos);pos+=m.length}return out
  }finally{vertices=old}
 };
+
+// The control centre replaces the old nearby-robot hack prompt. Keep bonus treasure quizzes.
+const bbNoHackOpportunityPrior=eduOpportunity;eduOpportunity=function(...args){const a=bbNoHackOpportunityPrior(...args);return a?.kind==='hack'?null:a};
+const bbNoHackHUDPrior=eduHUD;eduHUD=function(...args){const v=bbNoHackHUDPrior(...args),el=$('eduStatus');if(el&&el.textContent.includes('Hack a nearby rival'))el.textContent=el.textContent.split(' · ').filter(t=>t!=='Hack a nearby rival').join(' · ');return v};
 })();
