@@ -14,7 +14,7 @@ const heading=modal.querySelector('h2'),status=modal.querySelector('.bb-status')
 function button(label,action){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=action;options.append(b);return b}
 function screen(title,sub,copy){paused=true;clearInput();stopInput();try{document.exitPointerLock?.()}catch{}modal.hidden=false;heading.textContent=title;status.textContent=sub;questionEl.textContent=copy;options.replaceChildren();feedback.textContent=''}
 function dismiss(){modal.hidden=true;clearInput();paused=false}
-function quizCase(title,rows,done,recap=''){let i=0;function render(){const q=rows[i];screen(title,'STEP '+(i+1)+' OF '+rows.length,q[0]);for(const a of shuffle([q[1],q[2]]))button(a,()=>{if(a!==q[1]){feedback.textContent='Not quite. Try again.';return}options.replaceChildren();feedback.textContent='Correct! '+q[3];button(i+1===rows.length?'FINISH ▶':'NEXT ▶',()=>{if(++i<rows.length){render();return}if(recap){screen(title,'PROJECT COMPLETE',recap);button('CONTINUE ▶',()=>{dismiss();done()})}else{dismiss();done()}})})}render()}
+function quizCase(title,rows,done,recap=''){let i=0;function render(){const q=rows[i];screen(title,'STEP '+(i+1)+' OF '+rows.length,q[0]);for(const a of shuffle([q[1],q[2]]))button(a,()=>{if(a!==q[1]){feedback.textContent='Not quite. Try again.';return}options.replaceChildren();feedback.textContent='Correct! '+q[3];setTimeout(()=>{if(modal.hidden||heading.textContent!==title)return;if(++i<rows.length){render();return}if(recap){screen(title,'PROJECT COMPLETE',recap);button('CONTINUE ▶',()=>{dismiss();done()})}else{dismiss();done()}},950)})}render()}
 const electric=[
 ['What should you do if an electrical cable is damaged?','Keep clear and tell a qualified person.','Touch the exposed wire to check it.','A damaged cable may be live.'],
 ['Which unit measures electrical current?','Amperes','Volts','Current is measured in amperes.'],
@@ -131,6 +131,81 @@ const oldPush=hqPushParkedVehicle;const openedFences=[];
 hqPushParkedVehicle=function(dx,dz){if(map===JUNGLE_MAP&&campaign()&&mode==='play'&&!paused&&!hqRide&&!vehicleOn&&player&&Math.hypot(dx,dz)>.005){const v=hqVehicles.find(v=>v.type==='truck'&&!v.destroyed&&!v.mounted&&!v.bbArmed&&Math.hypot(player.x-v.x,player.z-v.z)<v.d*.5+1.15);if(v){const rear=(player.x-v.x)*Math.sin(v.yaw)+(player.z-v.z)*Math.cos(v.yaw);const side=(player.x-v.x)*Math.cos(v.yaw)-(player.z-v.z)*Math.sin(v.yaw);if(rear<-v.d*.35&&Math.abs(side)<v.w*.65&&(dx*Math.sin(v.yaw)+dz*Math.cos(v.yaw))>0){quizCase('UTILITY TRUCK · SCIENCE & SAFETY',safetyRows(),()=>{v.bbArmed=true;announce('GAME CHARGE ATTACHED · PUSH TRUCK TO THE FENCE')});return true}}}const result=oldPush(dx,dz);if(!result&&campaign()&&map===JUNGLE_MAP&&!paused&&player){const v=hqVehicles.find(v=>v.bbArmed&&!v.destroyed&&!v.mounted&&dist(player,v)<5);if(v){const f=hqBlocks.find(b=>b[6]==='hqFence'&&jungleBlocks.includes(b)&&Math.abs(v.x-b[0])<(b[2]+v.block[2])/2+.5&&Math.abs(v.z-b[1])<(b[4]+v.block[4])/2+.5);if(f){v.bbArmed=false;v.destroyed=true;hqVehicleRemove(v);const i=jungleBlocks.indexOf(f),k=hqBlocks.indexOf(f);if(i>=0)jungleBlocks.splice(i,1);if(k>=0)hqBlocks.splice(k,1);openedFences.push(f);buildMap();visualBlast(V(v.x,1,v.z),3,true,'arena-core');announce('FENCE BREACHED');return true}}}return result};
 const oldVGeo=hqVehiclesGeometry;hqVehiclesGeometry=function(){oldVGeo();if(map===JUNGLE_MAP)for(const v of hqVehicles)if(v.bbArmed&&!v.destroyed&&!v.mounted)local(v,0,.98,-1.3,.64,.54,.64,'#557d46')};
 const oldVReset=hqVehiclesReset;hqVehiclesReset=function(){for(const v of hqVehicles)delete v.bbArmed;for(const f of openedFences.splice(0)){if(!hqBlocks.includes(f))hqBlocks.push(f);if(!jungleBlocks.includes(f))jungleBlocks.push(f)}return oldVReset()};
+
+
+// One local guard knockout is enough for each collection/rescue objective.
+// Keep the other guards active and leave actual keys, safes and final bosses intact.
+const defeatedObjectives=new Set();
+const guardGroups=new Map();
+const previousGuardSpawn=addExtractionGuards;
+addExtractionGuards=function(...args){
+ defeatedObjectives.clear();guardGroups.clear();
+ const result=previousGuardSpawn(...args);
+ for(const b of bots){if(b.objectiveGuard==null)continue;const g=guardGroups.get(b.objectiveGuard)||[];g.push(b);guardGroups.set(b.objectiveGuard,g)}
+ return result;
+};
+const previousKO=recordKO;
+recordKO=function(b,...args){if(b?.objectiveGuard!=null)defeatedObjectives.add(b.objectiveGuard);return previousKO(b,...args)};
+function guardUnlocked(key){
+ if(defeatedObjectives.has(key))return true;
+ const active=bots.filter(b=>b.objectiveGuard===key);
+ const original=guardGroups.get(key)||[];
+ if([...active,...original].some(b=>b.hp<=0)){defeatedObjectives.add(key);return true}
+ // No guards spawned (or no longer exist): don't create an impossible objective.
+ return !active.some(b=>b.hp>0);
+}
+const previousGuardRule=bossGuardAllows;
+bossGuardAllows=function(key){
+ if(!campaign())return previousGuardRule(key);
+ if(guardUnlocked(key))return true;
+ if(matchElapsed>=(bossGateNotice[key]||-1)){bossGateNotice[key]=matchElapsed+2;announce('DEFEAT 1 GUARD · THEN ENTER THE GOLD SQUARE')}
+ return false;
+};
+const previousMayor=cityStartMayorConversation;
+cityStartMayorConversation=function(j){
+ if(!j||j.mayorSpoken||eduChallenge||paused)return false;
+ const guards=j.hostageGuards||[];
+ if(guards.length&&!guards.some(b=>b.hp<=0)){
+  if(!j.guardHintAt||matchElapsed>=j.guardHintAt){j.guardHintAt=matchElapsed+4;announce('DEFEAT 1 HOSTAGE GUARD · THEN SPEAK TO THE MAYOR')}
+  return false;
+ }
+ // Pass only unresolved blocking guards to the original conversation check,
+ // without removing or changing any live enemies.
+ j.hostageGuards=[];
+ try{return previousMayor(j)}finally{j.hostageGuards=guards}
+};
+const previousMissionGuide=missionGuide;
+missionGuide=function(){
+ const g=previousMissionGuide();if(!g||mode!=='play'||!campaign())return g;
+ const r=extractionRun;
+ const guardedAsset=extracting()&&r?.step==='asset'&&nextExtractionAsset();
+ const guardedRescue=(extracting()&&r?.step==='find')||(match==='contract'&&jobRun?.kind==='rescue'&&jobRun.step===0);
+ const mayor=cityContract()&&jobRun?.step===0&&!jobRun.intro;
+ if(guardedAsset||guardedRescue||mayor){
+  const msg=g[2].replace(/Two robots guard it\./g,'').replace(/Two robots guard the technician\./g,'').replace(/Clear the guards and unlock/gi,'Unlock').replace(/clear the guards and seize/gi,'seize').replace(/Enemy guards protect the gold square; enter it to secure the asset\./g,'Enter the gold square to secure the asset.').trim();
+  return [g[0],g[1],msg+' Defeat just one guard, then enter the marked area; the others can be left alive.',...g.slice(3)];
+ }
+ return g;
+};
+const previousExtractHUD=extractionHUD;
+extractionHUD=function(...args){
+ const out=previousExtractHUD(...args);if(extracting()&&!storyContract()&&['asset','find'].includes(extractionRun?.step)){
+  const key=extractionRun.step==='find'?'T':nextExtractionAsset()?.id;
+  if(key){const label=$('objective');if(label)label.textContent=label.textContent.replace(/ · \d+ GUARDS?$/,'')+' · '+(guardUnlocked(key)?'ENTER GOLD SQUARE':'DEFEAT 1 GUARD')}
+ }
+ return out;
+};
+// Auto-advance correctly answered campaign quizzes, without extra confirmation.
+// Existing completion callbacks still award the asset/release the person.
+function resumeEduSoon(a,ready,delay=950){setTimeout(()=>{if(eduChallenge===a&&ready())eduClose()},delay)}
+const previousSafeAnswer=answerHQSafe;
+answerHQSafe=function(a,v){const result=previousSafeAnswer(a,v);if(a?.answered&&a.asset?.done)resumeEduSoon(a,()=>a.asset.done);return result};
+const previousRescueAnswer=answerRescueDialogue;
+answerRescueDialogue=function(a,v){const result=previousRescueAnswer(a,v);if(a?.completed)resumeEduSoon(a,()=>a.completed);return result};
+const previousMissionAnswer=answerMissionMath;
+answerMissionMath=function(a,v){const result=previousMissionAnswer(a,v);if(a?.completed)resumeEduSoon(a,()=>a.completed);return result};
+const previousEduAnswer=eduAnswer;
+eduAnswer=function(v){const a=eduChallenge,good=a&&v===a.q?.answer;const result=previousEduAnswer(v);if(good&&a.answered&&['vault','hack'].includes(a.kind))resumeEduSoon(a,()=>a.answered);return result};
 
 paceDue=()=>false;
 $('recoveryRefresh').onclick=()=>quickRecovery();
