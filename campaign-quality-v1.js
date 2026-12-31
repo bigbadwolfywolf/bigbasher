@@ -1705,4 +1705,275 @@ settleVictory=function(...args){
 const bbVictory18=showVictory;
 showVictory=function(r){bbVictory18(r);if(r.landingFees){const row=document.createElement('div'),amount=document.createElement('b'),label=document.createElement('span');amount.textContent='−£'+formatCoins(r.landingFees);label.textContent='Chinook landing penalties (already deducted)';row.append(amount,label);$('victoryBreakdown')?.append(row)}};
 
+
+/* v19 — Gresford heritage defence: fictionalised village, original church & robot waves. */
+const bbGresMap=arenas.length,bbGresLimit=66;
+const bbGresTree={x:-36,z:-20,y:0},bbGresBells={x:-22,z:-28,y:0},bbGresStart={x:37,z:40,y:0};
+const bbGresBlocks=[],bbGresHouses=[],bbGresRoads=[],bbGresPlants=[];
+arenas.push({name:'Gresford · Heritage Defence',sky:'#83bce1',fog:'#b5cfca',floor:'#78a94f',wall:'#78946a',panel:'#b9a58c',accent:'#e9c76e',dark:'#53664e',blocks:bbGresBlocks});
+function bbGresCollider(x,z,w,h,d,y=0,k='gresSolid'){const a=[x,z,w,h,d,y,k];bbGresBlocks.push(a);return a}
+function bbGresRoad(x,z,X,Z,w){bbGresRoads.push({x,z,X,Z,w})}
+bbGresRoad(-17,-65,48,64,6.4); // High Street, by the lake
+bbGresRoad(-65,11,-2,-35,5.8); // School Hill
+bbGresRoad(-59,-65,-65,11,5.4); // western village road
+bbGresRoad(-2,-35,65,-54,5.0); // northern lane
+bbGresRoad(12,-10,65,34,5.6); // eastern residential lane
+bbGresRoad(26,14,61,-24,4.4);
+function bbGresHouse(x,z,w,d,h,face,seed){
+ bbGresHouses.push({x,z,w,d,h,face,seed});
+ bbGresCollider(x,z,w,h,d);
+ // Low detached garden wall with a clear pedestrian path.
+ const r=face===0?1:-1,zz=z+r*(d/2+3);
+ bbGresCollider(x-w/2+.75,zz,1.45,.68,.28);
+ bbGresCollider(x+w/2-.75,zz,1.45,.68,.28);
+}
+[[ -16,13,5.2,7,4.5,0],[-10,23,5.7,7,4.7,0],[-4,33,5.5,7.5,4.3,0],[1,43,5.2,6,4.2,0],
+ [5,-44,6,7,4.2,0],[14,-39,6,7,4.8,0],[23,-34,5.8,7,4.7,0],[31,-30,6.5,7,4.4,0],
+ [17,-60,6,7,4.3,0],[28,-60,6.3,6,4.6,0],[41,-61,7,7,4.1,0],[53,-61,7,7,4.5,0],
+ [45,-41,7,6.5,4.4,1],[56,-35,6,7,4.5,1],[58,-15,6,7,4.5,0],[48,-9,6,6,4.4,1],
+ [57,10,6.4,7,4.5,0],[48,21,6,6,4.6,0],[59,45,7,7,4.2,1],[54,57,6,6,4.6,1],
+ [-34,24,6,7,4,0],[-45,24,7,7,4,0],[-55,29,6,7,4.3,0],[-44,52,7,6,4.3,1],[-55,53,6,7,4.3,1]].forEach((a,i)=>bbGresHouse(...a,i));
+// A stylised school footprint, not a reproduction of any real building plan.
+bbGresCollider(-49,4,16,4,12);
+// Church shell: original walk-in nave, side porch, altar and symbolic tower.
+const bbGresChurch={x:-37,z:-40,w:27,d:13,h:7};
+const bbGresStone='#a8a79a',bbGresTrim='#ccc9b9';
+function bbGresWall(x,z,w,h,d,y=0){return bbGresCollider(x,z,w,h,d,y,'gresChurch')}
+bbGresWall(-37,-46.5,27,7,.45);
+bbGresWall(-49,-33.5,3,7,.45);
+bbGresWall(-33.5,-33.5,21,7,.45);
+bbGresWall(-50.5,-40,.45,7,13);
+bbGresWall(-23.5,-40,.45,7,13);
+bbGresWall(-45.5,-33.5,4,3.8,.45,3.2);
+bbGresWall(-37,-40,27,.35,13,7);
+bbGresWall(-54,-40,6.5,15,7);
+bbGresWall(-48.4,-30.9,.45,3.6,5);
+bbGresWall(-43.1,-30.9,.45,3.6,5);
+bbGresWall(-45.8,-30.9,5.5,.3,5,3.6);
+bbGresCollider(-36,-20,2.7,4,2.7);
+bbGresCollider(-24.5,-40,1.35,1.18,6.45); // altar
+for(let i=0;i<6;i++)for(const side of [-1,1])bbGresCollider(-43+i*3,-40+side*3.4,.75,.8,3.1);
+// Symbolic lake with an irregular shoreline. Low invisible water collision keeps players on land.
+for(let i=0;i<11;i++){const z=35+i*2.6,x=17+(i-5)*.38,w=24*Math.sqrt(Math.max(.08,1-((i-5)/5.6)**2));bbGresCollider(x,z,w,.8,2.65,0,'gresLake')}
+for(const [x,z] of [[-61,-10],[-63,-22],[-61,-47],[-24,-59],[-17,-56],[0,50],[-7,57],[5,30],[32,60],[41,51],[44,36],[-37,16],[-26,39],[-55,44],[61,-4],[61,24],[40,-17],[3,-24],[27,-55],[-16,-12],[-11,-4],[-18,2],[-58,-28],[-32,-55],[-24,-21],[-52,-18]]){
+ bbGresPlants.push({x,z});bbGresCollider(x,z,.62,2.4,.65);
+}
+function bbGresBox(x,y,z,w,h,d,c,a=0){box(x,y,z,w,h,d,c,a)}
+function bbGresRoadMesh(r){
+ const dx=r.X-r.x,dz=r.Z-r.z,len=Math.hypot(dx,dz),a=Math.atan2(dx,dz),x=(r.x+r.X)/2,z=(r.z+r.Z)/2;
+ box(x,.012,z,r.w+1.4,.032,len,'#c9c2ad',a);box(x,.054,z,r.w,.025,len,'#71777a',a);
+ if(r.w>5.7)for(let i=-len/2+2;i<len/2-1;i+=6)box(x+Math.sin(a)*i,.084,z+Math.cos(a)*i,.095,.018,2.6,'#ddd9bc',a);
+}
+function bbGresHouseMesh(a){
+ const {x,z,w,d,h,face,seed}=a,body=['#b16c53','#b08b70','#d9d3c2','#a16d57','#d5c4ad','#b26151','#a99b86'][seed%7],roof=['#424850','#66534a','#5b5e60','#39444b','#786151'][seed%5],sg=face===0?1:-1,front=z+sg*(d/2+.035);
+ box(x,0,z,w,h,d,body);cityGabledRoof(x,h,z,w,d,roof);
+ box(x,.01,z+sg*(d/2+1.7),w+1,.065,3.4,'#79a353');
+ box(x,.08,z+sg*(d/2+1.7),1.15,.06,3.4,'#d0c5aa');
+ box(x,.02,front,1.1,2.1,.13,'#4c4039');
+ box(x+.36,1.04,front+sg*.09,.09,.09,.06,'#c7b17a');
+ for(const yy of [1.12,2.85])for(const k of [-1,1]){
+  const X=x+k*w*.29;box(X,yy,front,1.25,1.02,.17,'#dedbd0');box(X,yy+.09,front+sg*.11,1.03,.82,.08,'#668f9b');
+  box(X,yy+.08,front+sg*.17,.055,.85,.035,'#f4f0dd');box(X,yy+.47,front+sg*.17,1.05,.055,.035,'#f4f0dd');
+  if(yy<2)box(X,yy-.11,front+sg*.12,1.36,.11,.32,'#bdb7a6');
+ }
+ for(const xx of [-1,1]){box(x+xx*(w/2-.75),0,z+sg*(d/2+3),1.45,.68,.28,'#9a9180');box(x+xx*(w/2-.75),.68,z+sg*(d/2+3),1.52,.09,.35,'#bdb49c');box(x+xx*(w/2-.5),.05,z+sg*(d/2+1),.75,.8,.75,'#567f40')}
+}
+function bbGresTreeMesh(x,z,ancient=false){
+ if(ancient){
+  box(x,0,z,2.6,4.3,2.5,'#5d4637');box(x-.68,.01,z+.4,1.45,2.65,1.3,'#75553d');box(x+.9,0,z-.4,1.4,2.9,1.4,'#4c392d');
+  for(let i=0;i<7;i++){const a=i*2.39996,XX=x+Math.sin(a)*2.05,ZZ=z+Math.cos(a)*2.05;
+   box(XX,.02,ZZ,2.0,.52,.75,'#6b4d35',a);box(XX,3.2+i%2*.7,ZZ,1.2,.95,3.8,'#65503b',a);
+   box(XX,4.1+i%3*.63,ZZ,4.5,2.5,4,'#244d33');box(XX+.3,5.8+i%2*.55,ZZ-.2,3.3,1.8,3.2,'#39613c')}
+  box(x,6.1,z,4.7,2.5,4.6,'#31583a');box(x-.6,8.1,z-.2,3,1.2,3,'#4b7343');return;
+ }
+ box(x,0,z,.62,3.5,.65,'#72543a');box(x,2.4,z,3.2,2.6,3.4,'#417b3d');box(x+.35,4.3,z-.25,2.2,1.6,2.3,'#679a4b');
+}
+function bbGresStainedWindow(x,z,y,w,h,side=1){
+ box(x,y,z,w+.20,h+.15,.18,'#d5d0be');box(x,y+.12,z+side*.12,w,h-.12,.12,'#263c48');
+ for(let row=0;row<3;row++)for(let col=0;col<3;col++)box(x+(col-1)*w*.29,y+.23+row*(h-.45)/3,z+side*.20,w*.24,(h-.45)/3-.04,.07,['#7babcc','#e6bb5c','#8b5269','#6d9b75'][(row+col*2)%4]);
+ box(x,y+h,z,w*.72,.35,.22,'#b3b3a5');box(x,y+h+.35,z,w*.38,.25,.24,'#cbc7b5');
+}
+function bbGresBell(x,y,z){
+ for(let j=0;j<5;j++)box(x,y+j*.22,z,1.05-j*.14,.23,1.05-j*.14,['#bd8c40','#d3a858','#b58436','#d9ad60','#9b7136'][j]);
+ box(x,y-.19,z,.25,.24,.25,'#61543c');
+}
+function bbGresChurchMesh(){
+ box(-37,.02,-40,27,.11,13,'#c0b7a2');
+ for(const b of bbGresBlocks.filter(b=>b[6]==='gresChurch')){const [x,z,w,h,d,y]=b;box(x,y,z,w,h,d,bbGresStone);if(h>1)for(let k=y+.72;k<y+h-.1;k+=.76)box(x,k,z,w+.025,.032,d+.025,'#8f9187')}
+ // Stepped slate roof, stone buttresses, crenellated tower and arched window motifs.
+ for(let i=0;i<8;i++)box(-37,7+i*.27,-40,27.6,.29,13.6-i*1.55,i%2?'#555b5b':'#404a4f');
+ for(const s of [-1,1]){
+  for(const X of [-48,-40,-32,-25]){box(X,0,-40+s*6.6,.65,4.4,.92,bbGresTrim);box(X,4.1,-40+s*6.6,.92,.27,1.05,'#c3beae')}
+  for(const X of [-40,-33,-26]){bbGresStainedWindow(X,-40+s*6.82,2.25,1.6,3.0,s);bbGresStainedWindow(X,-40+s*6.20,2.25,1.5,3.0,-s)}
+ }
+ for(let i=0;i<4;i++){box(-54+(i%2?3.5:-3.5),0,-40+(i>1?3.7:-3.7),.7,15.9,.75,bbGresTrim)}
+ for(let i=-3;i<=3;i+=2){box(-54+i,15,-43.6,.85,1.0,.65,bbGresTrim);box(-54+i,15,-36.4,.85,1.0,.65,bbGresTrim);box(-57.5,15,-40+i,.6,1,.8,bbGresTrim);box(-50.5,15,-40+i,.6,1,.8,bbGresTrim)}
+ for(const s of [-1,1]){box(-54,10.7,-40+s*3.55,3.4,3.15,.13,'#293439');for(let j=-1;j<=1;j++)bbGresBell(-54+j*1.03,11.05,-40+s*3.65)}
+ // The walk-in entrance is a stylised porch, not a real church floor plan.
+ for(let i=0;i<5;i++)box(-45.8,3.6+i*.22,-30.9,5.8-i*1.0,.24,5.3,'#576062');
+ box(-45.8,.015,-30.8,4.9,.08,5.2,'#c4bdaa');box(-45.8,3.0,-28.35,4.7,.60,.30,'#b2b09f');
+ // Nave: timber pews, centre aisle runner, original altar with candle stands, plants and cross.
+ box(-36,.13,-40,22,.025,2.15,'#7f3537');
+ for(let i=0;i<6;i++)for(const s of [-1,1]){const X=-43+i*3,Z=-40+s*3.4;box(X,.35,Z,.86,.45,3.1,'#795137');box(X-.38,.74,Z,.19,.66,3.1,'#986944');for(const o of [-1,1])box(X,.07,Z+o*1.38,.75,.72,.19,'#6d4935')}
+ box(-24.45,.12,-40,1.5,.22,7.9,'#bcb7a9');box(-24.1,.34,-40,1.0,.19,7.4,'#d3cbb7');
+ box(-24.5,.4,-40,1.1,.65,6.0,'#a28c75');box(-24.5,1.05,-40,1.35,.13,6.45,'#e9e1ce');
+ box(-24.78,.78,-40,.11,.76,2.8,'#a06d3f');
+ box(-23.76,1.52,-40,.18,2.55,.20,'#d8ad58');box(-23.78,3.03,-40,.19,.19,1.65,'#d8ad58');
+ for(const s of [-1,1]){box(-24.5,1.18,-40+s*1.7,.15,.42,.15,'#f1e8cc');box(-24.5,1.60,-40+s*1.7,.085,.14,.085,'#ffce68');box(-24.9,.15,-40+s*4.7,.7,.68,.7,'#a56e4c');box(-24.9,.82,-40+s*4.7,.9,1.1,.9,'#497d42')}
+ box(-24.45,1.22,-40,.52,.08,.72,'#563e2e');box(-24.45,1.30,-40,.48,.045,.67,'#e9dfc8');
+ // Coloured original devotional panel behind the altar.
+ box(-23.25,2.05,-40,.13,2.4,2.8,'#9b8056');box(-23.17,2.2,-40,.12,2.1,2.48,'#7197a6');box(-23.08,2.35,-40,.08,.7,2.35,'#8aa66c');box(-22.99,2.85,-40,.07,1.2,.10,'#ead8b4');box(-22.99,3.52,-40,.07,.11,.75,'#ead8b4');
+}
+function bbGresLandscape(){
+ for(const r of bbGresRoads)bbGresRoadMesh(r);
+ box(-39,.015,-33,41,.025,37,'#8cab67');box(-45.8,.06,-25.5,3.1,.035,7.3,'#c9c1ac');
+ box(-30,.062,-24,24,.035,1.9,'#c9c1ac');
+ for(const b of bbGresBlocks.filter(b=>b[6]==='gresLake')){const[x,z,w,h,d]=b;box(x,.02,z,w+.45,.025,d+.10,'#889884');box(x,.056,z,w,.025,d+.09,'#4f828e');for(let k=-1;k<=1;k++)box(x+k*w*.29,.087,z+.4,Math.min(2,w*.18),.009,.07,'#76a8b1')}
+ for(const a of bbGresHouses)bbGresHouseMesh(a);
+ // School-like community building and playing field, using generic architecture.
+ box(-49,0,4,16,4,12,'#b6a28a');cityGabledRoof(-49,4,4,16,12,'#4a5259');
+ for(let i=-3;i<=3;i++)box(-49+i*2,1.3,10.06,1.2,1.45,.12,'#7797a0');
+ box(-45,.035,15,22,.04,7,'#699957');
+ for(const p of bbGresPlants)bbGresTreeMesh(p.x,p.z);
+ bbGresTreeMesh(bbGresTree.x,bbGresTree.z,true);bbGresChurchMesh();
+ // Quiet churchyard stones, flowers and low boundary walls. Never use gravestones as targets.
+ for(let i=0;i<9;i++){const x=-58+(i%3)*3.5,z=-31+Math.floor(i/3)*2.7;box(x,0,z,.75,.92,.20,'#a5a79a');box(x,.91,z,.54,.15,.21,'#b4b6a8');box(x,.01,z+.7,.85,.10,1.4,'#96998e')}
+ for(let i=0;i<13;i++){const x=-57+i*2.2;if(i===5||i===6)continue;box(x,0,-14,2.16,.63,.38,'#9e9d89');box(x,.63,-14,2.2,.12,.48,'#c3bcaa')}
+ for(let i=0;i<16;i++){const x=-48+i*.75,z=-17+(i%2)*.32;box(x,.02,z,.21,.27,.21,'#437c3a');box(x,.28,z,.20,.14,.20,['#e7ba62','#e6d8d3','#b85b66'][i%3])}
+ // Benches and wooden rail by the water.
+ for(const [x,z] of [[32,41],[29,55],[5,39]]){box(x,.47,z,1.9,.14,.61,'#8b6d48');box(x,.63,z-.31,1.9,.46,.12,'#906c49');for(const s of [-1,1])box(x+s*.7,0,z,.16,.47,.54,'#424e46')}
+ // Abstract protection beacons — separate from original heritage structures.
+ for(const [p,c] of [[bbGresTree,'#d3e4a0'],[bbGresBells,'#e8c660']]){box(p.x,.09,p.z+3,2,.08,2,c);for(const s of [-1,1])box(p.x+s*.9,.17,p.z+3,.08,.6,.08,c)}
+}
+const bbGresBuildBase=buildMap;
+buildMap=function(force=false){
+ if(map!==bbGresMap)return bbGresBuildBase(force);
+ navCache.clear();LIMIT=bbGresLimit;GRID=131;GRIDZ=131;loGrid=-65;loGridZ=-65;
+ if(!force&&mode!=='play'){menuMeshPending=true;return}
+ menuMeshPending=false;vertices=[];wallCaptureRanges=[];wallMeshSpans=new Map();const m=arenas[map],span=LIMIT*2+.3;
+ box(0,-.2,0,span,.2,span,m.floor);
+ const groundEnd=vertices.length;
+ bbGresLandscape();
+ for(const s of [-1,1]){box(s*LIMIT,0,0,.35,1.0,span,'#74865b');box(0,0,s*LIMIT,span,1.0,.35,'#74865b')}
+ staticMesh=cityChunkMesh(new Float32Array(vertices));vertices=[];battleMeshMap=map;groundMesh=null;worldMesh=null;staticBSP=null;
+ if(gl&&!contextLost(gl)){gl.bindBuffer(gl.ARRAY_BUFFER,bufStatic);gl.bufferData(gl.ARRAY_BUFFER,staticMesh,gl.STATIC_DRAW)}
+};
+let bbGresRun=null;
+const bbGresActive=()=>map===bbGresMap&&match==='gauntlet'&&mode==='play';
+const bbGresPlayerBase=spawnPlayer;
+spawnPlayer=function(...args){const p=bbGresPlayerBase(...args);if(map===bbGresMap)Object.assign(p,bbGresStart,{yaw:Math.atan2(bbGresTree.x-bbGresStart.x,bbGresTree.z-bbGresStart.z),pitch:0});return p};
+const bbGresDemoBase=demo;
+demo=function(...args){bbGresDemoBase(...args);if(map===bbGresMap){Object.assign(player,bbGresStart,{y:.7,yaw:Math.atan2(bbGresTree.x-bbGresStart.x,bbGresTree.z-bbGresStart.z)});bots=[]}};
+const bbGresMissionBase=initMission;
+initMission=function(...args){
+ if(!bbGresActive())return bbGresMissionBase(...args);
+ checkpoint=0;missionPoints=[];wave=1;waveDelay=0;cacheFound=false;bossPhase=bossCleared=false;normalRemaining=0;normalSerial=0;
+ bbGresRun={tree:100,bells:100,wave:0,wait:0,started:false,lastWarn:0};bots=[];arenaGadgets=[];captureAssets=[];clock=600;
+ pickups=[[-26,-15],[-18,-27],[-48,-24],[34,39]].map(([x,z],i)=>({...safeGround(x,z),kind:i%2?'ammo':'health',color:i%2?'#ffd786':'#74ffc0',cd:0}));
+ announce('GRESFORD · FOLLOW THE ARROW TO PROTECT THE YEW AND BELLS');
+};
+const bbGresAssetsBase=initAssets;initAssets=function(...args){if(bbGresActive()){captureAssets=[];return}return bbGresAssetsBase(...args)};
+const bbGresEduBase=eduInit;eduInit=function(...args){if(bbGresActive())return;return bbGresEduBase(...args)};
+const bbGresFinalBoss=finalBossUpdate;finalBossUpdate=function(dt){return bbGresActive()?false:bbGresFinalBoss(dt)};
+function bbGresWave(r){
+ r.wave++;wave=r.wave;r.wait=0;
+ const N=[3,4,5][r.wave-1];
+ const list=[];
+ for(let i=0;i<N;i++){
+  const kind=i%2?'bells':'tree',goal=kind==='tree'?bbGresTree:bbGresBells;
+  const angle=(i*2.39996+r.wave)*1.23,range=11+i%2*4;
+  const p=safeGround(goal.x+Math.cos(angle)*range,goal.z+Math.sin(angle)*range);
+  const b=makeBot(2100+r.wave*10+i),hp=Math.round((75+r.wave*18)*diffSpec().hp);
+  // Robot raiders pursue a game-only protection zone, not a real site entrance.
+  Object.assign(b,p,{gresKind:kind,name:kind==='tree'?'LOGGER BOT':'LOOTER BOT',humanEnemy:false,hunter:false,boss:false,scale:.88,hp,maxHp:hp,armor:kind==='tree'?'#c58a52':'#775eac',cooldown:2,navT:0,path:[],safePose:{...p}});
+  if(list.some(a=>dist(a,b)<2)){const q=safeGround(p.x+2.4,p.z+2.4);Object.assign(b,q,{safePose:{...q}})}
+  list.push(b)
+ }
+ bots=list;announce('HERITAGE DEFENCE · WAVE '+r.wave+' / 3 · STOP THE ROBOT RAIDERS');
+}
+const bbGresBotBase=updateBot;
+updateBot=function(b,dt){
+ if(!bbGresActive()||!b.gresKind||b.hp<=0)return bbGresBotBase(b,dt);
+ if(b.freeze>0||b.dogStun>0||b.taserT>0||b.captureT>0||dist(b,player)<7)return bbGresBotBase(b,dt);
+ const obj=b.gresKind==='tree'?bbGresTree:bbGresBells,goal={x:obj.x,z:obj.z+3,y:0};
+ b.flash=Math.max(0,b.flash-dt);b.cooldown=Math.max(0,b.cooldown-dt);
+ if(dist(b,goal)<2.2){b.moving=false;b.walk=0;b.yaw=Math.atan2(goal.x-b.x,goal.z-b.z);return}
+ b.navT-=dt;if(b.navT<=0){b.path=operatorTravelClear(b,goal)?[]:cachedPathfind(b,goal,{r:.74,h:1.9});b.navT=1.3}
+ while(b.path?.length&&dist(b,b.path[0])<1)b.path.shift();
+ const q=b.path?.[0]||goal,dx=q.x-b.x,dz=q.z-b.z,d=Math.hypot(dx,dz);
+ if(d>.05){const v=Math.min(d,2.7*dt);b.yaw=Math.atan2(dx,dz);translate(b,dx/d*v,dz/d*v,.72);b.walk+=dt*7;b.moving=true}
+ if(b.cooldown<=0&&dist(b,player)<18&&lineClear(V(b.x,b.y+1.3,b.z),eye()))botFire(b);
+};
+const bbGresUpdateBase=updateMission;
+updateMission=function(dt){
+ if(!bbGresActive()||!bbGresRun)return bbGresUpdateBase(dt);
+ const r=bbGresRun;matchElapsed+=dt;
+ if(!r.started){if(Math.min(dist(player,bbGresTree),dist(player,bbGresBells))<24){r.started=true;bbGresWave(r)}return false}
+ for(const b of bots){if(b.hp<=0||!b.gresKind||b.freeze>0||b.captureT>0||b.dogStun>0||b.taserT>0)continue;const p=b.gresKind==='tree'?bbGresTree:bbGresBells;
+  if(dist(b,{x:p.x,z:p.z+3,y:0})<3.4)r[b.gresKind]=Math.max(0,r[b.gresKind]-dt*2.1);
+ }
+ if(r.tree<=0||r.bells<=0){finishMission(false,(r.tree<=0?'YEW':'BELLS')+' PROTECTION LOST · TRY AGAIN');return true}
+ if(r.lastWarn<matchElapsed&&(r.tree<50||r.bells<50)){r.lastWarn=matchElapsed+8;announce('HERITAGE AT RISK · STOP THE ROBOTS AT THE BEACONS')}
+ if(bots.length&&bots.every(b=>b.hp<=0)){
+  r.wait+=dt;
+  if(r.wave>=3){if(r.wait>1.2){creditCoins(3000+Math.round((r.tree+r.bells)*10),'mission');save();finishMission(true,'GRESFORD PROTECTED · YEW AND BELLS SAFE');return true}}
+  else if(r.wait>2.2){bbGresWave(r);return false}
+ }
+ return false;
+};
+const bbGresObjectiveBase=objectiveTarget;
+objectiveTarget=function(...args){
+ if(!bbGresActive()||!bbGresRun)return bbGresObjectiveBase(...args);
+ if(finishResult)return null;
+ const r=bbGresRun;if(!r.started)return{p:bbGresTree,name:'CHURCHYARD'};
+ const active=bots.filter(b=>b.hp>0&&b.gresKind);
+ if(active.length){const kind=r.tree<=r.bells?'tree':'bells',b=active.filter(b=>b.gresKind===kind).sort((a,b)=>dist(a,player)-dist(b,player))[0]||active[0];return{p:b,name:b.name}}
+ return{p:bbGresBells,name:'PROTECT THE CHURCHYARD'};
+};
+const bbGresMapBase=tacticalMap;
+tacticalMap=function(px,pz){bbGresMapBase(px,pz);if(map===bbGresMap){mapPin(px,pz,bbGresTree,'#9ee68c','YEW',true);mapPin(px,pz,bbGresBells,'#f5ca64','BELLS',true);mapPin(px,pz,bbGresStart,'#72c8eb','LAKE',false)}};
+const bbGresHUD=document.createElement('div');bbGresHUD.id='bbGresDefence';bbGresHUD.hidden=true;bbGresHUD.innerHTML='<div id="bbGresPhase"></div><div class="bbGresMeter"><span>ANCIENT YEW</span><b id="bbGresTreeHP"></b><i><em id="bbGresTreeBar"></em></i></div><div class="bbGresMeter"><span>CHURCH BELLS</span><b id="bbGresBellHP"></b><i><em id="bbGresBellBar"></em></i></div>';
+$('hud').appendChild(bbGresHUD);
+const bbGresCSS=document.createElement('style');bbGresCSS.textContent='#bbGresDefence[hidden]{display:none!important}#bbGresDefence{position:absolute;z-index:8;top:100px;right:12px;width:190px;max-width:37%;background:#102630e8;color:#f7f5e8;border:1px solid #9eb88d;border-radius:9px;padding:8px;pointer-events:none;font:800 11px system-ui;box-shadow:0 4px 14px #0004}#bbGresPhase{color:#f2cf76;margin-bottom:6px;font-size:11px}.bbGresMeter{display:grid;grid-template-columns:1fr auto;gap:3px;margin-top:5px}.bbGresMeter i{display:block;grid-column:1/-1;height:6px;border-radius:5px;background:#293d40;overflow:hidden}.bbGresMeter em{display:block;height:100%;background:#8bda8a;transition:width .2s}.bbGresMeter:last-child em{background:#e2b957}@media(max-width:650px){#bbGresDefence{top:100px;right:6px;padding:5px;font-size:9px;width:130px}#bbGresPhase{font-size:9px}}';document.head.appendChild(bbGresCSS);
+const bbGresHUDBase=updateHUD;
+updateHUD=function(...args){
+ bbGresHUDBase(...args);const r=bbGresRun,active=bbGresActive()&&r&&!finishResult;bbGresHUD.hidden=!active;if(!active)return;
+ $('bbGresPhase').textContent=r.started?'DEFENCE · WAVE '+r.wave+' / 3':'REACH THE CHURCHYARD';$('bbGresTreeHP').textContent=Math.ceil(r.tree)+'%';$('bbGresBellHP').textContent=Math.ceil(r.bells)+'%';
+ $('bbGresTreeBar').style.width=r.tree+'%';$('bbGresBellBar').style.width=r.bells+'%';$('roundLabel').textContent='GRESFORD · HERITAGE DEFENCE';
+};
+const bbGresLobbyBase=lobby;
+lobby=function(...args){const out=bbGresLobbyBase(...args);if(mode!=='play'){bbGresHUD.hidden=true;bbGresRun=null}return out};
+const bbGresSettleBase=settleVictory;
+settleVictory=function(...args){const result=bbGresSettleBase(...args);if(map===bbGresMap&&bbGresRun){result.match='Gresford · Heritage Defence';result.gresHeritage={tree:Math.ceil(bbGresRun.tree),bells:Math.ceil(bbGresRun.bells)}}return result};
+const bbGresVictoryBase=showVictory;
+showVictory=function(r){bbGresVictoryBase(r);if(r.gresHeritage){$('victoryNote').textContent='Ancient yew protected: '+r.gresHeritage.tree+'% · Church bells protected: '+r.gresHeritage.bells+'%.'}};
+const bbGresBtn=document.createElement('button');bbGresBtn.type='button';bbGresBtn.className='choice';bbGresBtn.dataset.map=String(bbGresMap);bbGresBtn.innerHTML='EARN CASH · Gresford<small>Lake to churchyard · protect the ancient yew and bells</small>';bbGresBtn.onclick=()=>launchLocationGame(bbGresMap);
+const bbGresCityButton=document.querySelector('.game-contracts [data-map="15"]');if(bbGresCityButton)bbGresCityButton.after(bbGresBtn);else document.querySelector('.game-contracts')?.appendChild(bbGresBtn);
+
+
+const bbGresSkyBase=skyState;
+skyState=function(...args){return map===bbGresMap?{phase:.83,top:'#79b6de',horizon:'#e0e7d6',fog:'#a6c3ac',night:0,day:1,name:'GRESFORD DAYLIGHT'}:bbGresSkyBase(...args)};
+
+
+const bbGresRenderWorldBase=renderWorld;
+renderWorld=function(c){
+ if(map!==bbGresMap)return bbGresRenderWorldBase(c);
+ ensureBattleMesh();if(contextLost(gl||soft)){requestRendererRepair('Graphics context lost');return}
+ c.farClip=gl?(lite()?68:85):48;c.fogNear=gl?22:12;c.fogFar=gl?76:44;
+ const state=skyState(),skyOK=drawSky(c,state),fog=blendColor(arenas[map].fog,state.fog,.60);
+ worldDaylight=1;worldLightDirection=unit(V(-.46,.84,.28));
+ const dy=dynamicGeometry(),gun=mode==='play'&&!localPlaying()&&!replayDraw&&!playerPitRescue?firstPersonStrikeGeometry():null,tiles=cityVisibleTiles(c);
+ if(lastSkyLabel!==state.name){const label=$('skyLabel');if(label)label.textContent=state.name;lastSkyLabel=state.name}
+ if(gl){
+  if(skyOK)gl.clearColor(0,0,0,0);else gl.clearColor(...rgb(state.top),1);
+  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  glDraw(staticMesh,bufStatic,c,fog,true,true,tiles);glDraw(dy,bufDynamic,c,fog,true);
+  if(gun){gl.clear(gl.DEPTH_BUFFER_BIT);glDraw(gun,bufDynamic,gameCameraScale(makeCamera(V(0,0,0),0,0,false)),fog,false)}
+ }else if(soft){
+  if(skyOK)soft.clearRect(0,0,W,H);else{soft.fillStyle=state.top;soft.fillRect(0,0,W,H)}
+  softDraw([...tiles.map(t=>staticMesh.subarray(t.start,t.start+t.count)),dy],c,fog,true);
+  if(gun)softDraw([gun],gameCameraScale(makeCamera(V(0,0,0),0,0,false)),fog,false);
+ }
+};
+
 })();
