@@ -4052,4 +4052,102 @@ fireLabRocket=function(a,from,q){
  sound(125,'sawtooth',.16,.045);return true
 };
 
+
+// V37 — one rebound per sustained vehicle collision, with stationary steering and escape.
+const bbCarActors37=bbCarActors;
+bbCarActors=function(){return bbCarActors37().filter(a=>a&&!a.destroyed)};
+function bbCarSyncPose(a,h){a.y=h+.025;Object.assign(player,{x:a.x,z:a.z,y:h,vy:0});jumpRequest=false}
+function bbCarContactDirection(a,r,mz){
+ const sign=Math.sign(r.speed)||Math.sign(mz)||1;
+ return{dx:Math.sin(a.yaw)*sign,dz:Math.cos(a.yaw)*sign}
+}
+function bbCarImpact37(a,r,hit,sign){
+ // Contact remains latched through a held accelerator; a new deliberate input or clear escape rearms it.
+ const old=r.bbContact;
+ const bounced=bbCarRebound(a,r,hit);
+ if(!bounced){r.speed=0;return false}
+ r.bbContact={dx:hit.dx,dz:hit.dz,sign:sign||1,x:a.x,z:a.z,neutral:0,travel:0};
+ if(old){r.bbContact.neutral=old.neutral||0}
+ return true
+}
+function bbCarResolveOverlap37(a,r,mz){
+ const current=bbCarObstacleHeight(a,a.x,a.z,a.yaw,true);
+ if(current!==null)return current;
+ if(!r.bbContact){
+  const hit=bbCarContactDirection(a,r,mz);bbCarImpact37(a,r,hit,Math.sign(r.speed)||Math.sign(mz)||1);
+  return bbCarObstacleHeight(a,a.x,a.z,a.yaw,false);
+ }
+ // A target may move into the vehicle after the initial impact (traffic, another pushed car).
+ // Recover silently, preserving controls and the same contact latch rather than replaying the bounce.
+ const old=r.bbContact;
+ let spot=null;
+ if(a.bbDriveSafe){const p=a.bbDriveSafe,h=bbCarObstacleHeight(a,p.x,p.z,a.yaw,false);if(h!==null)spot={x:p.x,z:p.z,y:h}}
+ for(const n of [1,1.5,2,2.5,3,4,6,8,10]){if(spot)break;for(let i=0;i<16;i++){
+  const t=Math.atan2(-old.dx,-old.dz)+i*Math.PI/8,x=a.x+Math.sin(t)*n,z=a.z+Math.cos(t)*n,h=bbCarObstacleHeight(a,x,z,a.yaw,false);
+  if(h!==null){spot={x,z,y:h};break}
+ }}
+ if(spot){a.x=spot.x;a.z=spot.z;bbCarSyncPose(a,spot.y);a.bbDriveSafe={x:a.x,z:a.z};old.x=a.x;old.z=a.z;old.travel=0;r.speed=0;return spot.y}
+ r.speed=0;return null
+}
+function bbCarDrive37(dt,mx,mz){
+ if(!bbCarDriveWorld()||!cityRide||cityRide.stage!=='drive'||cityRide.car.destroyed||finishResult||dist(player,cityRide.car)>5)return bbCarRidePrior(dt,mx,mz);
+ cityRideLock=Math.max(0,cityRideLock-dt);
+ const r=cityRide,a=r.car,oldSpeed=r.speed||0;
+ const surface=bbCarResolveOverlap37(a,r,mz);
+ if(surface===null){jumpRequest=false;return true}
+ const start={x:a.x,z:a.z,y:a.y};
+ const sign=Math.abs(mz)>.07?Math.sign(mz):0,c=r.bbContact;
+ // Neutral for a brief moment is a deliberate new attempt. Reversing is available immediately.
+ if(c){
+  if(!sign){c.neutral+=dt;if(c.neutral>=.10)r.bbContact=null}
+  else{c.neutral=0;if(sign!==c.sign)r.bbContact=null}
+ }
+ const contact=r.bbContact;
+ // Steering remains available at rest; don't require throttle to generate a turning angle.
+ const steerDirection=sign||Math.sign(r.speed)||contact?.sign||1;
+ const steerScale=contact?1:Math.max(.35,Math.min(1,Math.abs(r.speed)/3));
+ const turn=mx*dt*1.85*steerScale*(steerDirection<0?-1:1);
+ if(Math.abs(turn)>.0001){
+  const yaw=a.yaw+turn;
+  if(bbCarObstacleHeight(a,a.x,a.z,yaw,false)!==null){a.yaw=yaw;player.yaw+=turn}
+ }
+ let throttle=mz;
+ if(contact&&sign){
+  const dx=Math.sin(a.yaw)*sign,dz=Math.cos(a.yaw)*sign,dot=dx*contact.dx+dz*contact.dz;
+  // Hold the car stopped if the same pedal would make it drive straight back into the obstacle.
+  // As soon as steering gives a clear path or the movement aims away, acceleration resumes.
+  const clearAhead=dot<.65&&[.8,1.6,2.6].every(n=>bbCarObstacleHeight(a,a.x+dx*n,a.z+dz*n,a.yaw,false)!==null);
+  if(dot>.10&&!clearAhead)throttle=0;
+ }
+ const target=throttle>=0?throttle*20:throttle*7,rate=Math.abs(throttle)<.05?20:12;
+ r.speed+=clamp(target-r.speed,-rate*dt,rate*dt);
+ if(contact&&sign&&!throttle)r.speed=0;
+ const distance=r.speed*dt,steps=Math.max(1,Math.ceil(Math.abs(distance)/.28));
+ let height=surface,impact=null;
+ for(let i=0;i<steps;i++){
+  if(Math.abs(distance)<.00001)break;
+  const dx=Math.sin(a.yaw)*distance/steps,dz=Math.cos(a.yaw)*distance/steps,x=a.x+dx,z=a.z+dz;
+  const h=bbCarObstacleHeight(a,x,z,a.yaw,true);
+  if(h===null){const n=Math.hypot(dx,dz);impact={dx:dx/n,dz:dz/n};break}
+  a.x=x;a.z=z;height=h;
+  if(r.bbContact)r.bbContact.travel+=Math.hypot(dx,dz)
+ }
+ bbCarSyncPose(a,height);
+ bbCarImpactActors(a,start,Math.max(Math.abs(oldSpeed),Math.abs(r.speed)));
+ a.bbDriveSafe={x:a.x,z:a.z};
+ if(r.bbContact&&r.bbContact.travel>=2.5)r.bbContact=null;
+ if(impact){
+  const moveSign=Math.sign(r.speed)||sign||1;r.speed=0;
+  if(!r.bbContact)bbCarImpact37(a,r,impact,moveSign);
+  else {
+   // A tight corner or grazing a neighbouring object while escaping is just a stop.
+   // No second bounce while the original pedal remains down.
+   r.bbContact.dx=impact.dx;r.bbContact.dz=impact.dz;r.bbContact.sign=moveSign;r.bbContact.travel=0;
+  }
+ }
+ if(!impact&&Math.abs(r.speed)<.02)r.speed=0;
+ return true
+}
+cityCarMove=bbCarDrive37;
+
 })();
