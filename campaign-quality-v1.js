@@ -1271,4 +1271,225 @@ bulletMarkGeometry=function(){
  }
 };
 
+
+/* V17: objective-spaced airborne reinforcement teams. */
+let bbJungleDropProgress=0,bbCityDropProgress=0,bbAirSerial=0,bbAirFinishing=false;
+const bbAirResetPrior=resetWorld;
+resetWorld=function(...args){bbJungleDropProgress=0;bbCityDropProgress=0;bbAirSerial=0;bbAirFinishing=false;return bbAirResetPrior(...args)};
+function bbAirProgress(){
+ const r=extractionRun,j=jobRun,assets=(captureAssets||[]).filter(a=>a.done).length;
+ if(match==='extraction'){
+  if(!r)return 0;
+  if(r.variant==='forest')return (r.bosses||[]).filter(b=>b.tribeCaptured).length+Number(!!r.goldDestroyed);
+  return assets+Number(!!r.bridgeDestroyed)+Number(r.variant==='morfia'?!!r.bbDealerCaptured:!!r.rescueZone?.done);
+ }
+ if(match==='contract'&&j){
+  if(j.kind==='city')return Number(!!j.mayorSpoken)+Number(!!j.hall?.done)+Number(!!j.uniMathDone)+(j.tools||[]).filter(p=>p.done).length+Number(!!j.cityBossDefeated);
+  return assets+(j.collectedZones||[]).length+Number(!!j.built);
+ }
+ return 0;
+}
+function bbAirborneTeam(){return heliPilots.some(p=>p.dropWave&&p.hp>0&&!p.landed)}
+function bbAirTerminal(){
+ const r=extractionRun,j=jobRun;
+ return bbAirFinishing||finishResult||extractionMovie()||match==='extraction'&&!!r&&(r.extractionAuthorised||r.evacWaiting||['flight','cockpit','cockpitMath','planeDoor','evacuated'].includes(r.step))||match==='contract'&&!!j&&(j.kind==='city'&&[3,5].includes(j.step)||j.kind==='bridgebuild'&&j.built);
+}
+jungleAirArm=function(){
+ if(!jungleAirEligible()||bbAirTerminal()||jungleAirWave&&!jungleAirWave.cleared||bbAirborneTeam()||bbAirProgress()<=bbJungleDropProgress)return false;
+ bbJungleDropProgress=bbAirProgress();
+ jungleAirWave={at:matchElapsed,started:false,cleared:false,aircraft:[],released:0,count:1,expected:3,serial:bbAirSerial++,pendingWin:null,noticeAt:-Infinity};
+ announce('OBJECTIVE SECURED · ENEMY AIR SUPPORT IN 10 SECONDS');return true;
+};
+jungleAirObserve=function(){return jungleAirArm()};
+jungleAirStart=function(){
+ const w=jungleAirWave;if(!w||w.started)return;w.started=true;
+ const yaw=player.yaw||0,used=[],sy=Math.sin(yaw),cy=Math.cos(yaw);
+ for(let k=0;k<w.count;k++){const i=w.serial;
+  const [side,front]=[[-13,20],[0,26],[13,20],[17,5],[-18,5]][i%5],rawX=player.x+cy*side+sy*front,rawZ=player.z-sy*side+cy*front;
+  const center=jungleAirGround(rawX,rawZ,used);used.push(center);
+  const rope=i%2===1,y=rope?12.5:19.5,goals=[];
+  for(let j=0;j<3;j++){const a=j*Math.PI*2/3+i*.63,spread=rope?3.4:5.1,goal=jungleAirGround(center.x+Math.cos(a)*spread,center.z+Math.sin(a)*spread,used);used.push(goal);goals.push(goal)}
+  const v={id:4800+i,x:center.x,z:center.z,y,yaw:Math.atan2(player.x-center.x,player.z-center.z),type:'helicopter',tandem:rope,name:rope?'GUNSHIP · ROPE INSERTION':'PARATROOPER TRANSPORT '+(i+1),patrol:true,airdropTransport:true,dropWave:true,dropMode:rope?'zipline':'parachute',dropAge:0,dropSent:0,dropGoals:goals,dropCenter:center,dropStartY:y,dropExitYaw:Math.atan2(center.x-player.x,center.z-player.z),w:3.2,d:6.4,h:2.75,color:'#556a59',cooldown:999,flash:0,phase:i,hits:0,hp:30,maxHp:30,damageFlash:0,smokeClock:0,failT:0,pilotEjected:true,crash:null};
+  junglePatrols.push(v);w.aircraft.push(v);
+  // The first soldier exits immediately on arrival; remaining soldiers follow in sequence.
+  jungleAirRelease(v);
+ }
+ announce('ENEMY AIRLIFT · '+w.count+' HELICOPTER'+(w.count===1?'':'S')+' · '+w.expected+' REINFORCEMENTS');
+ sound(180,'sawtooth',.35,.02);
+};
+jungleAirRelease=function(v){
+ if(!v?.airdropTransport||v.dropSent>=3)return false;
+ const j=v.dropSent++,w=jungleAirWave,goal=v.dropGoals[j],rope=v.dropMode==='zipline',id=v.cityAir?5850+(v.id-5800)*4+j:4840+(v.id-4800)*4+j,hp=Math.round(100*diffSpec().hp),a=j*Math.PI*2/3;
+ const startX=v.x+Math.cos(a)*.95,startZ=v.z+Math.sin(a)*.95,startY=Math.max(goal.y+2,v.y-1.05);
+ const p={...makeBot(id),id,humanEnemy:true,scale:infantryScale(id),name:v.cityAir?'CHESTER-THEMED '+(rope?'ROPE RIVAL':'PARACHUTE RIVAL'):rope?'ROPE ASSAULT SOLDIER':'PARATROOPER',enemyWeapon:rope?'uzi':'rifle',cityRival:!!v.cityAir,cityAirRival:!!v.cityAir,armor:v.cityAir?'#3466a3':rope?'#666d5d':'#78806a',hp,maxHp:hp,x:startX,z:startZ,y:startY,yaw:v.yaw,startX,startZ,startY,goal:{...goal},t:0,life:Math.max(1.1,(startY-goal.y)/(rope?5.2:3.3)),landed:false,dropWave:true,dropMode:v.dropMode,dropTransport:v.id,cooldown:1.5+j*.22};
+ heliPilots.push(p);if(v.cityAir){bbCityDropProgress=bbAirProgress()}else if(w){w.released++;bbJungleDropProgress=bbAirProgress()}return true;
+};
+jungleAirTransportTick=function(v,dt){if(v.cityGunship){cityAirGunshipTick(v,dt);return}if(v.cityAir){if(v.hits>=29){v.failT-=dt;if(v.failT<=0)startHeliCrash(v);return}v.damageFlash=Math.max(0,(v.damageFlash||0)-dt);cityAirDropTick(v,dt);if(v.dropSent===3&&v.dropAge>(v.lastDropAge||0)+3){v.y+=dt*1.55;v.x+=Math.sin(v.dropExitYaw)*dt*9;v.z+=Math.cos(v.dropExitYaw)*dt*9;v.yaw=v.dropExitYaw;if(v.dropAge>(v.lastDropAge||0)+9.5){v.destroyed=true;v.crash=null}}return}
+ v.dropAge+=dt;v.damageFlash=Math.max(0,(v.damageFlash||0)-dt);
+ while(v.dropSent<3&&v.dropAge>=v.dropSent*1.35)jungleAirRelease(v);
+ // The rope aircraft remains over its lines until its soldiers reach the ground.
+ const hold=v.dropMode==='zipline'?5.5:4.3;
+ if(v.dropAge>hold){
+  v.y+=dt*1.55;v.x+=Math.sin(v.dropExitYaw)*dt*9;v.z+=Math.cos(v.dropExitYaw)*dt*9;
+  v.yaw=v.dropExitYaw;if(v.dropAge>hold+6.5){v.destroyed=true;v.crash=null;}
+ }
+};
+cityAirStart=function(j){
+ const i=j.cityAirCount||0;if(i>=4||bbAirTerminal()||!cityPlayerStreet()||bbAirProgress()<=bbCityDropProgress||bbAirborneTeam())return false;
+ const side=i%2?1:-1,yaw=player.yaw||0,sy=Math.sin(yaw),cy=Math.cos(yaw),used=[];
+ const center=cityDropGround(player.x+cy*side*12+sy*21,player.z-sy*side*12+cy*21,used,1,true,48,10);
+ if(!center)return false;
+ const rope=i%2===1,y=rope?12.8:18.5+i*1.2,goals=[];
+ for(let k=0;k<3;k++){const a=k*Math.PI*2/3+i*.61,goal=cityDropGround(center.x+Math.cos(a)*(rope?3.5:5.4),center.z+Math.sin(a)*(rope?3.5:5.4),used,.85,true,19,5);if(!goal)return false;used.push(goal);goals.push(goal)}
+ const v={id:5800+i,x:center.x,z:center.z,y,yaw:Math.atan2(player.x-center.x,player.z-center.z),type:'helicopter',name:rope?'CHESTER GUNSHIP':'CHESTER TRANSPORT '+(i+1),cityAir:true,cityGunship:rope,patrol:true,airdropTransport:true,dropWave:true,dropMode:rope?'zipline':'parachute',dropAge:0,dropSent:0,dropGoals:goals,dropCenter:center,dropStartY:y,dropExitYaw:Math.atan2(center.x-player.x,center.z-player.z),w:3.2,d:6.4,h:2.75,color:'#315eaa',cooldown:2.8,flash:0,phase:i,hits:0,hp:30,maxHp:30,damageFlash:0,smokeClock:0,failT:0,pilotEjected:true,crash:null};
+ bbCityDropProgress=bbAirProgress();j.cityAirCount=i+1;j.cityAirStarted=true;j.cityAirNext=matchElapsed+CITY_REINFORCEMENTS.airGap;junglePatrols.push(v);announce(rope?'CHESTER GUNSHIP · ROPE TEAM INBOUND':'CHESTER TRANSPORT '+(i+1)+' · PARACHUTE TEAM INBOUND');return true;
+};
+cityAirDropTick=function(v,dt){
+ if(v.destroyed)return;
+ if(v.dropSent<3){if(!cityPlayerStreet())return;v.dropAge+=dt;if(citySpawnReady()&&(v.dropSent===0||v.dropAge>=(v.lastDropAge||0)+CITY_REINFORCEMENTS.airDropGap)){cityMarkSpawn();jungleAirRelease(v);v.lastDropAge=v.dropAge}}
+ else v.dropAge+=dt;
+};
+cityAirGunshipTick=function(v,dt){
+ if(v.destroyed)return;v.damageFlash=Math.max(0,(v.damageFlash||0)-dt);if(v.hits>=29){v.failT-=dt;if(v.failT<=0)startHeliCrash(v);return}
+ cityAirDropTick(v,dt);
+ if(v.dropSent===3&&v.dropAge>(v.lastDropAge||0)+4.6){
+  const a=v.dropAge*.27,goal={x:v.dropCenter.x+Math.cos(a)*10,z:v.dropCenter.z+Math.sin(a)*10},dx=goal.x-v.x,dz=goal.z-v.z,l=Math.hypot(dx,dz)||1,m=Math.min(l,dt*4.8);
+  v.x+=dx/l*m;v.z+=dz/l*m;v.y=12.8+Math.sin(a*1.5)*.7;v.yaw=Math.atan2(player.x-v.x,player.z-v.z);
+  v.cooldown-=dt;if(cityPlayerStreet()&&v.cooldown<=0&&dist(v,player)<32){const o=V(v.x,v.y+1.1,v.z),target=V(player.x,player.y+playerAimHeight(),player.z),d=unit(sub(target,o)),l=len(sub(target,o));v.cooldown=2.1;if(lineClear(o,target)){const limit=worldRay(o,d,l+.15);addTrace(o,add(o,mul(d,limit)),'#b5d9ff',.14,1.6);if(bodyRay(o,d,player,limit,true)<limit)hurt(18*diffSpec().damage,v,true);enemyGunfire(v,'heavy')}}
+ }
+};
+cityReinforcementTick=function(j,dt){
+ if(!j||j.intro)return;cityGroundWave(j,dt);if(!j.mayorSpoken||j.step<1)return;
+ if(cityPlayerStreet()){
+  if((j.cityAirCount||0)<4&&matchElapsed>=(j.cityAirNext||0)&&!junglePatrols.some(v=>v.cityAir&&!v.destroyed&&v.dropSent<3))cityAirStart(j);
+  if(!j.cityBus&&j.cityAirCount>=1&&matchElapsed>=(j.cityAirNext||0)-4)cityBusStart(j);
+ }
+ cityBusTick(j,dt);
+};
+cityAirTransportLost=function(v){if(!v.cityAir||v.cityLossHandled)return;v.cityLossHandled=true;const aboard=3-v.dropSent,lost=Math.min(2,aboard);v.dropSent=3;v.passengerLosses=lost;if(aboard>0)bbCityDropProgress=bbAirProgress();if(!jobRun||aboard<=lost)return;
+ jobRun.groundQueue=jobRun.groundQueue||[];for(let i=0;i<aboard-lost;i++)jobRun.groundQueue.unshift({id:5850+(v.id-5800)*4+(3-aboard)+lost+i});};
+startHeliCrash=function(v,force){if(v.destroyed)return;if(v.cityAir)cityAirTransportLost(v);if(v.airdropTransport&&!v.cityAir)while(v.dropSent<3)jungleAirRelease(v);ejectHeliPilot(v);v.hits=30;v.hp=0;v.destroyed=true;v.failT=0;v.cooldown=999;creditCoins(550,'fight');save();const kind=force||(Math.random()<.5?'explode':'spin');if(kind==='explode'){v.crash={stage:'gone',t:0};heliExplosion(v,true);announce(v.name+' DESTROYED · +£550')}else{v.crash={stage:'falling',t:0,fallTime:clamp(v.y/4.0,1.5,3.5),startY:v.y,startX:v.x,startZ:v.z,ground:null};const q=heliLanding(v);v.crash.ground=q;announce('HELICOPTER GOING DOWN · +£550')}};
+const bbAirBlockedPrior=jungleAirBlocked;
+jungleAirBlocked=function(){
+ if(match==='extraction'&&extractionRun&&(extractionRun.extractionAuthorised||['flight','cockpit','evacuated'].includes(extractionRun.step)))return false;
+ return bbAirBlockedPrior();
+};
+const bbAirFinishPrior=finishMission;
+finishMission=function(win,message){bbAirFinishing=true;try{return bbAirFinishPrior(win,message)}finally{bbAirFinishing=false}};
+
+
+/* Real-time bare-knuckle champion bout, isolated from campaign simulation. */
+let bbBout=null;
+const bbBoutCss=document.createElement('style');
+bbBoutCss.textContent='#bb-case.bb-bout-active article{width:min(94vw,780px);padding:12px;max-height:96dvh}#bb-case.bb-bout-active h2{font-size:clamp(17px,3vw,24px);margin:0 0 4px}#bb-case.bb-bout-active .bb-status,#bb-case.bb-bout-active .bb-question{margin:3px 0;font-size:13px}#bb-case .bb-bout-canvas{display:block;width:100%;height:auto;max-height:43dvh;object-fit:contain;background:#253c2a;border:1px solid #7c9b84;border-radius:9px;touch-action:none;cursor:crosshair}#bb-case .bb-bout-bars{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:7px 0;font-size:12px;font-weight:800}#bb-case .bb-bout-bar{height:9px;background:#101a22;border-radius:4px;overflow:hidden;border:1px solid #5b7975}#bb-case .bb-bout-bar i{display:block;height:100%;width:100%;background:#63dac1;transition:width .09s linear}#bb-case .bb-bout-controls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:7px}#bb-case .bb-bout-controls button{width:100%;min-width:0;margin:0;padding:9px 4px;text-align:center;font-size:clamp(10px,2.4vw,15px);touch-action:none;user-select:none}#bb-case .bb-bout-controls button[data-action=punch]{background:#bd702d;color:#fff}#bb-case .bb-bout-controls button[data-action=guard]{background:#375669}#bb-case .bb-bout-controls button.active{background:#4a998c}#bb-case .bb-bout-controls button[data-action=back],#bb-case .bb-bout-controls button[data-action=left],#bb-case .bb-bout-controls button[data-action=right],#bb-case .bb-bout-controls button[data-action=forward]{background:#344b59}#bb-case .bb-bout-note{margin:3px 0;color:#ffe4a7;font-weight:800;text-align:center;font-size:13px}#bb-case.bb-bout-active .bb-feedback{margin:2px 0}@media(max-height:440px){#bb-case.bb-bout-active article{padding:7px}#bb-case .bb-bout-canvas{max-height:36dvh}#bb-case .bb-bout-controls button{padding:5px 2px}}';
+document.head.append(bbBoutCss);
+const bbPunches={jab:{damage:12,cost:9,cd:.38,range:1.98,side:-1},cross:{damage:21,cost:17,cd:.68,range:1.88,side:1},leftHook:{damage:18,cost:14,cd:.56,range:1.72,side:-1},rightHook:{damage:18,cost:14,cd:.56,range:1.72,side:1}};
+function bbBoutGuard(b){return b.guardHeld||b.keys.has('shift')||b.keys.has('r')||b.padGuard}
+function bbBoutPunch(b,kind='jab'){
+ if(!b||b!==bbBout||b.done||b.cd>0||bbBoutGuard(b))return false;
+ const m=bbPunches[kind];if(!m||b.stamina<m.cost){b.note='Recover your stamina';return false}
+ b.stamina-=m.cost;b.cd=m.cd;b.punchT=.46;b.strikeSide=kind==='jab'?(b.strikeSide===-1?1:-1):m.side;b.kind=kind;
+ const distance=Math.hypot(b.gap,b.offset);
+ if(distance>m.range||Math.abs(b.offset)>.9){b.note='Move closer · punch missed';sound(140,'triangle',.075,.02);return false}
+ const counter=b.counter>0||b.wind>0,guarding=b.foeGuard&&!counter,damage=m.damage*(guarding?.27:counter?1.34:1);
+ b.foe=Math.max(0,b.foe-damage);b.foeHit=.23;b.counter=0;b.note=guarding?'Champion blocked':counter?'COUNTER HIT!':'Clean punch!';
+ sound(guarding?135:95,'triangle',.09,.04);
+ if(b.foe<=0)bbBoutFinish(b,true);
+ return true;
+}
+function bbBoutFinish(b,won){
+ if(b!==bbBout||b.done)return;b.done=true;bbBout=null;modal.classList.remove('bb-bout-active');
+ const r=b.run;if(extractionRun!==r||mode!=='play'){dismiss();return}
+ r.bbTribePenalty=!won;r.ceremonyRefused=false;r.step='escort';r.rested=false;r.rescueZone.done=true;player.inv=Math.max(player.inv,6);
+ screen(won?'BOUT WON':'BOUT LOST','FOREST GUARDIANS',won?'The champion respects your choice. Continue the evacuation.':'Because you lost - you are forced to give 50% of your campaign profits to the tribe.');
+ button('CONTINUE CAMPAIGN ▶',()=>{dismiss();refreshMissionGuide();objectiveNavHUD();updateHUD()});
+}
+function bbBoutStep(b,dt){
+ if(b.done||b!==bbBout)return;
+ b.elapsed+=dt;b.cd=Math.max(0,b.cd-dt);b.punchT=Math.max(0,b.punchT-dt);b.foePunch=Math.max(0,b.foePunch-dt);b.foeHit=Math.max(0,b.foeHit-dt);b.playerHit=Math.max(0,b.playerHit-dt);b.counter=Math.max(0,b.counter-dt);
+ const k=b.keys,guard=bbBoutGuard(b),speed=guard?1.13:2.15,forward=Number(k.has('w')||k.has('arrowup')||b.held.has('forward'))-Number(k.has('s')||k.has('arrowdown')||b.held.has('back')),side=Number(k.has('d')||k.has('arrowright')||b.held.has('right'))-Number(k.has('a')||k.has('arrowleft')||b.held.has('left'));
+ b.gap=clamp(b.gap-(forward+(b.padY||0))*speed*dt,1.18,3.65);b.offset=clamp(b.offset-(side+(b.padX||0))*speed*dt,-1.65,1.65);
+ b.stamina=clamp(b.stamina+dt*(b.cd>0?5:guard?10:20),0,100);
+ b.foeCD=Math.max(0,b.foeCD-dt);
+ if(b.wind>0){
+  b.wind=Math.max(0,b.wind-dt);
+  if(!b.wind){b.foePunch=.46;b.foeCD=b.heavy?1.1:.8;const near=Math.hypot(b.gap,b.offset)<1.84&&Math.abs(b.offset)<.85;
+   if(near){const blocked=guard&&b.stamina>3,dmg=(b.heavy?18:11)*(blocked?.22:1);b.hp=Math.max(0,b.hp-dmg);b.playerHit=.22;b.note=blocked?'GOOD BLOCK · COUNTER!':'Champion landed a punch';if(blocked){b.stamina=Math.max(0,b.stamina-7);b.counter=1.3}sound(blocked?150:83,'triangle',.09,.04)}
+   else{b.counter=1.3;b.note='NICE DODGE · COUNTER NOW!'}
+  }
+ }else{
+  b.foeGuard=b.foeCD>.21&&Math.sin(b.elapsed*3.9)>.44;
+  if(b.foeHit<=0){b.gap=Math.max(1.36,b.gap-dt*(b.foeGuard?.85:1.35));b.offset+=(0-b.offset)*Math.min(1,dt*.95)}
+  if(b.foeCD<=0&&Math.hypot(b.gap,b.offset)<2.02){b.heavy=Math.random()<.32;b.wind=b.heavy?.72:.48;b.foeGuard=false;b.foeSide=-b.foeSide;b.note='CHAMPION WIND-UP · GUARD OR MOVE!';sound(220,'sine',.055,.02)}
+ }
+ if(b.hp<=0||b.elapsed>=60)bbBoutFinish(b,b.hp>0&&b.hp>b.foe);
+}
+function bbBoutDraw(b){
+ const cv=b.canvas,ctx=cv.getContext('2d');if(!ctx)return;
+ const old={W,H,soft,vertices};
+ try{
+  W=cv.width;H=cv.height;soft=ctx;vertices=[];
+  if(b.backdrop)ctx.drawImage(b.backdrop,0,0,W,H);
+  else {const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#9ac4ca');g.addColorStop(.50,'#739c64');g.addColorStop(.51,'#8a794e');g.addColorStop(1,'#c2a473');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);for(let i=0;i<13;i++){const x=i*66-20,y=65+Math.sin(i*2.2)*30;ctx.fillStyle='#574733';ctx.fillRect(x,y,16,150);ctx.fillStyle=i%2?'#416b3f':'#517e43';ctx.fillRect(x-30,y-25,80,55)}}
+  const c=makeCamera(V(0,1.47,0),0,-.06),actor={x:b.offset,y:0,z:b.gap,yaw:Math.PI+Math.atan2(b.offset,b.gap),scale:1.10,brawlPose:true,strikeKind:b.heavy?'upper':'punch',strikeSide:b.foeSide,strikeT:b.foePunch,lobbyPortrait:true,moving:false,poseHeight:b.foeHit>0?.97:1};
+  const foot=project(V(actor.x,.03,actor.z),c);if(foot){ctx.fillStyle='#24201965';ctx.beginPath();ctx.ellipse(foot.x,foot.y,55*foot.scale/145,13*foot.scale/145,0,0,Math.PI*2);ctx.fill()}
+  const skin=b.foeHit>0?'#bf8069':'#a87a55';
+  humanModel(actor,{color:'#846c4c',secondary:'#5c4936',body:{fashion:11,build:1,legwear:1,footwear:4},appearance:{skinColor:skin,hair:'#332c25',hairStyle:4,eyeStyle:2,mouthStyle:b.wind>0?4:1},barefoot:true,shirtless:true,stripes:0},0,false);
+  softDraw([new Float32Array(vertices)],c,'#69866b',false);
+  // Original bare-fist first-person geometry, using the same renderer as boxing.
+  vertices=[];const guard=bbBoutGuard(b);
+  for(const k of [-1,1]){
+   const strike=k===b.strikeSide&&b.punchT>0?Math.sin(Math.PI*(1-b.punchT/.46)):0,hook=b.kind?.endsWith('Hook'),x=k*(guard?.25:.40)-(hook?k*.15*strike:0),y=-.42+(guard?.23:0)+.08*strike,z=.91+.64*strike;
+   roundSegment(V(k*.47,-.76,.28),V(x,y-.07,z-.13),.11,.10,b.skin,6);
+   box(x,y-.10,z,.23,.24,.29,b.skin,hook?-k*.42:0);
+   box(x-k*.09,y-.065,z+.08,.075,.16,.16,b.skin);
+  }
+  softDraw([new Float32Array(vertices)],makeCamera(V(0,0,0),0,0),'#69866b',false);
+  if(b.playerHit>0){ctx.fillStyle='rgba(168,46,33,'+(b.playerHit*.45)+')';ctx.fillRect(0,0,W,H)}
+  if(b.wind>0){ctx.strokeStyle='#ffc16a';ctx.lineWidth=4;ctx.strokeRect(3,3,W-6,H-6)}
+ }finally{({W,H,soft,vertices}=old)}
+}
+function bbBoutUI(b){
+ const pct=v=>Math.round(v)+'%';b.heroBar.style.width=pct(b.hp);b.foeBar.style.width=pct(b.foe);b.staminaBar.style.width=pct(b.stamina);
+ b.heroText.textContent='YOU · '+Math.ceil(b.hp)+' HP';b.foeText.textContent='CHAMPION · '+Math.ceil(b.foe)+' HP';
+ b.noteEl.textContent=b.note||'Click / tap to punch';status.textContent='BARE KNUCKLE · '+Math.max(0,Math.ceil(60-b.elapsed))+'s · STAMINA '+Math.round(b.stamina)+'%';
+}
+function bbBoutFrame(t){
+ const b=bbBout;if(!b)return;
+ if(mode!=='play'||extractionRun!==b.run||modal.hidden){bbBout=null;modal.classList.remove('bb-bout-active');return}
+ const dt=b.last?Math.min(.06,(t-b.last)/1000):0;b.last=t;
+ const pad=typeof navigator.getGamepads==='function'?Array.from(navigator.getGamepads()).find(Boolean):null;
+ b.padX=pad&&Math.abs(pad.axes[0])>.18?pad.axes[0]:0;b.padY=pad&&Math.abs(pad.axes[1])>.18?-pad.axes[1]:0;b.padGuard=!!pad&&(pad.buttons[4]?.pressed||pad.buttons[5]?.pressed||pad.buttons[6]?.pressed);
+ if(pad?.buttons[0]?.pressed)bbBoutPunch(b,'jab');else if(pad?.buttons[1]?.pressed)bbBoutPunch(b,'cross');
+ bbBoutStep(b,dt);if(bbBout!==b)return;
+ if(!b.lastDraw||t-b.lastDraw>=40){b.lastDraw=t;bbBoutDraw(b);bbBoutUI(b)}
+ requestAnimationFrame(bbBoutFrame);
+}
+function bbBoutOpen(r,backdrop){
+ tribeModalReset();squadBriefingReset();
+ screen('FOREST GUARDIANS · CHAMPION BOUT','BARE KNUCKLE · 60s','Click or tap to punch. W/S move, A/D dodge, hold R or Shift to guard. Space is a power punch.');
+ modal.classList.add('bb-bout-active');
+ options.innerHTML='<div class="bb-bout-bars"><div><span data-b="hero">YOU</span><div class="bb-bout-bar"><i data-b="heroBar"></i></div></div><div><span data-b="foe">CHAMPION</span><div class="bb-bout-bar"><i data-b="foeBar" style="background:#e58a65"></i></div></div><div style="grid-column:1/-1"><div class="bb-bout-bar"><i data-b="stamina" style="background:#edc66a"></i></div></div></div><canvas class="bb-bout-canvas" width="720" height="360" aria-label="Real-time bare-knuckle boxing against the tribal champion"></canvas><div class="bb-bout-note" aria-live="polite"></div><div class="bb-bout-controls"><button type="button" data-action="back">↙ BACK</button><button type="button" data-action="forward">↑ FORWARD</button><button type="button" data-action="left">← DODGE</button><button type="button" data-action="right">DODGE →</button><button type="button" data-action="guard">HOLD GUARD</button><button type="button" data-action="punch">PUNCH</button><button type="button" data-action="cross">POWER PUNCH</button><button type="button" data-action="hook">HOOK</button></div>';
+ const b=bbBout={run:r,backdrop,canvas:options.querySelector('canvas'),heroBar:options.querySelector('[data-b=heroBar]'),foeBar:options.querySelector('[data-b=foeBar]'),staminaBar:options.querySelector('[data-b=stamina]'),heroText:options.querySelector('[data-b=hero]'),foeText:options.querySelector('[data-b=foe]'),noteEl:options.querySelector('.bb-bout-note'),hp:100,foe:100,stamina:100,elapsed:0,cd:0,punchT:0,foePunch:0,foeHit:0,playerHit:0,counter:0,wind:0,foeCD:.9,foeGuard:false,foeSide:1,strikeSide:1,gap:1.75,offset:0,keys:new Set(),held:new Set(),guardHeld:false,skin:lobbyAppearance().skinColor||'#c99a78',note:'FIGHT!'};
+ b.canvas.addEventListener('pointerdown',ev=>{ev.preventDefault();bbBoutPunch(b,'jab')});
+ b.canvas.addEventListener('contextmenu',ev=>ev.preventDefault());
+ for(const btn of options.querySelectorAll('[data-action]')){
+  const action=btn.dataset.action;
+  if(['punch','cross','hook'].includes(action)){btn.addEventListener('click',()=>bbBoutPunch(b,action==='punch'?'jab':action==='cross'?'cross':'leftHook'));continue}
+  const up=()=>{if(action==='guard')b.guardHeld=false;else b.held.delete(action);btn.classList.remove('active')};
+  btn.addEventListener('pointerdown',ev=>{ev.preventDefault();btn.setPointerCapture?.(ev.pointerId);if(action==='guard')b.guardHeld=true;else b.held.add(action);btn.classList.add('active')});
+  btn.addEventListener('pointerup',up);btn.addEventListener('pointercancel',up);btn.addEventListener('lostpointercapture',up);
+ }
+ bbBoutUI(b);requestAnimationFrame(bbBoutFrame);
+}
+const bbBoutChoicePrior=tribeChoice;
+tribeChoice=function(i){const m=tribeModal;if(m?.kind==='talk'&&m.q===2&&i===1)return bbBoutOpen(extractionRun,m.backdrop);return bbBoutChoicePrior(i)};
+window.addEventListener('keydown',ev=>{
+ const b=bbBout;if(!b)return;const key=ev.key.toLowerCase();if(!['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','shift','r','f',' ','q','e','enter'].includes(key))return;
+ ev.preventDefault();ev.stopImmediatePropagation();b.keys.add(key);
+ if(key==='f'||key==='enter')bbBoutPunch(b,'jab');else if(key===' ')bbBoutPunch(b,'cross');else if(key==='q')bbBoutPunch(b,'leftHook');else if(key==='e')bbBoutPunch(b,'rightHook');
+},true);
+window.addEventListener('keyup',ev=>{if(bbBout){bbBout.keys.delete(ev.key.toLowerCase());ev.preventDefault();ev.stopImmediatePropagation()}},true);
+window.addEventListener('blur',()=>{if(bbBout){bbBout.keys.clear();bbBout.held.clear();bbBout.guardHeld=false}});
+
 })();
