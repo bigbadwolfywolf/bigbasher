@@ -1492,4 +1492,217 @@ window.addEventListener('keydown',ev=>{
 window.addEventListener('keyup',ev=>{if(bbBout){bbBout.keys.delete(ev.key.toLowerCase());ev.preventDefault();ev.stopImmediatePropagation()}},true);
 window.addEventListener('blur',()=>{if(bbBout){bbBout.keys.clear();bbBout.held.clear();bbBout.guardHeld=false}});
 
+
+/* v18: Forest Guardians Chinook evacuation and short first-aid practices. */
+const bbTribeStart18=tribeStart;
+tribeStart=function(...args){
+ const result=bbTribeStart18(...args),r=extractionRun;
+ if(r?.variant==='forest'&&r.tribe.length>6){
+  r.tribe=r.tribe.slice(0,6);
+  r.tribe.forEach((p,i)=>{const a=i*Math.PI/3;p.x=TRIBE_VILLAGE.x+Math.sin(a)*4.1;p.z=TRIBE_VILLAGE.z+Math.cos(a)*4.1;p.yaw=a+Math.PI;p.teamIndex=i});
+  r.person=r.tribe[0];extractionHUD();
+ }
+ return result;
+};
+const bbTribeLayout18=tribeBuildLayout;
+tribeBuildLayout=function(...args){
+ const result=bbTribeLayout18(...args);
+ // Keep the new craft boardable from the canyon-facing side, without invisible plane walls.
+ for(const arr of [storyBlocks,jungleBlocks,hqBlocks])for(let i=arr.length-1;i>=0;i--)if(arr[i][6]==='hqPlaneCollider')arr.splice(i,1);
+ return result;
+};
+const bbDrawTribe18=tribeWorldDetails;
+tribeWorldDetails=function(...args){
+ const origLocal=local,origBox=box,origin=TRIBE_PLANE_ORIGIN;
+ local=function(a,...rest){if(a&&a.x===origin.x&&a.z===origin.z)return;return origLocal(a,...rest)};
+ box=function(x,y,z,...rest){if(Math.abs(x-origin.x+1.58)<.001&&Math.abs(z-origin.z+3)<.001&&Math.abs(y-2.69)<.001)return;return origBox(x,y,z,...rest)};
+ try{bbDrawTribe18(...args)}finally{local=origLocal;box=origBox}
+ const sc=1.8;
+ // Same tandem-rotor mesh as the stealable Chinook, scaled as one complete aircraft.
+ local=function(a,...rest){return origLocal({...a,x:origin.x+(a.x-origin.x)*sc,z:origin.z+(a.z-origin.z)*sc,scale:sc},...rest)};
+ try{heliModel({...origin,yaw:0,tandem:true},matchElapsed*.18)}finally{local=origLocal}
+ origBox(origin.x-3.5,.02,origin.z-3,2.6,.12,2.8,'#919e8c');
+ origBox(origin.x-2.7,.08,origin.z-3,.16,.12,2.8,'#f2d687');
+};
+tribePlaneEntry=function(p=player){
+ if(!p||capturedHeli()||playerChute||p.y>1.9)return false;
+ const dx=p.x-TRIBE_PLANE_ORIGIN.x,dz=p.z-TRIBE_PLANE_ORIGIN.z;
+ return (Math.abs(dx)<2.65&&Math.abs(dz)<6.6)||(dx>=-4.5&&dx< -2.65&&Math.abs(dz+3)<1.5);
+};
+const bbTribeTarget18=tribeTarget;
+tribeTarget=function(r){const t=bbTribeTarget18(r);if(t&&['escort','planeDoor'].includes(r.step))return {...t,p:r.step==='planeDoor'?{x:TRIBE_PLANE_ORIGIN.x-3.5,z:TRIBE_PLANE_ORIGIN.z-3,y:0}:t.p,name:r.step==='planeDoor'?'CHINOOK · BOARD HERE':'CHINOOK GUNSHIP · BOARD COMMUNITY'};return t};
+const bbTribeGuide18=tribeGuide;
+tribeGuide=function(r){const v=bbTribeGuide18(r);if(!v)return v;return v.map(s=>typeof s==='string'?s.replace(/aircraft/gi,'Chinook').replace(/open side door/gi,'side boarding marker'):s)};
+const bbFlightOpen18=tribeFlightOpen;
+tribeFlightOpen=function(r){
+ if(tribeModal)return;
+ bbFlightOpen18(r);
+ const m=tribeModal;if(m?.kind!=='flight')return;
+ m.bbChinook=true;m.missiles=2;m.throttle=.65;m.bbLandingFees=0;
+ tribeRender();
+};
+const bbTribeRender18=tribeRender;
+tribeRender=function(...args){
+ bbTribeRender18(...args);const m=tribeModal;
+ if(m?.kind!=='flight'||!m.bbChinook)return;
+ $('tribeHeading').textContent='PILOT THE CHINOOK GUNSHIP';
+ $('tribeCopy').textContent='W/S or left stick: speed · A/D: steer · Q / Circle: descend · E: climb · Triangle: slow down · Space / Cross: fire. Two heat-seekers, then minigun. Land on the strip at speed 35 or less.';
+ $('tribeFlight-descend').textContent='▼ DESCEND';
+ $('tribeFlight-slower').textContent='− SLOW DOWN';
+ $('tribeFlight-faster').textContent='+ SPEED UP';
+};
+const bbFlightKey18=tribeFlightControl;
+tribeFlightControl=function(key){
+ const m=tribeModal;if(m?.kind!=='flight'||!m.bbChinook)return bbFlightKey18(key);
+ if(['boarding','takeoff'].includes(m.stage))return;
+ if(key==='fire'){pilotFire(m);return}
+ if(key==='autoland'){if(m.stage==='approach'&&m.combatCleared)m.autoLand=!m.autoLand;return}
+ m.autoLand=false;
+ switch(key){
+  case 'climb':m.altTarget=Math.min(180,m.altTarget+30);break;
+  case 'descend':m.altTarget=Math.max(m.stage==='combat'?45:0,m.altTarget-30);break;
+  case 'left':m.heading=Math.max(-48,m.heading-9);break;
+  case 'right':m.heading=Math.min(48,m.heading+9);break;
+  case 'faster':m.throttle=Math.min(1,m.throttle+.14);break;
+  case 'slower':m.throttle=Math.max(.12,m.throttle-.14);break;
+ }
+};
+window.addEventListener('keydown',ev=>{
+ if(!tribeModal?.bbChinook)return;
+ const key={w:'faster',s:'slower',q:'descend',e:'climb'}[ev.key.toLowerCase()];
+ if(!key)return;ev.preventDefault();ev.stopImmediatePropagation();if(!ev.repeat)tribeFlightControl(key);
+},true);
+const bbReadPad18=readPad;
+readPad=function(g){
+ const s=bbReadPad18(g),m=tribeModal;if(!s||!m?.bbChinook)return s;
+ const b=s.buttons;
+ // Normalised PS4 Circle -> descend, Triangle -> slow down.
+ b[13]=b[13]||b[1];b[4]=b[4]||b[3];b[1]=false;b[3]=false;
+ if(Math.abs(s.y)>.35&&performance.now()>(m.bbNextSpeedStick||0)){
+  tribeFlightControl(s.y<0?'faster':'slower');m.bbNextSpeedStick=performance.now()+300;
+ }
+ s.y=0;return s;
+};
+const bbPilotFire18=pilotFire;
+pilotFire=function(m){
+ if(!m?.bbChinook)return bbPilotFire18(m);
+ if(m.stage!=='combat'||(m.shotCooldown||0)>0)return;
+ if(m.missiles<=0){bbPilotFire18(m);m.shotCooldown=.13;return}
+ const target=m.enemies.filter(e=>e.hp>0&&e!==m.bbMissile?.target).map(e=>({e,p:pilotEnemyPose(m,e)})).sort((a,b)=>Math.hypot(a.p.x-480,a.p.y-177)-Math.hypot(b.p.x-480,b.p.y-177))[0];
+ if(!target)return;
+ m.missiles--;m.shotCooldown=.85;m.bbMissile={target:target.e,t:0};m.targetNotice=m.missiles?'HEAT-SEEKER LAUNCHED':'LAST HEAT-SEEKER · MINIGUN READY';
+ sound(190,'sawtooth',.22,.035);
+};
+const bbPilotCombat18=pilotCombatTick;
+pilotCombatTick=function(m,dt){
+ if(m.bbMissile){const a=m.bbMissile;a.t+=dt;if(a.t>=.60){if(a.target.hp>0){a.target.hp=0;a.target.hitT=.24;a.target.downT=1.8;creditCoins(250,'mission');sound(170,'triangle',.15,.04)}m.bbMissile=null;m.targetNotice=m.missiles?'INTERCEPTOR DOWN · HEAT-SEEKER READY':'INTERCEPTOR DOWN · MINIGUN ACTIVE'}}
+ return bbPilotCombat18(m,dt);
+};
+const bbAirframe18=pilotAirframe;
+let bbChinookSprite=null,bbChinookFrame=-1;
+pilotAirframe=function(g,cx,cy,s,bank=0,color,enemy=false,gear=false,t=0){
+ if(enemy||!tribeModal?.bbChinook)return bbAirframe18(g,cx,cy,s,bank,color,enemy,gear,t);
+ const frame=Math.floor(t*15);
+ if(!bbChinookSprite||frame!==bbChinookFrame){
+  const cv=bbChinookSprite||document.createElement('canvas');cv.width=460;cv.height=270;const ctx=cv.getContext('2d');
+  if(!ctx)return bbAirframe18(g,cx,cy,s,bank,color,enemy,gear,t);
+  const old={W,H,soft,vertices};try{
+   W=cv.width;H=cv.height;soft=ctx;vertices=[];
+   const cam=makeCamera(V(9,6,-13),Math.atan2(-9,13),-.29);cam.sx*=1.75;cam.sy*=1.75;
+   heliModel({x:0,y:0,z:0,yaw:0,tandem:true},t);
+   softDraw([new Float32Array(vertices)],cam,'#172d32',false);
+   bbChinookSprite=cv;bbChinookFrame=frame;
+  }finally{({W,H,soft,vertices}=old)}
+ }
+ g.save();g.translate(cx,cy);g.rotate(bank);g.drawImage(bbChinookSprite,-205*s,-155*s,410*s,240*s);g.restore();
+};
+const bbPilotScene18=pilotScene;
+pilotScene=function(g,m,w,h){
+ bbPilotScene18(g,m,w,h);if(!m.bbChinook)return;
+ if(m.bbMissile){
+  const a=m.bbMissile,p=pilotEnemyPose(m,a.target),u=Math.min(1,a.t/.60),x=w*.5+(p.x-w*.5)*u,y=h*.53+(p.y-h*.53)*u;
+  g.strokeStyle='#fff3b4';g.lineWidth=5;g.beginPath();g.moveTo(x-(p.x-w*.5)*.12,y-(p.y-h*.53)*.12);g.lineTo(x,y);g.stroke();
+  g.fillStyle='#ffca4f';g.beginPath();g.arc(x,y,5,0,Math.PI*2);g.fill();
+ }
+ g.save();g.fillStyle='#11232ce8';g.fillRect(0,h-21,w,21);g.fillStyle='#ffe2a0';g.textAlign='center';g.font='bold 15px system-ui';
+ g.fillText(m.stage==='takeoff'?'VERTICAL TAKE-OFF · CHINOOK':m.stage==='combat'?(m.missiles?'HEAT-SEEKERS '+m.missiles+'/2':'MINIGUN ACTIVE')+' · HULL '+m.hull+'%':m.stage==='approach'?'LAND ON STRIP · SPEED 35 OR LESS':m.stage==='boarding'?'ALL ABOARD · CHINOOK GUNSHIP':'FLY THROUGH THE GREEN VALLEY',w/2,h-6);g.restore();
+};
+function bbChinookFee(m,amount){
+ m.bbLandingFees+=amount;coins-=amount;save();
+ m.bbFeeT=5;m.bbFeeNotice=(amount===5000?'MISSED LANDING STRIP':'LANDED TOO FAST')+' · −£'+amount.toLocaleString('en-GB');
+}
+const bbFlightDraw18=tribeFlightDraw;
+tribeFlightDraw=function(dt){
+ const m=tribeModal,r=extractionRun;
+ if(!m?.bbChinook||!r)return bbFlightDraw18(dt);
+ dt=Math.min(.2,Math.max(0,dt));m.t+=dt;m.bbFeeT=Math.max(0,(m.bbFeeT||0)-dt);
+ if(m.stage==='boarding'){
+  m.boardingWait=Math.max(0,m.boardingWait-dt);r.boardingWait=m.boardingWait;
+  if(m.boardingWait<=.00001){m.stage='takeoff';r.step='flight';m.altTarget=90;m.speed=0;dt=0}
+ }
+ if(m.stage==='takeoff'){
+  m.alt=Math.min(45,m.alt+24*dt);
+  if(m.alt>=45)m.stage='cruise';
+ }else if(m.stage!=='boarding'){
+  m.speed+=(m.throttle*100-m.speed)*Math.min(1,dt*2.1);
+  if(m.autoLand){const desired=clamp(-m.x*.55,-28,28);m.heading+=clamp(desired-m.heading,-32*dt,32*dt);if(m.stage==='approach'){m.altTarget=m.remaining>76?20:0;m.throttle=.28}}
+  const goal=m.stage==='approach'?m.altTarget:Math.max(45,m.altTarget);
+  m.alt+=clamp(goal-m.alt,-30*dt,32*dt);
+  const ang=m.heading*Math.PI/180;
+  if(m.stage==='combat'){m.x=clamp(m.x+Math.sin(ang)*m.speed*dt*.13,-65,65);pilotCombatTick(m,dt)}
+  else{
+   m.x+=Math.sin(ang)*m.speed*dt*.44;m.remaining-=Math.cos(ang)*m.speed*dt;
+   if(!m.combatCleared&&m.remaining<940)pilotEnemies(m);
+   if(m.combatCleared&&m.remaining<350)m.stage='approach';
+   if(m.stage==='approach'&&m.remaining>=0&&m.remaining<=80&&m.alt<=6&&Math.abs(m.x)<45&&Math.abs(m.heading)<20){
+    if(m.speed>35)bbChinookFee(m,2000);
+    r.flightLanded=true;r.step='evacuated';r.bbLandingFees=m.bbLandingFees;
+    const fees=m.bbLandingFees;tribeModalReset();paused=false;clearInput();
+    if(fees)announce('LANDING FEES · −£'+fees.toLocaleString('en-GB'));
+    const done=completed=>{if(completed&&!r.bleedingReward){r.bleedingReward=true;creditCoins(10000,'mission');save()}finishMission(true,'FOREST COMMUNITY EVACUATED · CHINOOK LANDED'+(fees?' · LANDING FEES −£'+fees.toLocaleString('en-GB'):' SAFELY')+(r.bleedingReward?' · FIRST AID +£10,000':''))};
+    if(!firstAidOpen('bleeding',r,done))done(false);return;
+   }
+   if(m.remaining<0){
+    bbChinookFee(m,5000);m.remaining=350;m.stage='approach';m.altTarget=45;m.alt=Math.max(38,m.alt);m.x=clamp(m.x,-90,90);m.autoLand=false;m.targetNotice='GO AROUND · ALIGN, DESCEND AND SLOW DOWN';
+   }
+  }
+ }
+ m.bank=(m.bank||0)+(clamp(m.heading*.006,-.29,.29)-(m.bank||0))*Math.min(1,dt*5);
+ const cv=$('tribeScene'),g=cv.getContext('2d');if(g)pilotScene(g,m,cv.width||960,cv.height||480);
+ $('tribeTime').textContent=m.stage==='boarding'?'TAKE-OFF IN '+Math.ceil(m.boardingWait)+'s':m.stage==='takeoff'?'VERTICAL TAKE-OFF · '+Math.round(m.alt)+' m':m.stage==='combat'?'AIR COMBAT · '+m.enemies.filter(e=>e.hp>0).length+' REMAIN':m.stage.toUpperCase()+' · '+Math.max(0,Math.round(m.remaining))+' m';
+ const auto=$('tribeFlight-autoland');auto.hidden=m.stage!=='approach'||!m.combatCleared;auto.textContent=m.autoLand?'AUTO LAND ACTIVE · TAP TO CANCEL':'AUTO LAND · OPTIONAL ASSIST';
+ const fireButton=$('tribeFlight-fire');fireButton.disabled=m.stage!=='combat';fireButton.textContent=m.stage==='combat'?(m.missiles?'FIRE HEAT-SEEKER · '+m.missiles+' LEFT':'FIRE MINIGUN · SPACE / CROSS'):'WEAPONS · STANDBY';
+ $('tribeFeedback').textContent=m.bbFeeT>0?m.bbFeeNotice+' · Go around and try again.':m.stage==='boarding'?'Community safely aboard. Lift-off in two seconds.':m.stage==='takeoff'?'Climbing vertically above the trees.':m.stage==='combat'?(m.attack?'INCOMING FIRE! Steer or change altitude.':m.targetNotice||(m.missiles?'Heat-seekers lock on automatically.':'Aim the reticle and hold FIRE.')):m.stage==='cruise'?(m.combatCleared?'Airspace clear. Prepare to land.':'Fly towards the landing strip.'):(m.autoLand?'Landing assist: align, descend and slow.':'Touch down within the strip at speed 35 or less. Overshoot −£5,000; fast landing −£2,000.');
+};
+for(const kind of ['cpr','bleeding'])if(FIRST_AID_STEPS[kind]?.length>2)FIRST_AID_STEPS[kind].splice(2);
+const bbFirstNext18=firstAidNext;
+firstAidNext=function(){
+ const m=firstAidModal;
+ if(m&&['cpr','bleeding'].includes(m.kind)&&m.index+1>=FIRST_AID_STEPS[m.kind].length){firstAidFinish(true);return}
+ return bbFirstNext18();
+};
+const bbFirstRender18=firstAidRender;
+firstAidRender=function(...args){bbFirstRender18(...args);if(firstAidModal?.kind==='cpr')$('firstAidTag').textContent='FIRST AID · CPR · '+(firstAidModal.index+1)+' / 2'};
+const bbChinookCSS=document.createElement('style');
+bbChinookCSS.textContent='#tribeFlightControls #tribeFlight-descend,#tribeFlightControls #tribeFlight-slower{background:#164b60;color:#f1ffff;border-color:#7bd4e4;min-height:44px;font-weight:900;touch-action:manipulation} @media(max-width:850px){#tribeFlightControls #tribeFlight-descend,#tribeFlightControls #tribeFlight-slower{min-height:48px;font-size:clamp(11px,2.5vw,15px)}}';
+document.head.appendChild(bbChinookCSS);
+
+
+/* Preserve the original maximum survivor reward with the smaller group. */
+const bbExtractionBonus18=extractionBonus;
+extractionBonus=function(r=extractionRun){
+ if(r?.variant==='forest'&&!r.evacReport&&r.tribe?.length===6)return (r.boarded||0)*900;
+ return bbExtractionBonus18(r);
+};
+const bbTribeHUD18=tribeHUD;
+tribeHUD=function(r){bbTribeHUD18(r);if(r.tribe?.length===6&&['escort','planeDoor'].includes(r.step))$('extractBonus').textContent='£'+(r.boarded||0)*900};
+const bbSettle18=settleVictory;
+settleVictory=function(...args){
+ const result=bbSettle18(...args),fees=extractionRun?.variant==='forest'?extractionRun.bbLandingFees||0:0;
+ if(fees){result.landingFees=fees;result.total-=fees;result.balance=coins}
+ return result;
+};
+const bbVictory18=showVictory;
+showVictory=function(r){bbVictory18(r);if(r.landingFees){const row=document.createElement('div'),amount=document.createElement('b'),label=document.createElement('span');amount.textContent='−£'+formatCoins(r.landingFees);label.textContent='Chinook landing penalties (already deducted)';row.append(amount,label);$('victoryBreakdown')?.append(row)}};
+
 })();
