@@ -115,7 +115,18 @@ const oldVHUD=hqVehicleHUD;hqVehicleHUD=function(){oldVHUD();if(!campaign()||pau
 
 const oldBridgeFire=bridgeFire;bridgeFire=function(held=false){const r=extractionRun;if(extracting()&&r.step==='bridge'&&bridgeOnDeck()&&!r.charge&&!r.bbChargeQuiz){if(!modal.hidden)return true;quizCase('BRIDGE · SCIENCE & SAFETY',[pick(electric),pick([...chemistry,arithmetic()])],()=>{r.bbChargeQuiz=true;oldBridgeFire(false)});return true}return oldBridgeFire(held)};
 const oldLobby=lobby;lobby=function(...a){const was=mode==='play';if(!modal.hidden)modal.hidden=true;const out=oldLobby(...a);if(was&&mode==='menu'&&!a[0])beginRecovery();return out};
-const oldTrapChoose=finaleTrapChoose;finaleTrapChoose=function(yes){if(!yes||!finaleTrapPending())return oldTrapChoose(yes);if(!modal.hidden)return;$('finaleTrapOffer').hidden=true;quizCase('GAME TRAP · SCIENCE & SAFETY',[pick(electric),pick([...chemistry,arithmetic()])],()=>oldTrapChoose(true))};
+// The optional opening trap is a yes/no gameplay choice, not a quiz.
+// Preserve the engine's immediate trap choice and its normal gameplay resume.
+const oldSquadPrompt=squadOpenBriefing;
+squadOpenBriefing=function(...args){
+ const result=oldSquadPrompt(...args);
+ if(result&&squadBriefing&&!squadBriefing.cityFollow&&!$('squadBriefingPanel').hidden){
+  $('squadRemember').checked=true;
+  $('squadRememberFive').checked=false;
+  $('squadBriefingControls').textContent='1 = Yes · 2 = No · Controller A/B chooses · Preference remembered for this contract';
+ }
+ return result;
+};
 const oldPush=hqPushParkedVehicle;const openedFences=[];
 hqPushParkedVehicle=function(dx,dz){if(map===JUNGLE_MAP&&campaign()&&mode==='play'&&!paused&&!hqRide&&!vehicleOn&&player&&Math.hypot(dx,dz)>.005){const v=hqVehicles.find(v=>v.type==='truck'&&!v.destroyed&&!v.mounted&&!v.bbArmed&&Math.hypot(player.x-v.x,player.z-v.z)<v.d*.5+1.15);if(v){const rear=(player.x-v.x)*Math.sin(v.yaw)+(player.z-v.z)*Math.cos(v.yaw);const side=(player.x-v.x)*Math.cos(v.yaw)-(player.z-v.z)*Math.sin(v.yaw);if(rear<-v.d*.35&&Math.abs(side)<v.w*.65&&(dx*Math.sin(v.yaw)+dz*Math.cos(v.yaw))>0){quizCase('UTILITY TRUCK · SCIENCE & SAFETY',safetyRows(),()=>{v.bbArmed=true;announce('GAME CHARGE ATTACHED · PUSH TRUCK TO THE FENCE')});return true}}}const result=oldPush(dx,dz);if(!result&&campaign()&&map===JUNGLE_MAP&&!paused&&player){const v=hqVehicles.find(v=>v.bbArmed&&!v.destroyed&&!v.mounted&&dist(player,v)<5);if(v){const f=hqBlocks.find(b=>b[6]==='hqFence'&&jungleBlocks.includes(b)&&Math.abs(v.x-b[0])<(b[2]+v.block[2])/2+.5&&Math.abs(v.z-b[1])<(b[4]+v.block[4])/2+.5);if(f){v.bbArmed=false;v.destroyed=true;hqVehicleRemove(v);const i=jungleBlocks.indexOf(f),k=hqBlocks.indexOf(f);if(i>=0)jungleBlocks.splice(i,1);if(k>=0)hqBlocks.splice(k,1);openedFences.push(f);buildMap();visualBlast(V(v.x,1,v.z),3,true,'arena-core');announce('FENCE BREACHED');return true}}}return result};
 const oldVGeo=hqVehiclesGeometry;hqVehiclesGeometry=function(){oldVGeo();if(map===JUNGLE_MAP)for(const v of hqVehicles)if(v.bbArmed&&!v.destroyed&&!v.mounted)local(v,0,.98,-1.3,.64,.54,.64,'#557d46')};
