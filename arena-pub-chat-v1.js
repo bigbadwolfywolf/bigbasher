@@ -5,8 +5,8 @@ if(window.BBArenaPub)return;window.BBArenaPub=true;
 const phrases=['Hello, I like your gun','Let’s dance','Let’s shoot sky stuff'];
 const root=document.createElement('div');root.id='bbBattleExtras';root.hidden=true;
 root.innerHTML='<button id="bbTalk" type="button" class="btn">💬 TALK</button><div id="bbTalkChoices" hidden></div><div id="bbTalkNotice" role="status" hidden></div><div id="bbPubMarker" hidden></div><div id="bbPubMenu" hidden><b id="bbPubTitle">THE ARENA PUB</b><div id="bbPubStatus"></div><button id="bbPint" class="btn" type="button">BUY A PINT · £5</button><button id="bbInsult" class="btn" type="button" hidden>INSULT THE LOCALS</button><button id="bbPubPunch" class="btn" type="button" hidden>PUNCH</button></div>';
-(document.querySelector('main')||document.body).appendChild(root);
-const style=document.createElement('style');style.textContent='#bbBattleExtras{position:fixed;top:max(75px,env(safe-area-inset-top));right:12px;z-index:90;width:min(230px,48vw);display:flex;flex-direction:column;align-items:flex-end;gap:6px;pointer-events:none;color:#f5f3e7;font-size:12px}#bbBattleExtras[hidden],#bbBattleExtras [hidden]{display:none!important}#bbBattleExtras button{pointer-events:auto;font-weight:850;font-size:12px;min-height:34px;padding:5px 9px;white-space:normal}#bbTalkChoices,#bbPubMenu,#bbTalkNotice{pointer-events:auto;background:#182a36ed;border:1px solid #d5b66d;border-radius:9px;padding:8px;display:grid;gap:6px;max-width:100%;box-shadow:0 4px 12px #0008}#bbPubMarker{background:#332b20dc;padding:5px 8px;border-radius:7px;letter-spacing:.04em}#bbPubStatus{font-size:11px;line-height:1.35}@media(max-height:440px){#bbBattleExtras{top:48px;right:6px;width:175px}#bbBattleExtras button{min-height:28px;font-size:11px;padding:4px 6px}}';document.head.appendChild(style);
+(document.getElementById('stage')||document.querySelector('main')||document.body).appendChild(root);
+const style=document.createElement('style');style.textContent='#bbBattleExtras{position:absolute;top:max(136px,env(safe-area-inset-top));right:12px;z-index:90;width:min(230px,48vw);display:flex;flex-direction:column;align-items:flex-end;gap:6px;pointer-events:none;color:#f5f3e7;font-size:12px}#bbBattleExtras[hidden],#bbBattleExtras [hidden]{display:none!important}#bbBattleExtras button{pointer-events:auto;font-weight:850;font-size:12px;min-height:34px;padding:5px 9px;white-space:normal}#bbTalkChoices,#bbPubMenu,#bbTalkNotice{pointer-events:auto;background:#182a36ed;border:1px solid #d5b66d;border-radius:9px;padding:8px;display:grid;gap:6px;max-width:100%;box-shadow:0 4px 12px #0008}#bbPubMarker{background:#332b20ed;color:#ffe19a;border:1px solid #f5cc71;padding:7px 10px;border-radius:7px;letter-spacing:.04em;font-weight:900;box-shadow:0 3px 8px #0008;white-space:nowrap}#bbPubStatus{font-size:11px;line-height:1.35}@media(max-height:440px){#bbBattleExtras{top:48px;right:6px;width:175px}#bbBattleExtras button{min-height:28px;font-size:11px;padding:4px 6px}}';document.head.appendChild(style);
 const el=id=>document.getElementById(id);
 for(let i=0;i<phrases.length;i++){const b=document.createElement('button');b.type='button';b.className='btn';b.textContent=phrases[i];b.onclick=()=>{if(performance.now()-lastTalk<1500)return;const ok=window.BBTeamChatSend?.(i)||window.BBQuickChatSend?.(i);if(ok){lastTalk=performance.now();window.BBQuickChatReceive('You',i);el('bbTalkChoices').hidden=true}};el('bbTalkChoices').appendChild(b)}
 let lastTalk=-Infinity,noticeUntil=0,pub=null,drink=null,pints=0,enteredAt=-1,inside=false,fight=false,fightDone=false,patrons=[],barman=null,punchUntil=0,vomitAt=-1,siteAttempted=false;
@@ -20,6 +20,39 @@ const oldLobby=lobby;lobby=function(...a){clearPub();return oldLobby.apply(this,
 const oldEnd=friendEnd;friendEnd=function(...a){clearPub();return oldEnd.apply(this,a)};
 
 const PUB_SCALE=Math.SQRT2,PUB_RADIUS=6.8;
+const TAVERN_SITE={x:INSERT_BASE.right+10,z:INSERT_BASE.front+5.5};
+// Exit from the helipad faces toward decreasing z; this side is the player's left.
+// Reserve only the building and fenced courtyard, retaining the surrounding forest.
+function inTavernPlot(x,z,pad=0){return Math.abs(x-TAVERN_SITE.x)<PUB_RADIUS+pad&&Math.abs(z-TAVERN_SITE.z)<PUB_RADIUS+pad}
+function reserveTavernPlot(){
+ if(map!==JUNGLE_MAP)return false;
+ let changed=false;
+ // Move obstructing trunks a few metres out of the courtyard, retaining each original tree index and perch.
+ for(const t of jungleTrees){
+  if(!inTavernPlot(t.x,t.z,t.w*.5+.65))continue;
+  const candidates=[];
+  for(const r of [9.5,12,15,18,22,28])for(const a of [0,.52,-.52,1.05,-1.05,1.57,-1.57,2.1,-2.1,Math.PI]){
+   const x=TAVERN_SITE.x+Math.cos(a)*r,z=TAVERN_SITE.z+Math.sin(a)*r;
+   if(x<INSERT_BASE.right+2||inTavernPlot(x,z,t.w*.5+1)||x>JUNGLE_LIMIT-4||z>JUNGLE_LIMIT-4||z<CANYON.south+5||inRiver(x,z)||nearInsertionBase(x,z,1.5)||jungleTrees.some(other=>other!==t&&Math.hypot(other.x-x,other.z-z)<3.4))continue;
+   candidates.push({x,z,d:Math.hypot(x-t.x,z-t.z)});
+  }
+  candidates.sort((a,b)=>a.d-b.d);
+  const q=candidates[0];if(!q)continue;
+  const dx=q.x-t.x;
+  for(let i=jungleBlocks.length-1;i>=0;i--){const b=jungleBlocks[i];if((b[6]==='tree'||b[6]==='branch')&&b[7]===t.index)jungleBlocks.splice(i,1)}
+  t.x=q.x;t.z=q.z;t.px+=dx;
+  if(junglePerches[t.index])Object.assign(junglePerches[t.index],{x:t.px,z:t.z,y:t.py});
+  jungleBlocks.push(...treeColliders(t));changed=true;
+ }
+ // Shift only the shrubs that would cross the measured enclosure.
+ for(const q of jungleShrubs)if(inTavernPlot(q[0],q[1],Math.max(q[2],q[4])*.5+.2)){
+  const sign=q[1]<TAVERN_SITE.z?-1:1;q[1]=TAVERN_SITE.z+sign*(PUB_RADIUS+Math.max(q[2],q[4])*.5+.65);changed=true;
+ }
+ if(changed)navCache.clear();return changed;
+}
+const previousTavernLandscape=jungleLandscape;
+jungleLandscape=function(){reserveTavernPlot();return previousTavernLandscape()};
+
 const metalKinds=new Set(['hqFence','ibFence','city:stadiumFence']);
 const cachedMetal=new Map();
 function metalPanels(b){
@@ -78,31 +111,29 @@ function findSite(){
  siteAttempted=matchElapsed+3;
  const L=LIMIT,gr=(x,z)=>map===JUNGLE_MAP?jungleGrade(x,z):0,jungle=map===JUNGLE_MAP,options=[];
  if(jungle){
-  // Always lateral to the friendly base; first choice is 10 m from its side fence.
-  const b=INSERT_BASE,z=(b.front+b.back)/2;
-  for(const dist of [10,12,15,19,24,30,38,46])for(const dz of [0,3,-3,6,-6])for(const side of [-1,1])options.push([side<0?b.left-dist:b.right+dist,z+dz]);
+  options.push([TAVERN_SITE.x,TAVERN_SITE.z]);
  }else options.push([L-6,L-7],[-L+6,L-7],[L-6,-L+7],[-L+6,-L+7],[0,L-5],[L-5,0]);
- const radius=jungle?PUB_RADIUS:4.1,missionSites=jungle?[...(captureAssets||[]),...(missionPoints||[]),extractionRun?.pad,extractionRun?.rescueZone,jobRun?.exit,jobRun?.build].filter(a=>a&&Number.isFinite(a.x)&&Number.isFinite(a.z)):[];
+ const radius=jungle?PUB_RADIUS:4.1;
  for(const [x,z] of options){
   if(x<-L+radius+1||x>L-radius-1||z<worldMinZ()+radius+1||z>L-radius-2)continue;
-  if(jungle&&(Math.hypot(player.x-x,player.z-z)<radius+2||missionSites.some(a=>Math.hypot(a.x-x,a.z-z)<radius+2)))continue;
-  const y=gr(x,z);let good=true;
+  if(jungle&&reserveTavernPlot())buildMap(true);
+  const y=gr(x,z);if(!jungle){let good=true;
   const footprint=cityPhysicsBounds(x-radius-.2,z-radius-.2,x+radius+.2,z+radius+1);
   for(const q of footprint){
    if(wallIsBroken(q))continue;
    if(Math.abs(x-q[0])<radius+.2+q[2]/2&&q[1]+q[4]/2>z-radius-.2&&q[1]-q[4]/2<z+radius+1&&(q[5]||0)<y+3.3&&(q[5]||0)+q[3]>y+.05){good=false;break}
   }
-  if(!good)continue;
+  if(!good&&!jungle)continue;
   for(const dx of [-radius,-radius/2,0,radius/2,radius])for(const dz of [-radius,-radius/2,0,radius/2,radius]){const xx=x+dx,zz=z+dz;
    if(Math.abs(gr(xx,zz)-y)>.5||blocked(xx,zz,y,.40,3.2)||jungle&&(inRiver(xx,zz)||realCanyon()&&canyonInsideXZ({x:xx,z:zz})||bridgeFootprint(xx,zz)))good=false
   }
-  if(!good)continue;
+  if(!good)continue;}
   const S=jungle?PUB_SCALE:1,block=(dx,dz,w,h,d,dy=0)=>[x+dx*S,z+dz*S,w*S,h,d*S,y+dy,'bbPub'];
   pub={x,z,y,radius,scale:S,blocks:[block(-3.5,0,.24,2.7,7),block(3.5,0,.24,2.7,7),block(0,-3.5,7,2.7,.24),block(-2.2,3.5,2.6,2.7,.24),block(2.2,3.5,2.6,2.7,.24),block(0,3.5,1.8,.55,.24,2.15),block(0,0,7.3,.22,7.3,2.7),block(0,-2.1,4.4,1.02,.58)],fences:[]};
   if(jungle){
    const R=PUB_RADIUS,gate=1.35,segment=(xx,zz,w,d)=>metalPanels([x+xx,z+zz,w,2.1,d,y,'ibFence']);
-   pub.fences=[...segment(-R,0,.14,R*2),...segment(R,0,.14,R*2),...segment(0,-R,R*2,.14),...segment(-(R+gate)/2,R,R-gate,.14),...segment((R+gate)/2,R,R-gate,.14),
-    ...segment(-gate,R-0.64,.14,1.28),...segment(gate,R-0.64,.14,1.28)];
+   pub.fences=[...segment(-R,-(R+gate)/2,.14,R-gate),...segment(-R,(R+gate)/2,.14,R-gate),...segment(R,0,.14,R*2),...segment(0,-R,R*2,.14),...segment(-(R+gate)/2,R,R-gate,.14),...segment((R+gate)/2,R,R-gate,.14),
+    ...segment(-gate,R-0.64,.14,1.28),...segment(gate,R-0.64,.14,1.28),...segment(-R+.64,-gate,1.28,.14),...segment(-R+.64,gate,1.28,.14)];
   }
   barman={x,y,z:z-2.85*S,yaw:0,walk:0,hp:99};patrons=[{x:x-2.2*S,y,z:z+.25*S,yaw:1,hp:3,walk:0},{x:x+2.2*S,y,z:z+.25*S,yaw:-1,hp:3,walk:0},{x:x+1.6*S,y,z:z+1.9*S,yaw:3,hp:3,walk:0}];break;
  }
@@ -129,7 +160,7 @@ function pubTick(dt){if(!allowed())return;findSite();if(!pub)return;const here=a
  if(drink&&matchElapsed>=drink.until){drink=null;pints=0}if(fight&&here){for(const p of patrons){if(p.hp<=0)continue;const dx=player.x-p.x,dz=player.z-p.z,d=Math.hypot(dx,dz);p.yaw=Math.atan2(dx,dz);if(d>1.3){p.x+=dx/d*dt*.8;p.z+=dz/d*dt*.8;p.walk+=dt*6}if(d<1.6&&matchElapsed>=p.next){p.next=matchElapsed+1.4;p.swing=matchElapsed+.32;if(match!=='friend')hurt(16,p,false)}}const target=patrons.find(p=>p.hp>0);if(target){const dx=target.x-barman.x,dz=target.z-barman.z,d=Math.hypot(dx,dz);barman.yaw=Math.atan2(dx,dz);if(d>1.15){barman.x+=dx/d*dt*1.1;barman.z+=dz/d*dt*1.1;barman.walk+=dt*8}else if(matchElapsed>=(barman.next||0)){barman.next=matchElapsed+1;target.hp--;barman.swing=matchElapsed+.32}}else{fight=false;fightDone=true;announce('PUB BRAWL OVER · BARMAN WINS WITH YOU')}}
  const dist=Math.hypot(player.x-pub.x,player.z-pub.z);el('bbPubMarker').hidden=here;const angle=Math.atan2(pub.x-player.x,pub.z-player.z)-(player.yaw||0),arrows=['↑','↗','→','↘','↓','↙','←','↖'],direction=arrows[((Math.round(angle/(Math.PI/4))%8)+8)%8];el('bbPubMarker').textContent=direction+' '+(isJungle()?'JUNGLE TAVERN':'ARENA PUB')+' · '+Math.round(dist)+'m';el('bbPubMenu').hidden=!here;el('bbPubTitle').textContent=isJungle()?'THE JUNGLE TAVERN':'THE ARENA PUB';el('bbPubStatus').textContent=fight?'Brawl in progress · punch or fire button':'Barman · '+pints+' / 6 pints'+(drink?' · movement impaired':'')+(nearBar()?' · Joey Jones portrait':' · approach the bar');el('bbPint').disabled=!nearBar()||pints>=6||fight;el('bbInsult').hidden=!isJungle()||fight||fightDone||enteredAt<0||matchElapsed-enteredAt<5;el('bbPubPunch').hidden=!fight;
 }
-const oldUpdate=update;update=function(dt){const before=matchElapsed,wasX=player?.x,wasZ=player?.z;const out=oldUpdate(dt);const active=mode==='play'&&!paused&&!replayDraw;root.hidden=!active;el('bbTalk').hidden=match!=='friend'||(!window.BBTeamActive?.()&&friendState?.mode!=='duel');if(!active||el('bbTalk').hidden)el('bbTalkChoices').hidden=true;if(performance.now()>noticeUntil)el('bbTalkNotice').hidden=true;if(active&&matchElapsed>before){pubTick(Math.min(.1,dt));if(drink&&match==='friend'&&Math.hypot(player.x-wasX,player.z-wasZ)>.01)translate(player,Math.sin(matchElapsed*2.7)*drink.pints*.06*dt,Math.cos(matchElapsed*2.1)*drink.pints*.06*dt,.34)}if(!allowed()){el('bbPubMarker').hidden=true;el('bbPubMenu').hidden=true}return out};
+const oldUpdate=update;update=function(dt){const before=matchElapsed,wasX=player?.x,wasZ=player?.z;const out=oldUpdate(dt);const active=mode==='play'&&!paused&&!replayDraw;root.hidden=!active;el('bbTalk').hidden=match!=='friend'||(!window.BBTeamActive?.()&&friendState?.mode!=='duel');if(!active||el('bbTalk').hidden)el('bbTalkChoices').hidden=true;if(performance.now()>noticeUntil)el('bbTalkNotice').hidden=true;if(active&&(!pub||matchElapsed>before)){pubTick(matchElapsed>before?Math.min(.1,dt):0);if(drink&&match==='friend'&&Math.hypot(player.x-wasX,player.z-wasZ)>.01)translate(player,Math.sin(matchElapsed*2.7)*drink.pints*.06*dt,Math.cos(matchElapsed*2.1)*drink.pints*.06*dt,.34)}if(!allowed()){el('bbPubMarker').hidden=true;el('bbPubMenu').hidden=true}return out};
 
 // Small framed, original low-poly wall art; the central portrait is A3 in world metres.
 function pubPictures(x,y,z){
@@ -146,6 +177,15 @@ function pubPictures(x,y,z){
  picture(-2.25,1.89,.48,.34,['bbbbbbbb','bggggggb','bgwwwwgb','bgwrrwgb','bgwrrwgb','bgwwwwgb','bggggggb','bbbbbbbb'],{b:'#42505a',g:'#497b4c',w:'#ece9de',r:'#c82832'});
  picture(2.25,1.89,.48,.34,['bbbbbbbb','bbbbbbbb','bgbybbgb','gggygggg','gggggggg','ggwwgggg','gwwwwggg','gggggggg'],{b:'#7aa6b1',g:'#3e754b',y:'#e9c66d',w:'#d8d8bc'});
 }
+const priorPubMarkers=tacticalMarkers;
+tacticalMarkers=function(c){
+ const out=priorPubMarkers(c);
+ if(pub&&allowed()&&map===JUNGLE_MAP&&Math.hypot(player.x-pub.x,player.z-pub.z)<90){
+  const p=project(V(pub.x,pub.y+3.65,pub.z),c);
+  if(p&&p.x>40&&p.x<W-40&&p.y>25&&p.y<H-25)labelTactic(p.x,p.y,'#ffd66a','JUNGLE TAVERN · '+Math.round(Math.hypot(player.x-pub.x,player.z-pub.z))+' m');
+ }
+ return out;
+};
 const oldDynamic=dynamicGeometry;dynamicGeometry=function(){const data=oldDynamic();if(!pub||!allowed())return data;if(vertices.length!==data.length)vertices=Array.from(data);const {x,y,z}=pub;const b=(dx,dy,dz,w,h,d,c)=>box(x+dx*pub.scale,y+dy,z+dz*pub.scale,w*pub.scale,h,d*pub.scale,c);const timber=isJungle()?'#88623b':'#e2d3b1';b(0,.01,0,7,.065,7,'#70513a');for(const q of pub.blocks){box(q[0],q[5],q[1],q[2],q[3],q[4],q[3]<.3?'#3f4339':timber)}for(const p of pub.fences)drawMetal(p);for(let i=-3;i<=3;i++){b(i,.08,-3.36,.1,2.55,.09,'#5c402c');b(-3.36,.08,i,.09,2.55,.1,'#5c402c');b(3.36,.08,i,.09,2.55,.1,'#5c402c')}b(0,2.93,0,7.6,.18,7.6,'#743d31');b(0,3.11,0,6.6,.25,6.6,'#65372d');b(0,2.3,3.64,2.2,.43,.09,'#443424');b(-2.15,1.25,3.64,1.55,.75,.05,'#b3d4ca');b(2.15,1.25,3.64,1.55,.75,.05,'#b3d4ca');for(const k of [-1,1]){b(k*2.15,1.25,3.67,.07,.75,.05,'#623d2b');b(k*2.15,1.60,3.67,1.55,.07,.05,'#623d2b')}b(0,1.03,-2.1,4.8,.12,.8,'#3b2b21');for(let i=-2;i<=2;i++){b(i*.65,1.15,-2.1,.12,.24,.14,'#dcac4f');b(i*.65,1.38,-2.1,.13,.035,.15,'#f5e1b4')}b(0,1.4,-3.31,5,.06,.36,'#65432d');for(let i=-3;i<=3;i++)b(i*.6,1.47,-3.22,.16,.44,.17,i%2?'#688358':'#b4843e');for(const dx of [-2.4,2.4]){b(dx,.0,1.9,.13,.75,.13,'#433225');b(dx,.75,1.9,.9,.13,.9,'#744a31')}
  pubPictures(x,y,z);for(const p of [barman,...patrons]){if(!p)continue;if(p.hp<=0){local(p,0,.03,0,.6,.22,1.5,'#4c4a49');continue}humanModel(p,{color:p===barman?'#f4f1df':'#79413d',secondary:'#344039',body:{fashion:1,build:0},appearance:{skinColor:'#c79b75',hair:'#48392f'}},p.walk||0,false);if(p.swing>matchElapsed)local(p,.23,1.15,.38,.16,.18,.50,'#c79b75')}
  if(drink?.sickUntil>matchElapsed&&drink.sickPoint){const t=1-clamp((drink.sickUntil-matchElapsed)/1.3,0,1);for(let i=0;i<7;i++){const u=clamp(t*1.7-i*.06,0,1);if(u>0&&u<1)local(drink.sickPoint,Math.sin(i*2.4)*u*.2,1.15*(1-u*u),.48+u*1.1,.05,.06,.07,'#b4ab64')}}
