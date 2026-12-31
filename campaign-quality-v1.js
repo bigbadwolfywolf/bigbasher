@@ -1713,12 +1713,17 @@ const bbGresBlocks=[],bbGresHouses=[],bbGresRoads=[],bbGresPlants=[];
 arenas.push({name:'Gresford · Heritage Defence',sky:'#83bce1',fog:'#b5cfca',floor:'#78a94f',wall:'#78946a',panel:'#b9a58c',accent:'#e9c76e',dark:'#53664e',blocks:bbGresBlocks});
 function bbGresCollider(x,z,w,h,d,y=0,k='gresSolid'){const a=[x,z,w,h,d,y,k];bbGresBlocks.push(a);return a}
 function bbGresRoad(x,z,X,Z,w){bbGresRoads.push({x,z,X,Z,w})}
-bbGresRoad(-17,-65,48,64,6.4); // High Street, by the lake
-bbGresRoad(-65,11,-2,-35,5.8); // School Hill
-bbGresRoad(-59,-65,-65,11,5.4); // western village road
-bbGresRoad(-2,-35,65,-54,5.0); // northern lane
-bbGresRoad(12,-10,65,34,5.6); // eastern residential lane
+// Original village-road layout: the carriageway and its verges stay entirely outside the churchyard.
+bbGresRoad(-66,-61,-15,-61,5.8);
+bbGresRoad(-15,-65,-15,-7.3,6.0);
+bbGresRoad(-15,-7.3,12,-10,6.4);
+bbGresRoad(12,-10,48,64,6.4);
+bbGresRoad(-66,11,-66,-61,5.4);
+bbGresRoad(-66,-7.3,-15,-7.3,5.8);
+bbGresRoad(-15,-35,65,-54,5.0); // northern lane, on the east side of the enclosure
+bbGresRoad(12,-10,65,34,5.6);
 bbGresRoad(26,14,61,-24,4.4);
+const bbGresResidentialRoadStart=bbGresRoads.length;
 // Southern and eastern streets, following the relative layout of the supplied village map.
 for(const a of [
  [48,64,84,99,6.4],[84,99,167,42,7.1],[84,99,35,141,7.1],[35,141,1,192,7.1],
@@ -1751,7 +1756,7 @@ function bbGresHouse(x,z,w,d,h,face,seed){
 function bbGresSegGap(x,z,r){const dx=r.X-r.x,dz=r.Z-r.z,t=Math.max(0,Math.min(1,((x-r.x)*dx+(z-r.z)*dz)/(dx*dx+dz*dz||1)));return Math.hypot(x-r.x-t*dx,z-r.z-t*dz)}
 const bbGresCricket={x:-3,z:151,rx:29,rz:30},bbGresFootball={x:-52,z:165,w:32,d:47},bbGresFuel={x:52,z:146};
 const bbGresSouthHomes=[];
-for(const r of bbGresRoads.slice(6)){
+for(const r of bbGresRoads.slice(bbGresResidentialRoadStart)){
  const dx=r.X-r.x,dz=r.Z-r.z,len=Math.hypot(dx,dz);
  for(let t=10;t<len-5;t+=10.7)for(const s of [-1,1]){
   const x=r.x+dx*t/len+s*dz/len*9.3,z=r.z+dz*t/len-s*dx/len*9.3;
@@ -1792,7 +1797,7 @@ for(let i=0;i<5;i++)for(const side of [-1,1])bbGresCollider(-43+i*3.25,-40+side*
 for(const X of [-46,-39.5,-33,-27.5])for(const s of [-1,1])bbGresCollider(X,-40+s*2.2,.48,5.4,.48);
 // Symbolic lake with an irregular shoreline. Low invisible water collision keeps players on land.
 for(let i=0;i<11;i++){const z=35+i*2.6,x=17+(i-5)*.38,w=24*Math.sqrt(Math.max(.08,1-((i-5)/5.6)**2));bbGresCollider(x,z,w,.8,2.65,0,'gresLake')}
-for(const [x,z] of [[-61,-10],[-63,-22],[-61,-47],[-24,-59],[-17,-56],[0,50],[-7,57],[5,30],[32,60],[41,51],[44,36],[-37,16],[-26,39],[-55,44],[61,-4],[61,24],[40,-17],[3,-24],[27,-55],[-16,-12],[-11,-4],[-18,2],[-58,-28],[-32,-55],[-24,-21],[-52,-18]]){
+for(const [x,z] of [[-57,-2],[-72,-22],[-71,-49],[-24,-67],[-9,-56],[0,50],[-7,57],[5,30],[32,60],[41,51],[44,36],[-37,16],[-26,39],[-55,44],[61,-4],[61,24],[40,-17],[3,-24],[27,-55],[-16,-12],[-11,-4],[-18,2],[-58,-28],[-32,-55],[-24,-21],[-52,-18]]){
  const block=bbGresCollider(x,z,.62,3.5,.65,0,'gresTree');bbGresPlants.push({x,z,block});
 }
 // A fictional churchyard perimeter, inspired by the sandstone and ironwork reference.
@@ -1818,7 +1823,11 @@ for(let i=0;i<4;i++)for(let j=0;j<3;j++)bbGresGraves.push({x:-57.5+i*2.65,z:-31.
 for(let i=0;i<5;i++)for(let j=0;j<2;j++)bbGresGraves.push({x:-41.5+i*2.75,z:-29.5+j*2.55,kind:(i+2*j)%4});
 for(let i=0;i<4;i++)bbGresGraves.push({x:-41.2+i*3.6,z:-47.95,kind:i%4});
 for(let i=0;i<3;i++)bbGresGraves.push({x:-29.5+i*2.7,z:-16.8,kind:i%4});
-for(const g of bbGresGraves)bbGresCollider(g.x,g.z,.66,.85,.23,0,'gresGrave');
+for(const [i,g] of bbGresGraves.entries()){
+ g.tomb=[0,2,4,7,9,12,15,20,22].includes(i);
+ if(g.tomb){g.w=i%3===0?1.43:1.20;g.d=i%3===0?2.02:1.73;g.h=i%3===0?.78:.62;bbGresCollider(g.x,g.z,g.w,g.h,g.d,0,'gresGrave')}
+ else bbGresCollider(g.x,g.z,.66,.85,.23,0,'gresGrave');
+}
 function bbGresYardPath(x,z,X,Z,w=2.2){
  const len=Math.hypot(X-x,Z-z),a=Math.atan2(X-x,Z-z);
  box((x+X)/2,.09,(z+Z)/2,w+.12,.028,len+.18,'#b2aa95',a);
@@ -1848,8 +1857,8 @@ function bbGresYardMesh(){
   bbGresRailLine(x,g.F+.02,x,g.F-1.37,false);
   bbGresRailLine(g.R-.02,z,g.R-1.37,z,false);
  }
- bbGresYardPath(g.front,g.F+2,g.front,-28.25,2.7);
- bbGresYardPath(g.R+2,g.side,-48.3,g.side,2.25);
+ bbGresYardPath(g.front,g.F+1.45,g.front,-28.25,2.7);
+ bbGresYardPath(g.R+1.50,g.side,-48.3,g.side,2.25);
  bbGresYardPath(-48.3,g.side,-48.3,-46.5,2.25);
  for(let i=0;i<bbGresYardTrees.length;i++){
   const [x,z]=bbGresYardTrees[i],start=vertices.length;if(i%3===0){
@@ -1858,7 +1867,14 @@ function bbGresYardMesh(){
   }else bbGresTreeMesh(x,z);wallCaptureKey(bbGresBlocks.find(b=>b[6]==='gresYardTree'&&b[0]===x&&b[1]===z),start)
  }
  for(const {x,z,kind} of bbGresGraves){
-  const c=['#a4a499','#81877f','#b6b0a1','#9e988a'][kind];box(x,.02,z,.83,.09,1.35,'#898b80');
+  const g=bbGresGraves.find(v=>v.x===x&&v.z===z),c=['#a4a499','#81877f','#b6b0a1','#9e988a'][kind];
+  if(g.tomb){const {w,d,h}=g;box(x,.015,z,w,.11,d,'#777a6b');box(x,.12,z,w-.14,h-.25,d-.18,'#777466');box(x,h-.15,z,w+.06,.09,d+.06,'#a5a491');box(x,h-.06,z,w-.04,.06,d-.04,'#8c8e80');
+   for(const s of [-1,1]){box(x+s*(w/2-.11),.19,z,.055,h-.40,d-.34,'#8c8977');box(x,.19,z+s*(d/2-.16),w-.33,h-.40,.055,'#898573')}
+   for(let n=0;n<4;n++)box(x,h+.004,z-.28+n*.13,w*.55,.013,.026,'#77796d');
+   if(kind===0){box(x,h+.013,z+.42,.11,.02,.38,'#6f7168');box(x,h+.013,z+.42,.29,.02,.09,'#6f7168')}
+   continue
+  }
+  box(x,.02,z,.83,.09,1.35,'#898b80');
   if(kind===1){box(x,.1,z,.19,1.15,.23,c);box(x,.8,z,.63,.18,.23,c)}
   else{box(x,.08,z,.66,.84,.23,c);box(x,.91,z,.49,.14,.24,c);box(x,1.05,z,.28,.10,.23,c);for(let i=0;i<3;i++)box(x,.40+i*.12,z+.125,.31,.026,.02,'#797b72')}
  }
@@ -2037,30 +2053,48 @@ function bbGresChurchMesh(){
 }
 /* v24 — an original village extension, inspired by the marked map.
    The school frontage and pub are background scenery, not combat objectives. */
-const bbGriffin={z:-59.5,entry:-63,crest:-81,lip:-83.5,end:-93.153,turn:-96,h:8.1,tunnelZ:-40,roadHalf:3.35};
+const bbGriffin={z:-59.5,entry:-69,crest:-87.5,lip:-99.5,end:-111,turn:-96,h:15.3,tunnelZ:-40,roadHalf:3.35};
+const bbGriffinCut={L:-112,R:-69,B:-71,F:-12};
 function bbGriffinProfile(x){
  const g=bbGriffin;
  if(x>=g.entry||x<=g.end)return 0;
- if(x>=g.crest)return g.h*(g.entry-x)/(g.entry-g.crest);
- if(x>=g.lip)return g.h;
- return g.h*(x-g.end)/(g.lip-g.end);
+ if(x>=g.crest)return -g.h*(g.entry-x)/(g.entry-g.crest);
+ if(x>=g.lip)return -g.h;
+ return -g.h*(x-g.end)/(g.lip-g.end);
 }
 function bbGriffinGrade(x,z){
- const d=Math.abs(z-bbGriffin.z);return bbGriffinProfile(x)*Math.max(0,Math.min(1,(10-d)/5.65));
+ const g=bbGriffin,side=d=>clamp((10-d)/6.25,0,1);
+ const horizontal=bbGriffinProfile(x)*side(Math.abs(z-g.z));
+ const along=z<g.z?clamp((z-(g.z-10))/10,0,1):z<=-36?1:clamp((-12-z)/24,0,1);
+ const vertical=-g.h*along*side(Math.abs(x-g.turn));
+ return Math.min(horizontal,vertical)
 }
-function bbGriffinTerrainNear(x,z){return x>-95&&x<-61&&Math.abs(z-bbGriffin.z)<10.5}
+function bbGriffinTerrainNear(x,z){const c=bbGriffinCut;return x>c.L-.1&&x<c.R+.1&&z>c.B-.1&&z<c.F+.1}
 const bbGresFloor24=floorAt;
-floorAt=function(x,z,above,r=.26){const base=bbGresFloor24(x,z,above,r);return map===bbGresMap?Math.max(base,bbGriffinGrade(x,z)):base};
+floorAt=function(x,z,above,r=.26){
+ if(map!==bbGresMap||!bbGriffinTerrainNear(x,z))return bbGresFloor24(x,z,above,r);
+ let h=bbGriffinGrade(x,z);for(const b of cityPhysicsNear(x,z,r+.08)){const top=(b[5]||0)+b[3];if(above>=top-.045&&overlapXZ(x,z,b,r))h=Math.max(h,top)}return h
+};
+const bbGresCeil32=headCeiling;
+headCeiling=function(x,z,feet,r=.31,height=BODY_H){
+ if(map!==bbGresMap||!bbGriffinTerrainNear(x,z))return bbGresCeil32(x,z,feet,r,height);
+ let h=ceiling;for(const b of cityPhysicsNear(x,z,r+.08)){const y=b[5]||0;if(y>=feet+height-.075&&overlapXZ(x,z,b,r))h=Math.min(h,y)}return h
+};
 const bbGresRay24=worldRay;
 worldRay=function(o,d,limit=60){
  let end=bbGresRay24(o,d,limit);
  if(map!==bbGresMap)return end;
- const X=o.x+d.x*end,Z=o.z+d.z*end,g=bbGriffin;
- if(Math.max(o.x,X)<g.end||Math.min(o.x,X)>g.entry||Math.max(o.z,Z)<g.z-10||Math.min(o.z,Z)>g.z+10)return end;
+ const X=o.x+d.x*limit,Z=o.z+d.z*limit,c=bbGriffinCut;
+ if(Math.max(o.x,X)<c.L||Math.min(o.x,X)>c.R||Math.max(o.z,Z)<c.B||Math.min(o.z,Z)>c.F)return end;
+ const plane=d.y<-.000001?-o.y/d.y:-1;
+ // The usual flat-ground intersection must not stop rays over the excavated terrain.
+ if(plane>=0&&Math.abs(end-plane)<.001&&bbGriffinGrade(o.x+d.x*plane,o.z+d.z*plane)<-.02){
+  end=limit;for(const b of cityPhysicsRay(o,d,limit)){if(wallIsBroken(b))continue;const [x,z,w,h,l,y=0]=b;const t=rayBox(o,d,V(x-w/2,y,z-l/2),V(x+w/2,y+h,z+l/2),end);if(t<end)end=t}
+ }
  const delta=t=>o.y+d.y*t-bbGriffinGrade(o.x+d.x*t,o.z+d.z*t);
  let last=0;
- for(let t=.4;t<=end+.4;t+=.4){const u=Math.min(t,end);if(delta(u)<0&&bbGriffinGrade(o.x+d.x*u,o.z+d.z*u)>.01){let lo=last,hi=u;for(let i=0;i<8;i++){const m=(lo+hi)/2;if(delta(m)>0)lo=m;else hi=m}return Math.min(end,hi)}if(u>=end)break;last=u}
- return end;
+ for(let t=.25;t<=end+.25;t+=.25){const u=Math.min(t,end);if(delta(u)<-.015){let lo=last,hi=u;for(let i=0;i<8;i++){let m=(lo+hi)/2;if(delta(m)>0)lo=m;else hi=m}return Math.min(end,hi)}if(u>=end)break;last=u}
+ return end
 };
 const bbGresTranslate24=translate;
 translate=function(a,dx,dz,r=.34){
@@ -2075,18 +2109,15 @@ translate=function(a,dx,dz,r=.34){
 };
 // Stay within the normal flat-map physics outside the hill. Rail bridge collision is standard solid geometry.
 const bbGresExtensionWalls=[];
-for(const s of [-1,1])for(let i=0;i<32;i++){
- const x=-63.5-i*.94,z=bbGriffin.z+s*3.9,y=bbGriffinGrade(x,z),low=Math.min(bbGriffinGrade(x-.47,z),bbGriffinGrade(x+.47,z));
- const block=bbGresCollider(x,z,.96,1.15+y-low,.47,low,'gresHillWall');bbGresExtensionWalls.push({x,z,y,low,w:.96,block});
+function bbGriffinWall(x,z,w,d){
+ const y=bbGriffinGrade(x,z),low=Math.min(y,bbGriffinGrade(x-w/2,z-d/2),bbGriffinGrade(x+w/2,z+d/2));
+ const block=bbGresCollider(x,z,w,1.18+y-low,d,low,'gresHillWall');bbGresExtensionWalls.push({x,z,w,d,y,low,block})
 }
-for(const s of [-1,1]){
- // Far wall follows the bend; the right-hand side opens at the turn.
- const x=-96+s*3.95;
- bbGresCollider(x,-49,.48,1.18,17,0,'gresHillWall');
-}
-// Stylised stone railway viaduct with a walk-through arch opening.
-const bbGresTunnelBlocks=[];
-function bbGresTunnelBlock(x,z,w,h,d,y=0){const b=bbGresCollider(x,z,w,h,d,y,'gresRailBridge');bbGresTunnelBlocks.push(b)}
+for(const s of [-1,1])for(let i=0;i<28;i++){const x=-69.5-i*.95;if(s===1&&x<-91.5)continue;bbGriffinWall(x,bbGriffin.z+s*3.9,.97,.46)}
+for(const s of [-1,1])for(let i=0;i<48;i++){const z=-57.7+i*.95;if(s===1&&z<-55.7)continue;bbGriffinWall(-96+s*3.9,z,.46,.97)}
+// Broad rounded arch with a real clear opening on the lower roadway.
+const bbGresTunnelBlocks=[],bbGriffinBridgeY=-bbGriffin.h;
+function bbGresTunnelBlock(x,z,w,h,d,y=0){const b=bbGresCollider(x,z,w,h,d,y+bbGriffinBridgeY,'gresRailBridge');bbGresTunnelBlocks.push(b)}
 bbGresTunnelBlock(-102.0,-40,5.4,5.5,7.2);
 bbGresTunnelBlock(-90.0,-40,5.4,5.5,7.2);
 bbGresTunnelBlock(-96,-40,6.7,1.35,7.2,4.15);
@@ -2123,20 +2154,22 @@ for(const t of bbGriffinOaks){const y=bbGriffinGrade(t.x,t.z);bbGresCollider(t.x
 const bbGriffinCars=[{x:-36.4,z:4.0,c:'#5d7387'},{x:-36.4,z:8.3,c:'#c4c5c4'},{x:-78.5,z:-29.1,c:'#77483d'},{x:-73.5,z:-29.1,c:'#607b6e'}];
 
 function bbGriffinTerrainMesh(){
- const g=bbGriffin,xs=[g.end,g.lip,g.crest,g.entry],zs=[g.z-10,g.z-4.35,g.z-3.35,g.z-.045,g.z+.045,g.z+3.35,g.z+4.35,g.z+10];
+ const g=bbGriffin,c=bbGriffinCut,axis=(lo,hi,marks)=>[...new Set([lo,hi,...marks,...Array.from({length:Math.ceil(hi-lo)},(_,i)=>lo+i)].filter(v=>v>=lo&&v<=hi))].sort((a,b)=>a-b);
+ const xs=axis(c.L,c.R,[g.entry,g.crest,g.lip,g.end,g.turn-4.35,g.turn-3.35,g.turn+3.35,g.turn+4.35]),zs=axis(c.B,c.F,[g.z-4.35,g.z-3.35,g.z+3.35,g.z+4.35,-36]);
  for(let i=0;i<xs.length-1;i++)for(let j=0;j<zs.length-1;j++){
-  const x=xs[i],X=xs[i+1],z=zs[j],Z=zs[j+1],y=(a,b)=>bbGriffinGrade(a,b)+.085;
-  const col=j===3?'#ded3aa':j>=2&&j<=4?'#73777a':j===1||j===5?'#aca89a':'#69874f';
-  // Tessellate shoulder as the product of the longitudinal grade and crossfall.
-  const n=Math.ceil((X-x)/.8);
-  for(let k=0;k<n;k++){const A=x+(X-x)*k/n,B=x+(X-x)*(k+1)/n;raceQuad(V(A,y(A,z),z),V(B,y(B,z),z),V(B,y(B,Z),Z),V(A,y(A,Z),Z),col)}
+  const x=xs[i],X=xs[i+1],z=zs[j],Z=zs[j+1],xx=(x+X)/2,zz=(z+Z)/2;
+  const hdist=xx>=g.turn-3.35?Math.abs(zz-g.z):99,vdist=zz>=g.z-3.35?Math.abs(xx-g.turn):99,d=Math.min(hdist,vdist);
+  const road=d<3.351,verge=d<4.351,shade=(i+j)%5,col=road?'#73777a':verge?'#a9aaa0':['#678d48','#6f9450','#72964e','#648849','#769a53'][shade];
+  const y=(a,b)=>bbGriffinGrade(a,b)+(road?.075:verge?.055:0);
+  raceQuad(V(x,y(x,z),z),V(X,y(X,z),z),V(X,y(X,Z),Z),V(x,y(x,Z),Z),col)
  }
- // Stone retaining walls running down both sides.
- for(const w of bbGresExtensionWalls){const start=vertices.length;box(w.x,w.low,w.z,w.w,1.12+w.y-w.low,.44,'#777b75');box(w.x,w.y+1.10,w.z,w.w,.12,.52,'#a4a59b');for(let j=0;j<2;j++)box(w.x+(j-.5)*.46,w.y+.17+(j%2)*.29,w.z,.43,.25,.46,['#8a8b84','#696c67'][j]);wallCaptureKey(w.block,start)}
- for(const s of [-1,1]){const start=vertices.length;box(-96+s*3.95,0,-49,.48,1.12,17,'#777b75');box(-96+s*3.95,1.12,-49,.59,.12,17,'#a3a499');wallCaptureKey(bbGresBlocks.find(b=>b[6]==='gresHillWall'&&b[0]===-96+s*3.95&&b[1]===-49),start)}
- // Road flattens, turns right, passes under the railway and loops back to the village.
- for(const r of [{x:-61,z:g.z,X:-63,Z:g.z,w:6.7},{x:g.end,z:g.z,X:-96,Z:g.z,w:6.7},{x:-96,z:g.z,X:-96,Z:-28,w:6.7},{x:-96,z:-28,X:-65,Z:-28,w:6.5},{x:-65,z:-28,X:-65,Z:-38,w:5.4},{x:-65,z:-38,X:-64,Z:-52,w:5.4}])bbGresRoadMesh(r);
- box(-96,.046,g.z,6.7,.035,6.7,'#73777a');
+ // Grey stone retaining walls and caps, following the road gradient.
+ for(const w of bbGresExtensionWalls){const start=vertices.length;box(w.x,w.low,w.z,w.w,1.12+w.y-w.low,w.d,'#777b75');box(w.x,w.y+1.10,w.z,w.w+.06,.12,w.d+.06,'#a4a59b');
+  for(let j=0;j<3;j++)box(w.x,w.y+.12+j*.30,w.z,w.w+.013,.024,w.d+.015,'#555c54');wallCaptureKey(w.block,start)}
+ // Level roads link the top and exit of the cutting to the abstract village.
+ bbGresRoadMesh({x:-66,z:g.z,X:g.entry,Z:g.z,w:6.0});
+ bbGresRoadMesh({x:-96,z:-12,X:-96,Z:-7.3,w:6.3});
+ bbGresRoadMesh({x:-96,z:-7.3,X:-66,Z:-7.3,w:6.3});
 }
 function bbGriffinRailway(){
  for(const [x,z,w,h,d,y] of bbGresTunnelBlocks){
@@ -2147,22 +2180,24 @@ function bbGriffinRailway(){
   }
  }
  for(const s of [-1,1]){
-  const z=-40+s*3.65;
+  const z=-40+s*3.65,Y=bbGriffinBridgeY;
   // Voussoirs define a broad rounded stone arch without closing its opening.
-  for(let i=0;i<=14;i++){const a=Math.PI*i/14,x=-96+Math.cos(a)*3.18,y=2.55+Math.sin(a)*1.72;box(x,y,z,.43,.43,.27,['#a4a69b','#93978f'][i%2])}
-  box(-96,5.94,z,19.8,.70,.38,'#757b75');box(-96,6.59,z,19.8,.14,.44,'#a2a69c');
+  for(let i=0;i<=14;i++){const a=Math.PI*i/14,x=-96+Math.cos(a)*3.18,y=Y+2.55+Math.sin(a)*1.72;box(x,y,z,.43,.43,.27,['#a4a69b','#93978f'][i%2])}
+  box(-96,Y+5.94,z,19.8,.70,.38,'#757b75');box(-96,Y+6.59,z,19.8,.14,.44,'#a2a69c');
+  for(let i=0;i<25;i++)box(-105.6+i*.8,Y+6.73,z,.065,.86,.065,'#464d48');
+  for(const h of [.23,.79])box(-96,Y+6.73+h,z,19.8,.055,.055,'#424a44');
  }
  // Rail bed, wooden sleepers, two polished steel rails over the road.
- box(-96,5.94,-40,19.8,.13,3.2,'#555954');
- for(let i=0;i<33;i++)box(-105.55+i*.59,6.07,-40,.20,.13,2.15,'#6e5742');
- for(const s of [-1,1]){box(-96,6.20,-40+s*.78,19.75,.13,.09,'#343a3c');box(-96,6.32,-40+s*.78,19.75,.045,.12,'#b7bcb9')}
+ box(-96,bbGriffinBridgeY+5.94,-40,19.8,.13,3.2,'#555954');
+ for(let i=0;i<33;i++)box(-105.55+i*.59,bbGriffinBridgeY+6.07,-40,.20,.13,2.15,'#6e5742');
+ for(const s of [-1,1]){box(-96,bbGriffinBridgeY+6.20,-40+s*.78,19.75,.13,.09,'#343a3c');box(-96,bbGriffinBridgeY+6.32,-40+s*.78,19.75,.045,.12,'#b7bcb9')}
 }
 const bbGresGlyphs={A:[2,5,7,5,5],B:[6,5,6,5,6],C:[7,4,4,4,7],D:[6,5,5,5,6],E:[7,4,6,4,7],F:[7,4,6,4,4],G:[7,4,5,5,7],H:[5,5,7,5,5],I:[7,2,2,2,7],J:[1,1,1,5,7],K:[5,5,6,5,5],L:[4,4,4,4,7],M:[5,7,7,5,5],N:[5,7,7,7,5],O:[7,5,5,5,7],P:[7,5,7,4,4],Q:[7,5,5,7,1],R:[6,5,6,5,5],S:[7,4,7,1,7],T:[7,2,2,2,2],U:[5,5,5,5,7],V:[5,5,5,5,2],W:[5,5,7,7,5],X:[5,5,2,5,5],Y:[5,5,2,2,2],Z:[7,1,2,4,7]};
 function bbGriffinSign(x,y,z,label,side=-1){
  const step=.075,width=label.length*4*step;box(x,y-.10,z,width+.34,.66,.10,'#433d2e');box(x,y-.07,z+side*.058,width+.25,.59,.036,'#273c35');
  for(let i=0;i<label.length;i++){const g=bbGresGlyphs[label[i]];if(!g)continue;for(let row=0;row<5;row++)for(let col=0;col<3;col++)if(g[row]&(1<<(2-col)))box(x-side*(-width/2+i*4*step+col*step+.06),y+.38-row*step,z+side*.085,step*.88,step*.88,.025,'#e8d6a1')}
 }
-const bbGresOuterTrees=[[-98,-77],[-86,-78],[-74,-80],[-64,-86],[-94,-12],[-83,-10],[-87,16],[-76,32],[-78,56],[-8,-85],[15,-85],[44,-85],[78,-45],[80,15],[73,55],[40,79],[-24,79],[-61,76]].map(([x,z])=>[x,z,bbGresCollider(x,z,.70,3.5,.70,0,'gresVillageTree')]);
+const bbGresOuterTrees=[[-98,-77],[-86,-78],[-74,-80],[-64,-86],[-94,-11],[-83,-10],[-87,16],[-76,32],[-78,56],[-8,-85],[15,-85],[44,-85],[78,-45],[80,15],[73,55],[40,79],[-24,79],[-61,76]].map(([x,z])=>[x,z,bbGresCollider(x,z,.70,3.5,.70,0,'gresVillageTree')]);
 function bbGriffinInterior(v=bbGP){
  const saved=vertices,facade=cityTurfFacade;vertices=[];cityTurfFacade=()=>{};
  try{cityPubDetails();const mesh=vertices;vertices=saved;
@@ -2254,8 +2289,8 @@ function bbGresVillageExtension(){
 }
 function bbGresLandscape(){
  for(const r of bbGresRoads)bbGresRoadMesh(r);
- box(-39,.015,-33,41,.025,37,'#8cab67');box(-45.8,.06,-25.5,3.1,.035,7.3,'#c9c1ac');
- box(-30,.062,-24,24,.035,1.9,'#c9c1ac');
+ box(-40.5,.015,-33.5,39.5,.025,41.5,'#8cab67');box(-45.8,.06,-25.5,3.1,.035,7.3,'#c9c1ac');
+ box(-31.5,.062,-24,21,.035,1.9,'#c9c1ac');
  for(const b of bbGresBlocks.filter(b=>b[6]==='gresLake')){const[x,z,w,h,d]=b;box(x,.02,z,w+.45,.025,d+.10,'#889884');box(x,.056,z,w,.025,d+.09,'#4f828e');for(let k=-1;k<=1;k++)box(x+k*w*.29,.087,z+.4,Math.min(2,w*.18),.009,.07,'#76a8b1')}
  for(const a of bbGresHouses)bbGresHouseMesh(a);
  // School-like community building and playing field, using generic architecture.
@@ -2287,7 +2322,8 @@ buildMap=function(force=false){
  navCache.clear();LIMIT=bbGresLimit;GRID=2*LIMIT-1;GRIDZ=GRID;loGrid=1-LIMIT;loGridZ=1-LIMIT;
  if(!force&&mode!=='play'){menuMeshPending=true;return}
  menuMeshPending=false;vertices=[];wallCaptureRanges=[];wallMeshSpans=new Map();const m=arenas[map],span=LIMIT*2+.3;
- box(0,-.2,0,span,.2,span,m.floor);
+ const c=bbGriffinCut,H=span/2;
+ for(const [L,R,B,F] of [[-H,c.L,-H,H],[c.R,H,-H,H],[c.L,c.R,-H,c.B],[c.L,c.R,c.F,H]])box((L+R)/2,-.2,(B+F)/2,R-L,.2,F-B,m.floor);
  const groundEnd=vertices.length;
  bbGresLandscape();
  for(const s of [-1,1]){box(s*LIMIT,0,0,.35,1.0,span,'#74865b');box(0,0,s*LIMIT,span,1.0,.35,'#74865b')}
@@ -3254,7 +3290,7 @@ cityCarPark=function(a){
 const bbGresCarUnblockPrior=cityCarUnblock;
 cityCarUnblock=function(a){if(!a?.gresCar)return bbGresCarUnblockPrior(a);if(a.block){const i=bbGresBlocks.indexOf(a.block);if(i>=0)bbGresBlocks.splice(i,1);a.block=null;bbGresCarInvalidate()}};
 function bbGresCarAdd(x,z,yaw,type,color){
- const a={x,z,y:.025,yaw,type,color,gresCar:true,cityProp:'parked',hp:180,maxHp:180,claimed:false,destroyed:false};
+ const a={x,z,y:bbGriffinGrade(x,z)+.025,yaw,type,color,gresCar:true,cityProp:'parked',hp:180,maxHp:180,claimed:false,destroyed:false};
  if(!cityCarClear(a,x,z,yaw))return null;bbGresCarList.push(a);cityCarPark(a);return a
 }
 function bbGresVehicleReset(){
@@ -3267,20 +3303,20 @@ function bbGresVehicleReset(){
   if(i%5===0){const x=h.x+(i%2?1:-1)*(h.w/2+1.5),z=h.z+side*(h.d/2+2.4);if(!bbGresRoads.some(r=>bbGresSegGap(x,z,r)<r.w/2+1.1))bbGresCarAdd(x,z,0,i%CITY_CAR_TYPES.length,colors[i%colors.length])}
   if(Math.random()<.24){const x=h.x+(Math.random()<.5?-1:1)*h.w*.26,z=h.z+side*(h.d/2+1.15);if(!blocked(x,z,0,.20,.5))bbGresGardenDogs.push({x,z,y:.07,yaw:i*1.7,coat:i%3,home:{x,z},phase:Math.random()*6.28})}
  }
- for(const [i,[x,z,yaw]] of [[8,117,Math.PI/2],[14,117,Math.PI/2],[100,120,Math.PI/2],[108,120,Math.PI/2],[45,154,0],[-60,134,Math.PI/2],[24,124,0],[30,73,0]].entries())bbGresCarAdd(x,z,yaw,(i+2)%CITY_CAR_TYPES.length,colors[(i+2)%colors.length])
+ for(const [i,[x,z,yaw]] of [[-55,-9.1,Math.PI/2],[-28,-9.1,Math.PI/2],[8,117,Math.PI/2],[14,117,Math.PI/2],[100,120,Math.PI/2],[108,120,Math.PI/2],[45,154,0],[-60,134,Math.PI/2],[24,124,0],[30,73,0]].entries())bbGresCarAdd(x,z,yaw,(i+2)%CITY_CAR_TYPES.length,colors[(i+2)%colors.length])
 }
 const bbGresCarClearPrior=cityCarClear;
 cityCarClear=function(a,x,z,yaw){
  if(!a?.gresCar)return bbGresCarClearPrior(a,x,z,yaw);
  const q=CITY_CAR_TYPES[a.type],c=Math.cos(yaw),s=Math.sin(yaw),ac=Math.abs(c),as=Math.abs(s),hw=q.w/2+.025,hl=q.d/2+.035,wx=ac*hw+as*hl,wz=as*hw+ac*hl;
  if(Math.abs(x)+wx>LIMIT-1||Math.abs(z)+wz>LIMIT-1)return false;
- for(const b of cityPhysicsNear(x,z,Math.max(wx,wz)+.12)){if(b===a.block||wallIsBroken(b)||(b[5]||0)>=q.h+.09||(b[5]||0)+b[3]<.21)continue;const dx=b[0]-x,dz=b[1]-z,bw=b[2]/2,bd=b[4]/2;if(Math.abs(dx)<wx+bw&&Math.abs(dz)<wz+bd&&Math.abs(dx*c-dz*s)<hw+bw*ac+bd*as&&Math.abs(dx*s+dz*c)<hl+bw*as+bd*ac)return false}
+ for(const b of cityPhysicsNear(x,z,Math.max(wx,wz)+.12)){if(b===a.block||wallIsBroken(b)||(b[5]||0)>=bbGriffinGrade(x,z)+q.h+.09||(b[5]||0)+b[3]<bbGriffinGrade(x,z)+.21)continue;const dx=b[0]-x,dz=b[1]-z,bw=b[2]/2,bd=b[4]/2;if(Math.abs(dx)<wx+bw&&Math.abs(dz)<wz+bd&&Math.abs(dx*c-dz*s)<hw+bw*ac+bd*as&&Math.abs(dx*s+dz*c)<hl+bw*as+bd*ac)return false}
  return true
 };
 const bbGresCarCandidatePrior=cityCarCandidate;
 cityCarCandidate=function(range=1.1,auto=false,mx=0,mz=0){
  if(!bbGresActive())return bbGresCarCandidatePrior(range,auto,mx,mz);
- if(paused||finishResult||!player||cityRide||vehicleOn||cityRideLock>0||player.crouched||player.rollT>0||player.y>.55||bbGriffinInside())return null;
+ if(paused||finishResult||!player||cityRide||vehicleOn||cityRideLock>0||player.crouched||player.rollT>0||player.y>bbGriffinGrade(player.x,player.z)+.55||bbGriffinInside())return null;
  if(auto&&Math.hypot(mx,mz)<.15)return null;
  let best=null,nearest=Infinity;const dx=Math.cos(player.yaw)*mx+Math.sin(player.yaw)*mz,dz=Math.cos(player.yaw)*mz-Math.sin(player.yaw)*mx;
  for(const a of bbGresCarList){if(a.destroyed||Math.abs(a.x-player.x)>5||Math.abs(a.z-player.z)>5)continue;
