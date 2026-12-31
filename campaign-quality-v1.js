@@ -1976,4 +1976,77 @@ renderWorld=function(c){
  }
 };
 
+
+/* v20 — community allies actively defend the Forest Guardians escort. */
+function bbForestWeapon(p){return p.teamIndex%2===0?'spear':'bow'}
+tribeDefense=function(p,dt){
+ const r=extractionRun;if(!r||r.step!=='escort'||p.boarded||p.hp<=0)return;
+ const kind=bbForestWeapon(p),range=kind==='bow'?22:15;
+ p.gunCD=Math.max(0,(p.gunCD||0)-dt);p.bbFireT=Math.max(0,(p.bbFireT||0)-dt);
+ if(p.gunCD>0)return;
+ const from=V(p.x,p.y+1.32,p.z);
+ const target=bots.filter(b=>b.hp>0&&!b.tribeCaptured&&dist(p,b)<range&&lineClear(from,V(b.x,b.y+1.16,b.z)))
+  .sort((a,b)=>dist(p,a)-dist(p,b))[0];
+ if(!target)return;
+ const to=V(target.x,target.y+1.16,target.z),d=dist(p,target);
+ p.gunCD=kind==='bow'?1.35+Math.random()*.5:2.1+Math.random()*.65;
+ p.bbFireT=.42;p.bbFireYaw=Math.atan2(to.x-from.x,to.z-from.z);p.yaw=p.bbFireYaw;
+ r.bbForestProjectiles??=[];
+ r.bbForestProjectiles.push({from,to,point:{...from},prev:{...from},kind,target,t:0,duration:Math.max(.21,d/(kind==='bow'?34:25)),damage:kind==='bow'?26:38});
+ sound(kind==='bow'?315:220,'triangle',.065,.018);
+};
+const bbEscortUpdate20=tribeUpdate;
+tribeUpdate=function(r,dt){
+ const out=bbEscortUpdate20(r,dt);
+ if(!r||r.step!=='escort'){if(r)r.bbForestProjectiles=[];return out}
+ for(const p of r.tribe)if(p.bbFireT>0&&!p.boarded&&p.hp>0)p.yaw=p.bbFireYaw;
+ const list=r.bbForestProjectiles||[];
+ for(let i=list.length-1;i>=0;i--){
+  const a=list[i],b=a.target;
+  if(!b||b.hp<=0){list.splice(i,1);continue}
+  a.t+=dt;const u=Math.min(1,a.t/a.duration),end=V(b.x,b.y+1.16,b.z);
+  const next=V(a.from.x+(end.x-a.from.x)*u,a.from.y+(end.y-a.from.y)*u+Math.sin(u*Math.PI)*(a.kind==='spear'?1.0:.42),a.from.z+(end.z-a.from.z)*u);
+  if(!lineClear(a.point,next)){list.splice(i,1);continue}
+  a.prev=a.point;a.point=next;
+  if(u>=1){hitBot(b,a.damage,false,false,'forest-guardian');list.splice(i,1)}
+ }
+ return out;
+};
+function bbForestWorldPoint(a,x,y,z){
+ const sy=Math.sin(a.yaw),cy=Math.cos(a.yaw);
+ return V(a.x+x*cy+z*sy,a.y+y,a.z-x*sy+z*cy);
+}
+function bbForestSpear(a,held=true){
+ const thrust=a.bbFireT>0,tail=thrust?bbForestWorldPoint(a,.36,1.24,-.70):bbForestWorldPoint(a,.38,.14,.18),
+ tip=thrust?bbForestWorldPoint(a,.36,1.37,1.05):bbForestWorldPoint(a,.38,2.16,.18);
+ const d=unit(sub(tip,tail)),point=add(tip,mul(d,.29));
+ roundSegment(tail,tip,.038,.03,'#89613a',6);roundSegment(tip,point,.10,.008,'#c4c8bb',5);
+}
+function bbForestBow(a){
+ const pts=[[-.12,1.88,.25],[.22,1.68,.45],[.35,1.35,.52],[.23,1.02,.43],[-.12,.81,.25]].map(([x,y,z])=>bbForestWorldPoint(a,x+.32,y,z));
+ for(let i=0;i<pts.length-1;i++)roundSegment(pts[i],pts[i+1],.043,.038,'#9f7848',5);
+ const mid=bbForestWorldPoint(a,.10,1.35,a.bbFireT>0?-.12:.25);
+ roundSegment(pts[0],mid,.009,.009,'#ded0ae',4);roundSegment(mid,pts[4],.009,.009,'#ded0ae',4);
+ if(a.bbFireT>0){const tip=bbForestWorldPoint(a,.49,1.35,.92);roundSegment(mid,tip,.018,.014,'#bca16b',5)}
+ // Quiver and feather tips.
+ local(a,-.22,.77,-.23,.22,.57,.24,'#72533b');for(let i=0;i<3;i++)local(a,-.28+i*.09,1.30,-.24,.025,.36,.025,'#d1b58a');
+}
+const bbEscortGeometry20=tribeGeometry;
+tribeGeometry=function(r){
+ if(r?.step!=='escort')return bbEscortGeometry20(r);
+ const orig=local,crew=new Set(r.tribe);
+ local=function(a,x,y,z,w,h,d,c,...rest){
+  if(crew.has(a)&&((Math.abs(x-.34)<.001&&w===.075&&h===2.1)||(Math.abs(x-.35)<.001&&(w===.055||w===.035)&&Math.abs(y-.72)<.001)))return;
+  return orig(a,x,y,z,w,h,d,c,...rest);
+ };
+ try{bbEscortGeometry20(r)}finally{local=orig}
+ for(const a of r.tribe){if(a.boarded||a.hp<=0)continue;if(bbForestWeapon(a)==='spear')bbForestSpear(a);else bbForestBow(a)}
+ for(const a of r.bbForestProjectiles||[]){
+  const d=unit(sub(a.point,a.prev)),L=a.kind==='spear'?1.45:.75,tail=add(a.point,mul(d,-L)),tip=a.point,base=add(tip,mul(d,-.21));
+  roundSegment(tail,base,a.kind==='spear'?.035:.018,a.kind==='spear'?.025:.014,'#a47843',5);
+  roundSegment(base,tip,a.kind==='spear'?.085:.047,.005,'#d6d5c6',5);
+  if(a.kind==='bow'){const f=add(tail,mul(d,.14));roundSegment(tail,f,.047,.018,'#d5c6a3',4)}
+ }
+};
+
 })();
