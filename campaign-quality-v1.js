@@ -3762,4 +3762,198 @@ updateHUD=function(...args){const out=bbRaceHudPrior(...args);if(bbRaceTourActiv
 const bbRaceInitPrior=initMission;initMission=function(...args){if(bbRaceTour){bbRaceTour=null;bbRaceClearPanel()}return bbRaceInitPrior(...args)};
 const bbRaceLobbyPrior=lobby;lobby=function(result,...args){if(bbRaceTourActive()){bbRaceTour.run.bbRaceTourSeen=true;bbRaceTour=null;bbRaceClearPanel();paused=false;result='win'}return bbRaceLobbyPrior(result,...args)};
 window.addEventListener('keydown',e=>{if(!bbRaceTourActive())return;if(e.code==='Escape'||e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();bbRaceTourFinish()}else if((e.code==='Enter'||e.key==='Enter')&&!bbJoshPanel.hidden&&!e.repeat){e.preventDefault();e.stopImmediatePropagation();$('bbJoshButtons').querySelector('button')?.click()}},true);
+
+// V35 — jungle robot-control objective, field learning and focus recovery.
+let bbRC=null,bbRCNextTry=0,bbRCModal=false;
+const bbRCCodeBank=[
+ ['What is an algorithm?','A list of steps to solve a problem','A type of battery','An algorithm is a sequence of instructions.'],
+ ['A loop repeats a command 4 times. How many times does the command run?','4','1','A loop repeats the instructions.'],
+ ['If score = 8 and score = score + 2, what is score now?','10','6','The variable stores its new value.'],
+ ['What is a variable?','A named place to store a value','A computer screen','Variables can store numbers, words and other values.'],
+ ['IF light is red, STOP. The light is green. Does the STOP instruction run?','No','Yes','An IF instruction runs only when its condition is true.'],
+ ['What does debugging mean?','Finding and fixing mistakes in code','Making a computer heavier','Testing and correcting mistakes is called debugging.'],
+ ['A robot runs MOVE, TURN, MOVE in that order. Which command runs second?','TURN','MOVE','A sequence follows the specified order.'],
+ ['Which instruction repeats an action until a condition is met?','A loop','A comment','Loops can repeat code until a condition is met.'],
+ ['Which value is usually a Boolean?','True or false','A list of colours','Booleans represent two states: true and false.'],
+ ['What does INPUT mean in a program?','Information given to the program','Information displayed by the program','Input is data entering the program.'],
+ ['What is OUTPUT from a program?','Information the program produces','The keyboard you type on','Output is the result produced by a program.'],
+ ['A program says repeat 3 times: add 2 to score. Score starts at 0. What is the result?','6','5','Adding 2 three times gives 6.'],
+ ['What is a bug in a program?','A mistake that causes unexpected behaviour','A required instruction','A bug is an error in a program.'],
+ ['A character is supposed to move up, but moves down. What should you check first?','The movement instructions','The computer colour','Check the instructions that control movement.'],
+ ['Which example is an IF condition?','If health is low, show a warning','Always show a warning','A condition checks whether something is true.'],
+ ['Why test a program with different inputs?','To check it works in different situations','To make the keyboard faster','Different tests help find errors.'],
+ ['What does a counter variable usually store?','How many times something has happened','The name of the monitor','A counter keeps track of a number.'],
+ ['A program has instructions A, B, C. Which runs first in a normal sequence?','A','C','Instructions usually run from top to bottom.'],
+ ['Which is an example of a useful code comment?','A note explaining what a step does','A new battery','Comments help people understand code.'],
+ ['A loop runs twice, and each time plays two notes. How many notes play?','4','2','Two groups of two make four.']
+];
+function bbRCMath(kind){
+ const a=2+Math.floor(Math.random()*10),b=2+Math.floor(Math.random()*9);
+ let t,v,n;
+ if(kind===0){t=a+' + '+b;v=a+b;n=v+2}
+ else if(kind===1){t=(a+b)+' − '+b;v=a;n=v+1}
+ else if(kind===2){t=a+' × '+b;v=a*b;n=v+b}
+ else if(kind===3){t=(a*b)+' ÷ '+b;v=a;n=v+1}
+ else if(kind===4){t='Half of '+(a*2);v=a;n=a+2}
+ else{t='Complete the pattern: '+a+', '+(a+b)+', '+(a+2*b)+', …';v=a+3*b;n=v+1}
+ return ['Maths: '+t+' = ?',String(v),String(n),'The correct result is '+v+'.'];
+}
+let bbRCDeck=[];try{bbRCDeck=JSON.parse(localStorage.getItem('bbRobotCodeDeck')||'[]')}catch{}
+function bbRCQuestions(){
+ if(!Array.isArray(bbRCDeck)||bbRCDeck.some(i=>!Number.isInteger(i)||i<0||i>=bbRCCodeBank.length))bbRCDeck=[];
+ const qs=[];while(qs.length<2){if(!bbRCDeck.length)bbRCDeck=shuffle(bbRCCodeBank.map((_,i)=>i));const q=bbRCCodeBank[bbRCDeck.shift()];if(!qs.includes(q))qs.push(q)}
+ try{localStorage.setItem('bbRobotCodeDeck',JSON.stringify(bbRCDeck))}catch{}
+ return shuffle([...shuffle([0,1,2,3,4,5]).slice(0,2).map(bbRCMath),...qs]);
+}
+const bbRCLessons=[
+ ['Programming basics','An algorithm is a set of instructions in order. A loop repeats instructions, and a variable remembers a value. Test one step at a time when fixing a mistake.','Which tool instantly repeats a set of instructions?','A loop','A variable','A loop repeats the instructions.'],
+ ['Critical thinking','Pause before making a decision. Check the evidence and consider more than one explanation. If something is uncertain, look for better information.','What should you do before accepting a surprising claim?','Check the evidence','Believe it immediately','Good decisions start with evidence.'],
+ ['Bushcraft basics','Keep track of the route and use landmarks. Stay with the group. If lost, stop in a safe place and seek help rather than wandering further.','If you lose the group, what is a safer first step?','Stop somewhere safe and seek help','Run further into unknown terrain','Stopping helps prevent getting more lost.'],
+ ['Teamwork','Share information clearly, listen to teammates, and agree who is doing each task. Ask for help when unsure.','Which supports a team?','Share information clearly','Keep essential information secret','Clear communication helps a team work together.']
+];
+function bbRCEligible(){return mode==='play'&&map===JUNGLE_MAP&&campaign()&&!finishResult}
+function bbRCRobot(b){return b&&!b.humanEnemy&&!b.hunter&&!b.boss&&!b.objectiveBoss&&!b.tribeBoss&&!b.tribeGoldGuard&&!b.fortGunner&&!b.finaleStage&&!b.morfiaBoss&&!b.operator&&!b.cityCombatVehicle&&!b.bbRCScientist&&!b.bbRCGuard&&!b.friendly&&!b.ally}
+function bbRCPowerOff(b){if(!bbRCRobot(b)||b.hp<=0)return false;b.hp=0;b.bbRCOffline=true;b.respawn=0;b.walk=0;b.moving=false;b.dogHolding=false;if(dist(player,b)<24)sparkAt(V(b.x,b.y+1,b.z),'#83dbe9',7);return true}
+function bbRCDisable(){if(!bbRC?.off||!bbRCEligible())return 0;let n=0;for(const b of bots)if(bbRCPowerOff(b))n++;return n}
+function bbRCRemove(){if(bbRC?.blocks){const list=arenas[JUNGLE_MAP].blocks;for(const o of bbRC.blocks){const i=list.indexOf(o);if(i>=0)list.splice(i,1)}navCache.clear()}if(bbRCModal){modal.hidden=true;bbRCModal=false}bbRC=null;bbRCNextTry=0}
+const bbRCResetPrior=resetWorld;resetWorld=function(...args){bbRCRemove();return bbRCResetPrior(...args)};
+const bbRCLobbyPrior=lobby;lobby=function(...args){const result=bbRCLobbyPrior(...args);if(mode!=='play')bbRCRemove();return result};
+function bbRCFind(){
+ if(player.y>.65||player.y<-.25)return null;
+ const min=worldMinZ(),side=player.z<CANYON.north?1:player.z>CANYON.south?2:0;if(!side)return null;
+ const others=[...captureAssets,...missionPoints];
+ for(const r of [14,20,27,36,45])for(let i=0;i<20;i++){
+  const a=player.yaw+i*Math.PI/10,x=Math.round(player.x+Math.sin(a)*r),z=Math.round(player.z+Math.cos(a)*r);
+  if(Math.abs(x)>LIMIT-8||z<min+8||z>LIMIT-8||side===1&&z>CANYON.north-9||side===2&&z<CANYON.south+9)continue;
+  if(others.some(p=>p&&dist(p,{x,z})<10)||Math.abs(x-riverX(z))<11)continue;
+  if(arenas[JUNGLE_MAP].blocks.some(b=>Math.abs(x-b[0])<b[2]/2+4.5&&Math.abs(z-b[1])<b[4]/2+5.5))continue;
+  let ok=true;for(const dx of [-4,0,4])for(const dz of [-4,0,5])if(inRiver(x+dx,z+dz)||jungleGrade(x+dx,z+dz)>.12||blocked(x+dx,z+dz,0,.45,2))ok=false;
+  if(ok)return{x,z,y:0};
+ }return null;
+}
+function bbRCReady(){
+ if(!bbRCEligible()||insertionActive()||extractionMovie()||bridgeStandActive()||vehicleOn||capturedAirborne()||playerChute||paused||!modal.hidden)return false;
+ if(tribeMode())return extractionRun?.step==='bosses'&&extractionRun.bosses?.some(b=>b.tribeCaptured)||extractionRun?.step==='goldTalk';
+ if(extracting()){const r=extractionRun;if(!r||r.evacRequested||r.evacWaiting||!['asset','find','morfiaBoss','netBoss'].includes(r.step))return false;return captureAssets.some(p=>p.done)||matchElapsed>=55}
+ if(jobRun?.kind==='bridgebuild')return jobRun.step>=1;
+ return captureAssets.some(p=>p.done)||jobRun?.step>=1||jobRun?.wave>=2||matchElapsed>=55;
+}
+function bbRCSpawn(r){
+ const {x,z}=r.site;r.blocks=[];
+ const add=(dx,dz,w,h,d,y=0)=>{const o=[x+dx,z+dz,w,h,d,y,'bbRobotLab'];r.blocks.push(o);arenas[JUNGLE_MAP].blocks.push(o)};
+ add(-3.25,0,.25,2.9,6.5);add(3.25,0,.25,2.9,6.5);add(0,-3.25,6.5,2.9,.25);
+ add(-2.35,3.25,1.8,2.9,.25);add(2.35,3.25,1.8,2.9,.25);add(0,3.25,2.9,.65,.25,2.25);add(0,0,6.75,.23,6.75,2.9);
+ add(0,-2.10,2.4,.85,.72);navCache.clear();
+ const sci=makeBot(21000);Object.assign(sci,{id:21000,x,z:z-.65,y:0,yaw:0,hp:165,maxHp:165,humanEnemy:true,hunter:false,boss:false,objectiveBoss:false,bbRCScientist:true,name:'DR CIRCUIT · CONTROL CENTRE SCIENTIST',scale:1,armor:'#e9e9e1',enemyWeapon:'sidearm',cooldown:1.4,respawn:0});
+ r.scientist=sci;r.guards=[];bots.push(sci);
+ for(let i=0;i<3;i++){const b=makeBot(21001+i),g=[[-2.2,4.4],[2.2,4.4],[1.9,-.8]][i];Object.assign(b,{x:x+g[0],z:z+g[1],y:0,yaw:0,hp:Math.round(105*diffSpec().hp),maxHp:Math.round(105*diffSpec().hp),humanEnemy:true,hunter:false,boss:false,objectiveBoss:false,bbRCGuard:true,name:'CONTROL CENTRE · HUMAN GUARD',enemyWeapon:['rifle','uzi','sidearm'][i],cooldown:1.5+i*.25,respawn:0});r.guards.push(b);bots.push(b)}
+ r.phase='raid';announce('ROBOT CONTROL CENTRE · CAPTURE THE SCIENTIST');refreshMissionGuide();objectiveNavHUD();
+}
+let bbRCPadFrame=0,bbRCPadIndex=0,bbRCPadPrev=[];
+function bbRCPadTick(){
+ if(!bbRCModal||modal.hidden){bbRCPadFrame=0;bbRCPadPrev=[];return}
+ const pad=navigator.getGamepads?.()&&Array.from(navigator.getGamepads()).find(Boolean);
+ if(pad){const now=[!!pad.buttons[0]?.pressed,!!(pad.buttons[12]?.pressed||pad.axes[1]<-.55),!!(pad.buttons[13]?.pressed||pad.axes[1]>.55)],bs=[...options.querySelectorAll('button')];if(bbRCPadPrev.length&&bs.length){if(now[1]&&!bbRCPadPrev[1])bbRCPadIndex=(bbRCPadIndex+bs.length-1)%bs.length;if(now[2]&&!bbRCPadPrev[2])bbRCPadIndex=(bbRCPadIndex+1)%bs.length;bbRCPadIndex=Math.min(bbRCPadIndex,bs.length-1);if((now[1]&&!bbRCPadPrev[1])||(now[2]&&!bbRCPadPrev[2]))bs[bbRCPadIndex].focus();if(now[0]&&!bbRCPadPrev[0])bs[bbRCPadIndex].click()}bbRCPadPrev=now}
+ bbRCPadFrame=requestAnimationFrame(bbRCPadTick)
+}
+function bbRCScreen(title,sub,copy){bbRCModal=true;bbRCPadIndex=0;screen(title,sub,copy);if(!bbRCPadFrame)bbRCPadFrame=requestAnimationFrame(bbRCPadTick)}
+function bbRCDismiss(){bbRCModal=false;dismiss()}
+function bbRCOffer(site){
+ const r=bbRC={site,phase:'offer',off:false,learned:false,focused:false};
+ bbRCScreen('ROBOT CONTROL CENTRE','OPTIONAL TACTICAL OBJECTIVE','Intel has located a nearby robot control centre. Capture the scientist and solve the computer challenge to shut down the ordinary robot forces. Human guards and special bosses will remain.');
+ button('RAID THE CONTROL CENTRE',()=>{if(bbRC!==r)return;bbRCDismiss();bbRCSpawn(r)});
+ button('CONTINUE MAIN MISSION',()=>{r.phase='skipped';bbRCDismiss()});
+}
+function bbRCBonus(r){
+ if(bbRC!==r)return;
+ bbRCScreen('CONTROL CENTRE SECURED','ROBOT NETWORK OFFLINE','Robot reinforcements are disabled. Continue the jungle mission or use the safe room for optional field learning and a focus break.');
+ if(!r.learned)button('FIELD GUIDE COURSE · +£500',()=>bbRCStudy(r));
+ if(!r.focused)button('15-SECOND MEDITATION · +25 HEALTH',()=>bbRCFocus(r));
+ button('RETURN TO THE MISSION',()=>{r.phase='done';bbRCDismiss();announce('CONTROL CENTRE COMPLETE · CONTINUE MISSION');refreshMissionGuide();objectiveNavHUD()});
+}
+function bbRCStudy(r){
+ const l=pick(bbRCLessons);
+ bbRCScreen('ACADEMY FIELD GUIDE · '+l[0],'READ THE SHORT LESSON',l[1]);
+ button('QUICK KNOWLEDGE CHECK',()=>{bbRCScreen('ACADEMY FIELD GUIDE · '+l[0],'ONE QUESTION',l[2]);for(const a of shuffle([l[3],l[4]]))button(a,()=>{if(a!==l[3]){feedback.textContent='Try again. '+l[5];return}if(r.learned)return;r.learned=true;creditCoins(500,'mission');save();bbRCBonus(r)})});
+ button('SKIP LESSON',()=>bbRCBonus(r));
+}
+function bbRCFocus(r){
+ bbRCScreen('MEDITATION · RESET YOUR FOCUS','15 SECONDS · OPTIONAL','Relax your shoulders. Breathe at a comfortable, natural pace. Bring your attention back to the circle.');
+ const orb=document.createElement('div');orb.style.cssText='margin:18px auto;width:86px;height:86px;border-radius:50%;background:#69d5c0;box-shadow:0 0 26px #69d5c080;animation:bbRCBreathe 5s ease-in-out infinite';options.append(orb);
+ button('SKIP FOCUS BREAK',()=>bbRCBonus(r));const start=performance.now(),tick=()=>{if(bbRC!==r||modal.hidden||heading.textContent!=='MEDITATION · RESET YOUR FOCUS'||!orb.isConnected)return;const left=Math.max(0,15-(performance.now()-start)/1000);status.textContent='FOCUS · '+Math.ceil(left)+' SECONDS';if(left>0){requestAnimationFrame(tick);return}r.focused=true;player.hp=Math.min(player.maxHp,player.hp+25);bbRCBonus(r)};requestAnimationFrame(tick)
+}
+const bbRCStyle=document.createElement('style');bbRCStyle.textContent='@keyframes bbRCBreathe{0%,100%{transform:scale(.85);opacity:.65}50%{transform:scale(1.15);opacity:1}}#bb-case button:focus-visible{outline:3px solid #ffe69f;outline-offset:2px}';document.head.append(bbRCStyle);
+function bbRCQuiz(r){
+ r.phase='quiz';r.questions=r.questions||bbRCQuestions();r.index=r.index||0;
+ const render=()=>{
+  if(bbRC!==r)return;const q=r.questions[r.index];
+  bbRCScreen('ROBOT CONTROL CENTRE','CRACK THE CODE · '+(r.index+1)+' / '+r.questions.length,q[0]);
+  for(const a of shuffle([q[1],q[2]]))button(a,()=>{
+   if(a!==q[1]){feedback.textContent='Not quite. Try again. '+q[3];return}
+   options.replaceChildren();feedback.textContent='Correct! '+q[3];
+   setTimeout(()=>{if(bbRC!==r||modal.hidden||r.phase!=='quiz')return;r.index++;if(r.index<r.questions.length){render();return}r.off=true;r.phase='bonus';const n=bbRCDisable();creditCoins(1500,'mission');save();announce('ROBOT NETWORK OFFLINE · '+n+' ROBOTS DISABLED · +£1,500');bbRCBonus(r)},700)
+  })
+ };render()
+}
+const bbRCHitPrior=hitBot;hitBot=function(b,dmg,...args){
+ if(bbRCEligible()&&b?.bbRCScientist&&bbRC?.scientist===b){if(b.bbRCSurrender||b.hp<=0)return;b.hp=Math.max(1,b.hp-Math.max(0,dmg));b.flash=.2;if(b.hp<=b.maxHp*.2){b.hp=1;b.bbRCSurrender=true;b.cooldown=999;announce('SCIENTIST SURRENDERED · CLEAR GUARDS AND APPROACH')}return}
+ return bbRCHitPrior(b,dmg,...args)
+};
+const bbRCBotPrior=updateBot;updateBot=function(b,dt){
+ if(bbRCEligible()){
+  if(bbRC?.off&&(b.bbRCOffline||bbRCPowerOff(b)))return;
+  if(b.bbRCScientist||b.bbRCGuard){
+   if(b.hp<=0||b.bbRCSurrender||b.bbRCCaptured)return;
+   for(const k of ['flash','cooldown','freeze','dogStun','taserT','dogGrabCD','captureT'])b[k]=Math.max(0,(b[k]||0)-dt);
+   b.walk=0;b.moving=false;b.yaw=Math.atan2(player.x-b.x,player.z-b.z);
+   if(!b.freeze&&!b.dogStun&&!b.taserT&&!b.captureT&&!b.dogHolding&&!b.cooldown&&dist(b,player)<24&&lineClear(V(b.x,b.y+1.4,b.z),eye()))botFire(b);
+   return;
+  }
+ }return bbRCBotPrior(b,dt)
+};
+const bbRCObjectivePrior=objectiveTarget;objectiveTarget=function(...args){
+ const r=bbRC;if(bbRCEligible()&&r?.phase==='raid'){const s=r.scientist,goal=s.bbRCCaptured?{x:r.site.x,z:r.site.z-1,y:0}:s;const outside=dist(player,r.site)>4.8;return{p:outside?{x:r.site.x,z:r.site.z+4,y:0}:goal,name:s.bbRCCaptured?'ROBOT CONTROL · COMPUTER':s.bbRCSurrender?'CAPTURE THE SCIENTIST':'ROBOT CONTROL CENTRE'}}
+ return bbRCObjectivePrior(...args)
+};
+const bbRCUpdatePrior=updateMission;updateMission=function(dt){
+ if(bbRCEligible())bbRCDisable();
+ const result=bbRCUpdatePrior(dt);
+ if(result||!bbRCEligible()||paused)return result;
+ if(bbRC?.blocks){for(const o of bbRC.blocks)if(!arenas[JUNGLE_MAP].blocks.includes(o))arenas[JUNGLE_MAP].blocks.push(o)}
+ if(!bbRC&&matchElapsed>=bbRCNextTry&&bbRCReady()){bbRCNextTry=matchElapsed+8;const site=bbRCFind();if(site){bbRCOffer(site);return true}}
+ const r=bbRC;if(r?.phase==='raid'){
+  const s=r.scientist;if(!bots.includes(s)&&!s.bbRCCaptured)bots.push(s);
+  for(const b of r.guards)if(b.hp>0&&!bots.includes(b))bots.push(b);
+  if(s.hp<=0&&!s.bbRCCaptured){s.hp=1;s.bbRCSurrender=true}
+  if(s.bbRCSurrender&&!s.bbRCCaptured&&r.guards.every(b=>b.hp<=0)&&dist(player,s)<2.2&&Math.abs(player.y-s.y)<1.5){s.bbRCCaptured=true;s.hp=0;announce('SCIENTIST CAPTURED · APPROACH COMPUTER');refreshMissionGuide()}
+  if(s.bbRCCaptured&&dist(player,{x:r.site.x,z:r.site.z-1})<1.65&&Math.abs(player.y)<1.3&&modal.hidden){bbRCQuiz(r);return true}
+ }
+ bbRCDisable();return result
+};
+const bbRCModelPrior=robotModel;robotModel=function(b,...args){
+ if(b.bbRCScientist&&bbRCEligible()){
+  if(b.hp<=0)return;
+  const a={...b,scale:1,poseHeight:1,posture:null,prone:false,crouched:false,flipAngle:0};
+  humanModel(a,{color:'#e9ece5',secondary:'#343d45',body:{fashion:3,build:0},appearance:{skinColor:'#c39979',hair:'#5c5851',hairStyle:2},weapon:'#525b62',weaponKind:'sidearm'},0,!b.bbRCSurrender);
+  local(a,0,.52,0,.56,.36,.36,'#e1e7e4');local(a,0,.83,.19,.035,.47,.027,'#b8c3c1');local(a,-.16,1.04,.185,.10,.11,.035,'#aebdc5');
+  for(const k of [-1,1]){local(a,k*.092,1.675,.17,.14,.085,.035,'#26313a');local(a,k*.092,1.686,.192,.105,.059,.012,'#91b6ba')}
+  local(a,0,1.71,.19,.06,.025,.025,'#26313a');return
+ }return bbRCModelPrior(b,...args)
+};
+const bbRCDynamicPrior=dynamicGeometry;dynamicGeometry=function(...args){
+ const base=bbRCDynamicPrior(...args),r=bbRC;if(!bbRCEligible()||!r?.blocks||dist(player,r.site)>85||insertionActive()||extractionMovie())return base;
+ const old=vertices;vertices=[];try{
+  const {x,z}=r.site;
+  for(const o of r.blocks)box(o[0],o[5],o[1],o[2],o[3],o[4],o[5]>2.8?'#4d636a':'#647d79');
+  box(x,.018,z,6.25,.055,6.25,'#3e5053');box(x,2.45,z+3.41,3.9,.32,.08,'#164645');
+  for(let j=0;j<7;j++)box(x-1.45+j*.48,2.53,z+3.48,.23,.13,.065,r.off?'#63e5ae':'#f1c150');
+  for(const dx of [-2.6,2.6]){box(x+dx,.2,z+3.42,.47,1.85,.12,'#243b40');box(x+dx,2.03,z+3.44,.49,.16,.14,'#e6b64b')}
+  for(const dx of [-1,0,1]){box(x+dx,.86,z-2.2,.82,.48,.18,'#222e38');box(x+dx,.92,z-2.09,.68,.34,.055,r.off?'#65dfab':'#4fd3e8');for(let j=0;j<3;j++)box(x+dx-.22+j*.20,.99,z-2.055,.12,.035,.02,'#223d4a')}
+  for(const dx of [-2.65,2.65]){box(x+dx,0,z-2.3,.7,2.1,.8,'#2b4149');for(let i=0;i<5;i++)box(x+dx-.2,.3+i*.33,z-1.87,.12,.08,.04,r.off?'#3f7b62':'#ed9e4f')}
+  if(r.scientist?.bbRCCaptured){const s=r.scientist;humanModel({...s,hp:1,bbRCSurrender:true,scale:1,poseHeight:1,posture:'kneel',crouched:true}, {color:'#e9ece5',secondary:'#343d45',body:{fashion:3,build:0},appearance:{skinColor:'#c39979',hair:'#5c5851',hairStyle:2}},0,false)}
+  const out=new Float32Array(base.length+vertices.length);out.set(base);out.set(vertices,base.length);return out
+ }finally{vertices=old}
+};
+window.addEventListener('keydown',e=>{if(!bbRCModal||modal.hidden)return;if(e.code==='Digit1'||e.code==='Digit2'||e.code==='Digit3'||e.code==='Enter'){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)options.querySelectorAll('button')[e.code==='Digit3'?2:e.code==='Digit2'?1:0]?.click()}},true);
+
 })();
