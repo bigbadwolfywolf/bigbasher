@@ -865,7 +865,7 @@ function readCombatLoadout(){
  const defaults=defaultCombatLoadout();try{const a=JSON.parse(localStorage.getItem(loadoutKey)||'null');if(Array.isArray(a)&&a.length===5)return a.map((id,i)=>item(guns,id)&&(owned.has(id)||defaults.includes(id)||newCombatGuns.some(g=>g.id===id))?id:defaults[i])}catch(e){}
  return defaults;
 }
-let combatSlot=0,runCombatLoadout=null,combatMag=new Map();
+let combatSlot=0,runCombatLoadout=null,combatMag=new Map(),combatLoadoutPlayer=null;
 function useCombatLoadout(){return !guestStarter&&!['friend','clay','race'].includes(match)&&!ringMode()}
 function applyCombatSlot(n,initial=false){
  if(!runCombatLoadout||!player)return;
@@ -877,12 +877,14 @@ function applyCombatSlot(n,initial=false){
 const startBeforeCombatLoadout=start;
 start=function(){
  const was=mode;const result=startBeforeCombatLoadout();
- if(was!=='play'&&mode==='play'&&player){runCombatLoadout=useCombatLoadout()?readCombatLoadout():null;combatMag=new Map();combatSlot=0;if(runCombatLoadout&&!vehicleOn)applyCombatSlot(0,true)}
+ if(was!=='play'&&mode==='play'&&player){runCombatLoadout=useCombatLoadout()?readCombatLoadout():null;combatLoadoutPlayer=player;combatMag=new Map();combatSlot=0;if(runCombatLoadout&&!vehicleOn)applyCombatSlot(0,true)}
  return result;
 };
 const cycleBeforeCombatLoadout=cycleWeapon;
 cycleWeapon=function(){
- if(mode!=='play'||paused||!player||finishResult||!runCombatLoadout||!useCombatLoadout()||vehicleOn||capturedHeli()||hqRide)return cycleBeforeCombatLoadout();
+ if(mode!=='play'||paused||!player||finishResult||!useCombatLoadout()||vehicleOn||capturedHeli()||hqRide)return cycleBeforeCombatLoadout();
+ if(!runCombatLoadout||combatLoadoutPlayer!==player){runCombatLoadout=readCombatLoadout();combatLoadoutPlayer=player;combatMag=new Map();combatSlot=Math.max(0,runCombatLoadout.indexOf(active))}
+ else if(weaponSlot==='gun'&&runCombatLoadout.includes(active))combatSlot=runCombatLoadout.indexOf(active);
  applyCombatSlot(weaponSlot==='gun'?combatSlot+1:combatSlot);
 };
 $('swap').onclick=()=>cycleWeapon();
@@ -4483,7 +4485,40 @@ function bbHomeRoof(h,col,body){
   }
  }
 }
+function bbHomeExpand42(h){
+ const oldW=h.w,oldD=h.d,oldH=h.h,roof=bbGresBlocks.find(b=>b[6]==='gresRoof'&&b[0]===h.x&&b[1]===h.z),own=new Set([...h.sides,...h.gardens,roof]);
+ const overlap=(b,w,d)=>Math.abs(b[0]-h.x)<(b[2]+w)/2+.20&&Math.abs(b[1]-h.z)<(b[4]+d)/2+.20;
+ for(const scale of [1.13,1.08,1.04,1]){
+  const w=oldW*scale,d=oldD*scale;
+  if(bbGresBlocks.some(b=>!own.has(b)&&!overlap(b,oldW,oldD)&&overlap(b,w,d)))continue;
+  h.w=w;h.d=d;break
+ }
+ h.h=Math.max(oldH,4.95);
+ const [a,b,c,d]=h.sides;a[1]=h.z-h.d/2;b[1]=h.z+h.d/2;a[2]=b[2]=h.w;c[0]=h.x-h.w/2;d[0]=h.x+h.w/2;c[4]=d[4]=h.d;for(const wall of h.sides)wall[3]=h.h;
+ if(roof){roof[2]=h.w;roof[4]=h.d;roof[5]=h.h-.04}
+ const sg=h.face===0?1:-1;for(let i=0;i<h.gardens.length;i++){h.gardens[i][0]=h.x+(i?1:-1)*(h.w/2-.75);h.gardens[i][1]=h.z+sg*(h.d/2+3)}
+}
+function bbHomeRooms42(h){
+ const {x,z,w,d}=h,sg=h.face===0?1:-1,L=x-w/2+.18,R=x+w/2-.18,F=z+sg*(d/2-.18),B=z-sg*(d/2-.18);
+ h.bbRoomParts=[];const add=(X,Z,W,H,D,Y,col,k='gresHomePartition')=>{if(W<=.03||D<=.03||H<=.03)return;const b=bbGresCollider(X,Z,W,H,D,Y,k);h.bbRoomParts.push({b,col});return b};
+ const stairs=!h.bbDormer&&d>=5.9&&w>=5.1,tx=R-.69,edge=tx-.69,divider=z-sg*.65;
+ const couch=h.bbFurniture[0].b,table=h.bbFurniture[1].b;couch[0]=L+.51;couch[1]=z+sg*1.15;table[0]=L+.59;table[1]=B+sg*.90;
+ const right=stairs?edge-.08:R;
+ if(x-.76>L)add((L+x-.76)/2,divider,x-.76-L,2.12,.13,0,'#c9bca9');
+ if(right>x+.76)add((right+x+.76)/2,divider,right-x-.76,2.12,.13,0,'#c9bca9');
+ h.bbTV={x:L+.66,z:divider+sg*.12,sg};
+ if(stairs){
+  const first=F-sg*.80,run=.30,steps=13,top=2.34,last=first-sg*(steps-1)*run,end=last-sg*run/2;
+  for(let i=0;i<steps;i++)add(tx,first-sg*i*run,1.37,(i+1)*.18,run+.015,0,'#967653','gresHomeStep');
+  add((L+edge)/2,z,edge-L,.14,Math.abs(F-B),top-.14,'#b69c77','gresHomeDeck');
+  if(Math.abs(B-end)>.38)add((edge+R)/2,(B+end)/2,R-edge,.14,Math.abs(B-end),top-.14,'#b69c77','gresHomeDeck');
+  add(L+.55,B+sg*1.13,.95,.43,1.72,top,'#84725f','gresHomeFurniture');
+  h.bbBed={x:L+.55,z:B+sg*1.13,y:top,sg};
+  if(edge-L>2.4){const u=z+sg*.70;add(L+.60,u,1.20,2.0,.13,top,'#d7c7b3')}
+ }
+}
 function bbHomeOpen(h,i){
+ bbHomeExpand42(h);
  if(h.seed%6===2||h.seed%9===4){h.bbDormer=true;const old=h.h;h.h=2.85;for(const b of h.sides)b[3]=h.h;const roof=bbGresBlocks.find(b=>b[6]==='gresRoof'&&b[0]===h.x&&b[1]===h.z&&Math.abs(b[5]-(old-.04))<.01);if(roof)roof[5]=h.h-.04}
  const sg=h.face===0?1:-1,f=h.z+sg*h.d/2,front=h.sides[sg===1?1:0],ix=bbGresBlocks.indexOf(front);
  if(ix>=0)bbGresBlocks.splice(ix,1);
@@ -4500,7 +4535,7 @@ function bbHomeOpen(h,i){
  bbHomeResidents.push({h,p,style:i%6});
  if(i%3===0)bbHomeResidents.push({h,p:{...p,x:h.x-.55,z:h.z-sg*1.8,yaw:p.yaw+.9,id:p.id+1,phase:p.phase+1.3},style:(i+3)%6});
 }
-for(const [i,h] of bbGresHouses.entries())bbHomeOpen(h,i);
+for(const [i,h] of bbGresHouses.entries()){bbHomeOpen(h,i);bbHomeRooms42(h)}
 bbGresCarInvalidate();
 bbGresHouseMesh=function(h){
  const {x,z,w,d,face,seed}=h,sg=face===0?1:-1,front=z+sg*(d/2+.035);
@@ -4717,4 +4752,107 @@ const bbHomeDoorsDynPrior=dynamicGeometry;dynamicGeometry=function(...args){
 // The control centre replaces the old nearby-robot hack prompt. Keep bonus treasure quizzes.
 const bbNoHackOpportunityPrior=eduOpportunity;eduOpportunity=function(...args){const a=bbNoHackOpportunityPrior(...args);return a?.kind==='hack'?null:a};
 const bbNoHackHUDPrior=eduHUD;eduHUD=function(...args){const v=bbNoHackHUDPrior(...args),el=$('eduStatus');if(el&&el.textContent.includes('Hack a nearby rival'))el.textContent=el.textContent.split(' · ').filter(t=>t!=='Hack a nearby rival').join(' · ');return v};
+
+/* v42: car underbody, safe dismount, furnished houses and village football. */
+const bb42CarMesh=cityCarVariant;
+cityCarVariant=function(a,...args){
+ bb42CarMesh(a,...args);
+ const q=CITY_CAR_TYPES[a.type??0]||CITY_CAR_TYPES[0];if(!q)return;
+ local(a,0,.075,0,q.w*.76,.23,q.d*.89,'#30383b');
+ for(const k of [-1,1])local(a,k*q.w*.41,.18,0,.13,.18,q.d*.57,'#343b3d');
+};
+const bb42FP=firstPersonGeometry;
+firstPersonGeometry=function(...args){
+ const base=bb42FP(...args);if(cityRide?.stage!=='drive')return base;
+ const old=vertices;vertices=[];try{
+  box(0,-1.52,1.18,2.65,.71,.72,'#292f33');box(0,-1.31,.54,2.45,.13,1.28,'#333b40');
+  for(const k of [-1,1])box(k*1.08,-1.45,.70,.20,1.12,1.3,'#30383d');
+  const out=new Float32Array(base.length+vertices.length);out.set(base);out.set(vertices,base.length);return out
+ }finally{vertices=old}
+};
+const bb42CarExit=cityCarExit;
+function bb42ExitFree(x,z){
+ const r=.43,ground=bbCarGround(x,z),y=Math.max(ground,floorAt(x,z,ground+.32,r));
+ if(blocked(x,z,y,r,1.88))return null;
+ let free=0;for(const [dx,dz] of [[.76,0],[-.76,0],[0,.76],[0,-.76]]){const X=x+dx,Z=z+dz,Y=bbCarGround(X,Z);if(Math.abs(Y-y)<.4&&!blocked(X,Z,Math.max(Y,y),r,1.88))free++}
+ return free>=1?{x,z,y}:null
+}
+cityCarExit=function(destroyed=false){
+ if(map!==bbGresMap)return bb42CarExit(destroyed);const r=cityRide;if(!r)return false;const a=r.car,q=CITY_CAR_TYPES[a.type];cityCarPark(a);
+ let p=null;
+ for(const side of [r.side||1,-(r.side||1)])for(const extra of [.65,1.15,1.85,2.8])for(const z of [0,-q.d*.45,q.d*.45]){if(p)continue;const t=cityVehiclePoint(a,side*(q.w/2+extra),0,z);p=bb42ExitFree(t.x,t.z)}
+ for(let n=2.5;n<=14&&!p;n+=.75)for(let i=0;i<16&&!p;i++){const ang=i*Math.PI/8;p=bb42ExitFree(a.x+Math.sin(ang)*n,a.z+Math.cos(ang)*n)}
+ if(!p&&r.from)p=bb42ExitFree(r.from.x,r.from.z);
+ if(!p){cityCarUnblock(a);r.speed=0;announce('NO CLEAR EXIT · MOVE THE CAR FIRST');return false}
+ cityRide=null;cityRideLock=1.4;Object.assign(player,p,{vy:0,rollT:0,crouched:false});jumpRequest=false;
+ announce(destroyed?'CAR DESTROYED · CONTINUE ON FOOT':'CAR PARKED · CONTINUE ON FOOT');cityCarHUD();return true
+};
+const bb42HouseMesh=bbGresHouseMesh;
+bbGresHouseMesh=function(h){
+ bb42HouseMesh(h);
+ for(const {b,col} of h.bbRoomParts||[]){const start=vertices.length;box(b[0],b[5],b[1],b[2],b[3],b[4],col);wallCaptureKey(b,start)}
+ const t=h.bbTV;if(t){box(t.x,.78,t.z,.99,.64,.12,'#292e32');box(t.x,.84,t.z+t.sg*.067,.87,.50,.026,'#426476');box(t.x-.20,.89,t.z+t.sg*.084,.32,.12,.01,'#78a4a3');box(t.x+.21,1.12,t.z+t.sg*.084,.25,.12,.01,'#a8c2b7');box(t.x,.59,t.z,.18,.19,.13,'#343b3d')}
+ const b=h.bbBed;if(b){box(b.x,b.y+.43,b.z,.92,.15,1.70,'#bec3ba');box(b.x,b.y+.58,b.z-b.sg*.54,.80,.12,.43,'#f3eadd');box(b.x,b.y+.58,b.z+b.sg*.27,.92,.09,.96,'#577b88')}
+};
+const bb42Translate=translate,bb42Steps=new Set(['gresHomeStep','gresHomeDeck','gresStandStep']);
+translate=function(a,dx,dz,r=.34){
+ if(map!==bbGresMap||a!==player||cityRide||vehicleOn||a.rollT||!cityPhysicsNear(a.x,a.z,1.1+Math.hypot(dx,dz)).some(b=>bb42Steps.has(b[6])))return bb42Translate(a,dx,dz,r);
+ r=Math.max(r,playerCollisionRadius());const height=playerHeight(),n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.16));
+ const move=(x,z)=>{const y=a.y||0;if(!blocked(x,z,y,r,height)){a.x=x;a.z=z;return}const up=floorAt(x,z,y+.32,r);if(up>y+.04&&up<=y+.345&&cityPhysicsNear(x,z,r+.08).some(b=>bb42Steps.has(b[6])&&Math.abs((b[5]||0)+b[3]-up)<.05&&overlapXZ(x,z,b,r))&&!blocked(x,z,up,r,height)){a.x=x;a.z=z;a.y=up;a.vy=0}};
+ for(let i=0;i<n;i++){move(a.x+dx/n,a.z);move(a.x,a.z+dz/n)}
+};
+const bb42F=bbGresFootball,bb42Stand=[],bb42StandX=bb42F.x,bb42StandZ=140.4;
+for(let i=0;i<4;i++)bb42Stand.push(bbGresCollider(bb42StandX,142.0-i*.69,10.8,(i+1)*.18,.73,0,'gresStandStep'));
+bb42Stand.push(bbGresCollider(bb42StandX,139.49,10.8,3.0,.12,0,'gresStandBack'));
+bb42Stand.push(bbGresCollider(bb42StandX,140.6,11.25,.16,3.65,3.36,'gresStandRoof'));
+const bb42Sports=bbGresSportsMesh;
+bbGresSportsMesh=function(){
+ bb42Sports();
+ const X=bb42StandX;for(const b of bb42Stand)box(b[0],b[5],b[1],b[2],b[3],b[4],b[6]==='gresStandStep'?'#a2a9aa':'#596667');
+ for(let i=0;i<4;i++){const Z=142-i*.69,Y=(i+1)*.18;
+  for(let j=0;j<13;j++){const x=X-3.65+j*.68,col=(i+j)%4===0||(i+j)%4===1?'#c0373e':'#242a30';box(x,Y+.06,Z,.53,.15,.48,col);box(x,Y+.20,Z-.22,.53,.40,.13,col);box(x,Y,Z,.08,.08,.38,'#b1b9b8')}
+ }
+ for(const k of [-1,1]){const x=X+k*5.25;box(x,0,139.55,.17,3.36,.18,'#637277');box(x,0,142.55,.16,3.36,.16,'#637277')}
+ for(let i=0;i<18;i++)box(X-5.4+i*.62,1.0,139.40,.08,2.32,.10,'#718080');
+ box(X,3.32,142.63,11.25,.48,.18,'#384648');bbGriffinSign(X,3.27,142.79,'JOHNNY STAND',1);
+ for(const k of [-1,1])box(bb42F.x,.11,bb42F.z+k*15,.18,.025,.18,'#fff8df');
+};
+for(const k of ['gresHomePartition','gresHomeFurniture'])bbGresDamageKinds.add(k);
+bbGresCarInvalidate();
+function bb42Ball(r,dt){
+ if(!r.ball42)r.ball42={x:bb42F.x,z:bb42F.z,y:.28,vx:0,vz:0,kickCD:0};
+ const b=r.ball42;b.kickCD=Math.max(0,b.kickCD-dt);
+ if(!cityRide&&Math.abs(player.y)<1.25&&dist(player,b)<1.1&&b.kickCD<=0){const dx=b.x-player.x,dz=b.z-player.z,l=Math.hypot(dx,dz);b.vx=(l>.15?dx/l:Math.sin(player.yaw))*8.5;b.vz=(l>.15?dz/l:Math.cos(player.yaw))*8.5;b.kickCD=.40;sound(190,'triangle',.08,.04)}
+ b.x+=b.vx*dt;b.z+=b.vz*dt;b.vx*=Math.exp(-.6*dt);b.vz*=Math.exp(-.6*dt);
+ if(Math.abs(b.z-bb42F.z)>20.9&&Math.abs(b.x-bb42F.x)<2.6){announce(r.ballScored42?'GRESFORD · GOAL!':'GRESFORD · GOAL! · £500 BONUS');if(!r.ballScored42){r.ballScored42=true;creditCoins(500,'mission');save()}Object.assign(b,{x:bb42F.x,z:bb42F.z,vx:0,vz:0,kickCD:.7})}
+ for(const [k,v,lim] of [['x','vx',bb42F.w/2-.3],['z','vz',bb42F.d/2-.3]]){const center=bb42F[k];if(Math.abs(b[k]-center)>lim){b[k]=center+Math.sign(b[k]-center)*lim;b[v]*=-.7}}
+}
+const bb42PenaltySpot=cityPenaltySpot;
+cityPenaltySpot=function(){if(map!==bbGresMap)return bb42PenaltySpot();if(!bbGresActive()||!bbGresRun||cityRide||Math.abs(player.y)>.9)return null;return [-1,1].map(dir=>({x:bb42F.x,z:bb42F.z+dir*15,goal:bb42F.z+dir*20.9,dir})).find(p=>Math.abs(player.x-p.x)<5.8&&Math.abs(player.z-p.z)<2.2)||null};
+const bb42PenaltyDraw=cityPenaltyDraw;
+cityPenaltyDraw=function(...args){if(map!==bbGresMap||!bbGresRun)return bb42PenaltyDraw(...args);const old=jobRun;jobRun=bbGresRun;try{return bb42PenaltyDraw(...args)}finally{jobRun=old}};
+const bb42Tick=updateMission;
+updateMission=function(dt){const v=bb42Tick(dt);if(bbGresActive()&&bbGresRun){bb42Ball(bbGresRun,dt);const el=$('cityPenaltyOpen');if(el)el.hidden=!cityPenaltySpot()||paused||!!cityPenalty}return v};
+const bb42Dyn=dynamicGeometry;
+dynamicGeometry=function(...args){const base=bb42Dyn(...args),b=bbGresRun?.ball42;if(map!==bbGresMap||!b||!player||dist(player,b)>100)return base;const old=vertices;vertices=[];try{cityFootball(b);const out=new Float32Array(base.length+vertices.length);out.set(base);out.set(vertices,base.length);return out}finally{vertices=old}};
+const bb42Notice=document.createElement('style');bb42Notice.textContent=`
+#assetOrderNotice:not([hidden]){position:absolute!important;top:50%!important;bottom:auto!important;left:50%!important;right:auto!important;transform:translate(-50%,-50%)!important;display:block!important;width:min(610px,86%)!important;max-width:none!important;box-sizing:border-box!important;padding:22px 26px!important;background:rgba(13,28,39,.96)!important;border:2px solid #f2ce72!important;border-radius:16px!important;box-shadow:0 12px 42px #0009!important;text-align:center!important;z-index:95!important;color:#fff!important;pointer-events:none}
+#assetOrderTitle{display:block!important;font-size:clamp(20px,3.1vw,32px)!important;font-weight:900!important;color:#ffe29a!important;line-height:1.2!important}
+#assetOrderDetail{display:block!important;font-size:clamp(15px,2.2vw,20px)!important;line-height:1.4!important;color:#fff!important;margin-top:9px!important}
+`;document.head.append(bb42Notice);
+
+
+const bb42HeliHit=capturedHeliHit;
+capturedHeliHit=function(){
+ const f=capturedHeli();if(!f||map!==JUNGLE_MAP)return bb42HeliHit();
+ const v=hqRide.vehicle;v.bbArmorRemainder=(v.bbArmorRemainder||0)+1;
+ if(v.bbArmorRemainder<2){damageFlash=.17;v.damageFlash=.25;return true}
+ v.bbArmorRemainder=0;const hit=bb42HeliHit();
+ if(!capturedHeli())announce('60 HITS · EJECTING · PARACHUTE DEPLOYED');
+ else if([5,10,20,29].includes(f.hits))announce('AIRCRAFT · '+(f.hits*2)+'/60 HITS · '+heliDamageStage(f.hits));
+ return hit
+};
+const bb42HeliHUD=hqVehicleHUD;
+hqVehicleHUD=function(...args){const out=bb42HeliHUD(...args),f=capturedHeli(),el=$('hqFlightStatus');if(map===JUNGLE_MAP&&f&&el&&!el.hidden)el.textContent=el.textContent.replace(/\d+\/30 HITS/,(f.hits*2+(hqRide.vehicle.bbArmorRemainder||0))+'/60 HITS');return out};
+
 })();
