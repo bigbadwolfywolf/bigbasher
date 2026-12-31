@@ -1707,7 +1707,7 @@ showVictory=function(r){bbVictory18(r);if(r.landingFees){const row=document.crea
 
 
 /* v19 — Gresford heritage defence: fictionalised village, original church & robot waves. */
-const bbGresMap=arenas.length,bbGresLimit=106;
+const bbGresMap=arenas.length,bbGresLimit=198;
 const bbGresTree={x:-36,z:-20,y:0},bbGresBells={x:-25.7,z:-40,y:0},bbGresStart={x:37,z:40,y:0};
 const bbGresBlocks=[],bbGresHouses=[],bbGresRoads=[],bbGresPlants=[];
 arenas.push({name:'Gresford · Heritage Defence',sky:'#83bce1',fog:'#b5cfca',floor:'#78a94f',wall:'#78946a',panel:'#b9a58c',accent:'#e9c76e',dark:'#53664e',blocks:bbGresBlocks});
@@ -1719,6 +1719,19 @@ bbGresRoad(-59,-65,-65,11,5.4); // western village road
 bbGresRoad(-2,-35,65,-54,5.0); // northern lane
 bbGresRoad(12,-10,65,34,5.6); // eastern residential lane
 bbGresRoad(26,14,61,-24,4.4);
+// Southern and eastern streets, following the relative layout of the supplied village map.
+for(const a of [
+ [48,64,84,99,6.4],[84,99,167,42,7.1],[84,99,35,141,7.1],[35,141,1,192,7.1],
+ [-65,11,-67,63,5.4],[-67,63,-74,115,5.3],[-74,115,-74,192,5.3],
+ [-74,84,-20,64,5.1],[-20,64,1,66,4.1],[1,66,31,72,4.1],[31,72,48,64,4.1],
+ [26,72,19,90,4.5],[19,90,-35,101,4.5],[-35,101,-74,115,4.5],
+ [65,34,94,55,4.7],[94,55,121,35,4.7],[121,35,158,49,4.7],
+ [75,68,111,47,4.5],[111,47,141,62,4.5],[141,62,154,79,4.5],
+ [84,99,90,140,5.2],[90,140,124,171,4.9],
+ [111,80,133,112,4.7],[133,112,170,134,4.7],
+ [90,140,69,170,4.7],[69,170,60,192,4.7],
+ [35,141,55,148,4.5],[55,148,70,154,4.5],[19,90,24,114,3.8],[24,114,11,114,3.8],[90,140,104,119,3.8]
+])bbGresRoad(...a);
 function bbGresHouse(x,z,w,d,h,face,seed){
  const sides=[bbGresCollider(x,z-d/2,w,h,.32,0,'gresHouseWall'),bbGresCollider(x,z+d/2,w,h,.32,0,'gresHouseWall'),bbGresCollider(x-w/2,z,.32,h,d,0,'gresHouseWall'),bbGresCollider(x+w/2,z,.32,h,d,0,'gresHouseWall')];
  bbGresCollider(x,z,w,.32,d,h-.04,'gresRoof');
@@ -1734,6 +1747,20 @@ function bbGresHouse(x,z,w,d,h,face,seed){
  [45,-41,7,6.5,4.4,1],[56,-35,6,7,4.5,1],[58,-15,6,7,4.5,0],[48,-9,6,6,4.4,1],
  [57,10,6.4,7,4.5,0],[48,21,6,6,4.6,0],[59,45,7,7,4.2,1],[54,57,6,6,4.6,1],
  [-34,24,6,7,4,0],[-45,24,7,7,4,0],[-55,29,6,7,4.3,0],[-44,52,7,6,4.3,1],[-55,53,6,7,4.3,1]].forEach((a,i)=>bbGresHouse(...a,i));
+// Additional detached and terraced homes, with original façades and gardens.
+function bbGresSegGap(x,z,r){const dx=r.X-r.x,dz=r.Z-r.z,t=Math.max(0,Math.min(1,((x-r.x)*dx+(z-r.z)*dz)/(dx*dx+dz*dz||1)));return Math.hypot(x-r.x-t*dx,z-r.z-t*dz)}
+const bbGresCricket={x:-3,z:151,rx:29,rz:30},bbGresFootball={x:-52,z:165,w:32,d:47},bbGresFuel={x:52,z:146};
+const bbGresSouthHomes=[];
+for(const r of bbGresRoads.slice(6)){
+ const dx=r.X-r.x,dz=r.Z-r.z,len=Math.hypot(dx,dz);
+ for(let t=10;t<len-5;t+=10.7)for(const s of [-1,1]){
+  const x=r.x+dx*t/len+s*dz/len*9.3,z=r.z+dz*t/len-s*dx/len*9.3;
+  if(z<64||x<-86||x>178||z>188||((x+3)/38)**2+((z-151)/39)**2<1||Math.abs(x+52)<19&&Math.abs(z-165)<29||Math.abs(x-11)<17&&Math.abs(z-102)<20||Math.abs(x-104)<17&&Math.abs(z-108)<18||Math.abs(x-52)<14&&Math.abs(z-146)<12)continue;
+  if(bbGresRoads.some(v=>bbGresSegGap(x,z,v)<v.w/2+4.3)||bbGresHouses.some(h=>Math.abs(h.x-x)<8.1&&Math.abs(h.z-z)<9.1))continue;
+  const seed=bbGresHouses.length,w=5.2+(seed%3)*.4,d=6.1+(seed%2)*.8,h=3.9+(seed%4)*.22;
+  bbGresHouse(x,z,w,d,h,s>0?0:1,seed);bbGresSouthHomes.push({x,z});
+ }
+}
 // A stylised school footprint, not a reproduction of any real building plan.
 bbGresCollider(-49,4,16,4,12);
 // Church shell: original walk-in nave, side porch, altar and symbolic tower.
@@ -2053,16 +2080,24 @@ for(const s of [-1,1]){
 bbGresTunnelBlock(-96,-40,19.8,.44,7.6,5.5);
 // Pub and school scenery, using generic building shapes.
 // Griffin Inn uses the existing Turf interior at a village-sized footprint.
-const bbGriffinPub={x:-75,z:-41.6,w:13,d:15.5,h:3.8,sx:13/CITY_PUB_W,sz:15.5/CITY_PUB_D};
-const bbGP=bbGriffinPub;
-function bbGriffinFromCity(p){return {...p,x:bbGP.x+(p.x-CITY_PUB_X)*bbGP.sx,z:bbGP.z+(p.z-CITY_PUB_Z)*bbGP.sz}}
-function bbGriffinToCity(p){return {...p,x:CITY_PUB_X+(p.x-bbGP.x)/bbGP.sx,z:CITY_PUB_Z+(p.z-bbGP.z)/bbGP.sz}}
-const bbGriffinDoor=bbGriffinFromCity({x:CITY_PUB_DOOR_X,z:CITY_PUB_FRONT,y:0}),bbGriffinBar=bbGriffinFromCity(CITY_BAR_SERVICE);
-const bbGriffinShell=[];
-for(const b of cityBlocks.filter(b=>b[6]?.startsWith('city:pub')&&b[6]!=='city:pubUpper')){
- const p=bbGriffinFromCity({x:b[0],z:b[1]}),kind=b[6],c=bbGresCollider(p.x,p.z,b[2]*bbGP.sx,b[3],b[4]*bbGP.sz,b[5]||0,'gresPub');
- if(kind==='city:pubWall'||kind==='city:pubRoof')bbGriffinShell.push(c)
+// All three venue interiors reuse the existing Turf layout at individual scales.
+const bbGresPubs=[
+ {id:'griffin',name:'Griffin Inn',sign:'GRIFFIN INN',x:-75,z:-41.6,w:13,d:15.5,color:'#d6c9af',roof:'#454c4c'},
+ {id:'legion',name:'Gresford Legion',sign:'GRESFORD LEGION',x:11,z:102,w:15,d:17,color:'#c4b7a0',roof:'#3f4e52'},
+ {id:'plough',name:'The Plough',sign:'THE PLOUGH',x:104,z:108,w:13.5,d:16,color:'#e2d7bf',roof:'#65554b'}
+];
+const bbGriffinPub=bbGresPubs[0],bbGP=bbGriffinPub;
+function bbGriffinFromCity(p,v=bbGP){return {...p,x:v.x+(p.x-CITY_PUB_X)*v.sx,z:v.z+(p.z-CITY_PUB_Z)*v.sz}}
+function bbGriffinToCity(p,v=bbGP){return {...p,x:CITY_PUB_X+(p.x-v.x)/v.sx,z:CITY_PUB_Z+(p.z-v.z)/v.sz}}
+for(const v of bbGresPubs){
+ v.h=3.8;v.sx=v.w/CITY_PUB_W;v.sz=v.d/CITY_PUB_D;v.shell=[];
+ v.door=bbGriffinFromCity({x:CITY_PUB_DOOR_X,z:CITY_PUB_FRONT,y:0},v);v.bar=bbGriffinFromCity(CITY_BAR_SERVICE,v);
+ for(const b of cityBlocks.filter(b=>b[6]?.startsWith('city:pub')&&b[6]!=='city:pubUpper')){
+  const p=bbGriffinFromCity({x:b[0],z:b[1]},v),kind=b[6],c=bbGresCollider(p.x,p.z,b[2]*v.sx,b[3],b[4]*v.sz,b[5]||0,'gresPub');
+  if(kind==='city:pubWall'||kind==='city:pubRoof')v.shell.push(c)
+ }
 }
+const bbGriffinDoor=bbGP.door,bbGriffinBar=bbGP.bar,bbGriffinShell=bbGP.shell;
 bbGresCollider(-55.7,10.5,4.7,3,5.5,0,'gresVillageProp');
 const bbGriffinOaks=[];
 for(let i=0;i<9;i++)bbGriffinOaks.push({x:-65.5-i*3.5,z:-66.7-(i%3)*.7,oak:true});
@@ -2105,18 +2140,70 @@ function bbGriffinRailway(){
  for(let i=0;i<33;i++)box(-105.55+i*.59,6.07,-40,.20,.13,2.15,'#6e5742');
  for(const s of [-1,1]){box(-96,6.20,-40+s*.78,19.75,.13,.09,'#343a3c');box(-96,6.32,-40+s*.78,19.75,.045,.12,'#b7bcb9')}
 }
-const bbGresGlyphs={G:[7,4,5,5,7],R:[6,5,6,5,5],I:[7,2,2,2,7],F:[7,4,6,4,4],N:[5,7,7,7,5]};
+const bbGresGlyphs={A:[2,5,7,5,5],B:[6,5,6,5,6],C:[7,4,4,4,7],D:[6,5,5,5,6],E:[7,4,6,4,7],F:[7,4,6,4,4],G:[7,4,5,5,7],H:[5,5,7,5,5],I:[7,2,2,2,7],J:[1,1,1,5,7],K:[5,5,6,5,5],L:[4,4,4,4,7],M:[5,7,7,5,5],N:[5,7,7,7,5],O:[7,5,5,5,7],P:[7,5,7,4,4],Q:[7,5,5,7,1],R:[6,5,6,5,5],S:[7,4,7,1,7],T:[7,2,2,2,2],U:[5,5,5,5,7],V:[5,5,5,5,2],W:[5,5,7,7,5],X:[5,5,2,5,5],Y:[5,5,2,2,2],Z:[7,1,2,4,7]};
 function bbGriffinSign(x,y,z,label,side=-1){
  const step=.075,width=label.length*4*step;box(x,y-.10,z,width+.34,.66,.10,'#433d2e');box(x,y-.07,z+side*.058,width+.25,.59,.036,'#273c35');
  for(let i=0;i<label.length;i++){const g=bbGresGlyphs[label[i]];if(!g)continue;for(let row=0;row<5;row++)for(let col=0;col<3;col++)if(g[row]&(1<<(2-col)))box(x-side*(-width/2+i*4*step+col*step+.06),y+.38-row*step,z+side*.085,step*.88,step*.88,.025,'#e8d6a1')}
 }
 const bbGresOuterTrees=[[-98,-77],[-86,-78],[-74,-80],[-64,-86],[-94,-12],[-83,-10],[-87,16],[-76,32],[-78,56],[-8,-85],[15,-85],[44,-85],[78,-45],[80,15],[73,55],[40,79],[-24,79],[-61,76]].map(([x,z])=>[x,z,bbGresCollider(x,z,.70,3.5,.70,0,'gresVillageTree')]);
-function bbGriffinInterior(){
+function bbGriffinInterior(v=bbGP){
  const saved=vertices,facade=cityTurfFacade;vertices=[];cityTurfFacade=()=>{};
- try{cityPubDetails();const v=vertices;vertices=saved;
-  for(let i=0;i<v.length;i+=18){if([0,6,12].some(k=>Math.abs(v[i+k]-CITY_PUB_X)>CITY_PUB_W/2+.35||Math.abs(v[i+k+2]-CITY_PUB_Z)>CITY_PUB_D/2+.35))continue;
-   for(let k=0;k<18;k+=6){const p=bbGriffinFromCity({x:v[i+k],z:v[i+k+2]});vertices.push(p.x,v[i+k+1],p.z,v[i+k+3],v[i+k+4],v[i+k+5])}}
+ try{cityPubDetails();const mesh=vertices;vertices=saved;
+  for(let i=0;i<mesh.length;i+=18){if([0,6,12].some(k=>Math.abs(mesh[i+k]-CITY_PUB_X)>CITY_PUB_W/2+.35||Math.abs(mesh[i+k+2]-CITY_PUB_Z)>CITY_PUB_D/2+.35))continue;
+   for(let k=0;k<18;k+=6){const p=bbGriffinFromCity({x:mesh[i+k],z:mesh[i+k+2]},v);vertices.push(p.x,mesh[i+k+1],p.z,mesh[i+k+3],mesh[i+k+4],mesh[i+k+5])}}
  }finally{vertices=saved;cityTurfFacade=facade}
+}
+function bbGresNewPubMesh(v){
+ for(const b of v.shell)box(b[0],b[5],b[1],b[2],b[3],b[4],v.color);
+ cityGabledRoof(v.x,v.h+.22,v.z,v.w,v.d,v.roof);
+ const f=v.door.z;box(v.x-v.w*.28,v.h,v.z-2,.8,2,.82,'#9b8170');
+ for(const X of [v.x-v.w*.36,v.x+v.w*.12,v.x+v.w*.36]){
+  box(X,1.05,f+.045,1.28,1.52,.13,'#4a4036');box(X,1.16,f+.115,1.09,1.31,.045,'#8ca6aa');box(X,1.81,f+.16,1.12,.075,.04,'#e7dfcb');box(X,1.16,f+.16,.07,1.31,.04,'#e7dfcb');
+ }
+ for(const s of [-1,1])box(v.door.x+s*1.7*v.sx,0,f+.09,.14,2.45,.19,'#50453d');
+ box(v.door.x,2.48,f+.09,3.4*v.sx,.20,.20,'#ad9671');
+ bbGriffinSign(v.x,3.06,f+.24,v.sign,1);
+ box(v.x,.02,f+2.15,v.w+2,.065,4.3,'#a4a49a');
+ bbGriffinInterior(v);
+}
+// Original cricket and football recreation grounds.
+const bbGresSportsProps=[];
+function bbGresSportsBlock(x,z,w,h,d,y=0){const b=bbGresCollider(x,z,w,h,d,y,'gresSportsProp');bbGresSportsProps.push(b);return b}
+bbGresSportsBlock(17,125,10,3,5);bbGresSportsBlock(-52,135,8,2.8,4.6);bbGresSportsBlock(52,153,8,3.4,4.5);bbGresSportsBlock(52,143,10,.25,6,3.65);
+for(const x of [48.4,55.6])for(const z of [140.4,145.6])bbGresSportsBlock(x,z,.30,3.65,.30);
+for(const z of [bbGresFootball.z-20.9,bbGresFootball.z+20.9])for(const s of [-1,1])bbGresSportsBlock(bbGresFootball.x+s*2.75,z,.13,1.95,.13);
+const bbGresSouthTrees=[];
+for(const [x,z] of [[-88,86],[-91,114],[-89,140],[-91,163],[-84,186],[-29,186],[-17,185],[10,184],[26,179],[48,185],[86,186],[110,190],[136,184],[164,172],[183,144],[174,96],[182,61],[150,18],[121,12],[100,15],[-14,85],[-21,112],[30,114],[27,119],[-33,128],[-71,151]]){
+ if(bbGresRoads.some(r=>bbGresSegGap(x,z,r)<r.w/2+1.8)||bbGresHouses.some(h=>Math.abs(x-h.x)<h.w/2+1.2&&Math.abs(z-h.z)<h.d/2+1.2))continue;
+ const block=bbGresCollider(x,z,.7,3.5,.7,0,'gresTree');bbGresSouthTrees.push({x,z,block})
+}
+function bbGresPitchLine(x,z,X,Z,w=.095){const dx=X-x,dz=Z-z,l=Math.hypot(dx,dz);box((x+X)/2,.094,(z+Z)/2,w,.016,l,'#f7f1da',Math.atan2(dx,dz))}
+function bbGresSportsMesh(){
+ const c=bbGresCricket,f=bbGresFootball;
+ for(let i=-14;i<=14;i++){const z=c.z+i*c.rz/15,w=2*c.rx*Math.sqrt(Math.max(0,1-(i/15)**2));box(c.x,.035,z,w,.024,c.rz/15+.04,i%2?'#6b9d49':'#78a95a')}
+ for(let i=0;i<64;i++){const a=i*Math.PI/32,b=(i+1)*Math.PI/32;bbGresPitchLine(c.x+Math.cos(a)*(c.rx-.6),c.z+Math.sin(a)*(c.rz-.6),c.x+Math.cos(b)*(c.rx-.6),c.z+Math.sin(b)*(c.rz-.6),.07)}
+ box(c.x,.069,c.z,7.5,.03,18.5,'#a8a079');box(c.x,.103,c.z,3.1,.018,16,'#c5b68c');
+ for(const k of [-1,1]){const z=c.z+k*6.75;bbGresPitchLine(c.x-1.45,z,c.x+1.45,z,.06);bbGresPitchLine(c.x-1.65,z-k*1.0,c.x+1.65,z-k*1.0,.06);for(const a of [-1,0,1])box(c.x+a*.115,.12,z,.06,.61,.06,'#eae4c8');box(c.x,.73,z,.28,.045,.065,'#a88b51')}
+ box(17,0,125,10,3,5,'#b5a488');cityGabledRoof(17,3,125,10,5,'#43564a');for(const k of [-1,1])box(17+k*2.7,1.05,127.54,1.45,1.16,.1,'#72949a');box(17,0,127.57,1.10,2.1,.1,'#48573c');bbGriffinSign(17,2.55,127.65,'CRICKET CLUB',1);
+ for(let i=0;i<3;i++){box(12+i*3.5,.39,129.5,2.4,.13,.65,'#997446');box(12+i*3.5,.52,129.22,2.4,.45,.12,'#997446')}
+ box(f.x,.035,f.z,f.w+3,.025,f.d+3,'#609348');for(let i=0;i<10;i++)box(f.x,.066,f.z-f.d/2+(i+.5)*f.d/10,f.w,.019,f.d/10,i%2?'#6aa54f':'#78b05b');
+ const L=f.x-f.w/2+.7,R=f.x+f.w/2-.7,F=f.z-f.d/2+1.4,B=f.z+f.d/2-1.4;
+ for(const [x,z,X,Z] of [[L,F,R,F],[R,F,R,B],[R,B,L,B],[L,B,L,F],[L,f.z,R,f.z]])bbGresPitchLine(x,z,X,Z);
+ for(let i=0;i<36;i++){const a=i*Math.PI/18,b=(i+1)*Math.PI/18;bbGresPitchLine(f.x+Math.cos(a)*4.1,f.z+Math.sin(a)*4.1,f.x+Math.cos(b)*4.1,f.z+Math.sin(b)*4.1)}
+ box(f.x,.095,f.z,.145,.018,.145,'#f7f1da');
+ for(const s of [-1,1]){const z=s<0?F:B,u=z-s*6.9;for(const k of [-1,1])bbGresPitchLine(f.x+k*8.2,z,f.x+k*8.2,u);bbGresPitchLine(f.x-8.2,u,f.x+8.2,u);box(f.x,.095,z-s*5,.13,.023,.13,'#fff5d9');
+  const gz=f.z+s*20.9;for(const k of [-1,1]){box(f.x+k*2.75,0,gz,.13,1.95,.13,'#f3f1db');box(f.x+k*2.75,0,gz+s*1.45,.08,1.45,.08,'#c1c8bb')}
+  box(f.x,1.88,gz,5.6,.12,.12,'#f3f1db');box(f.x,1.41,gz+s*1.45,5.6,.07,.07,'#c1c8bb');
+  for(let i=0;i<=20;i++)box(f.x-2.75+i*.275,0,gz+s*1.45,.021,1.44,.021,'#b6c5b3');
+  for(let i=1;i<7;i++)box(f.x,i*.22,gz+s*1.45,5.5,.021,.021,'#b6c5b3')
+ }
+ box(-52,0,135,8,2.8,4.6,'#b7a78b');cityGabledRoof(-52,2.8,135,8,4.6,'#44584b');bbGriffinSign(-52,2.35,137.4,'FOOTBALL CLUB',1);
+ box(52,.02,145,16,.055,18,'#929494');box(52,0,153,8,3.4,4.5,'#d7d0bc');box(52,1.0,150.7,6.95,1.4,.14,'#788f98');box(52,0,150.62,1.05,2.15,.15,'#535d5a');
+ box(52,3.65,143,10,.25,6,'#e6e4d9');box(52,3.83,140,10,.13,.10,'#c4ac5b');
+ for(const x of [48.4,55.6])for(const z of [140.4,145.6])box(x,0,z,.30,3.65,.30,'#d1c9b5');
+ for(const x of [49.5,54.5]){box(x,.06,143,.55,1.27,.55,'#d4c8ab');box(x,.80,143+.29,.38,.38,.045,'#343d3b')}
+ bbGriffinSign(52,3.24,150.62,'FUEL',-1);
+ for(const p of bbGresSouthTrees){const start=vertices.length;bbGresTreeMesh(p.x,p.z);wallCaptureKey(p.block,start)}
 }
 function bbGresVillageExtension(){
  bbGriffinTerrainMesh();bbGriffinRailway();
@@ -2131,6 +2218,8 @@ function bbGresVillageExtension(){
  bbGriffinSign(bbGP.x,3.06,f+.24,'GRIFFIN INN',1);
  box(-76,.02,-29.1,11.2,.075,5.1,'#8c8e88');
  bbGriffinInterior();
+ for(const v of bbGresPubs.slice(1))bbGresNewPubMesh(v);
+ bbGresSportsMesh();
  // Small school frontage and car park, no interior, characters or objectives.
  box(-55.7,0,10.5,4.7,3,5.5,'#bda98e');cityGabledRoof(-55.7,3,10.5,4.7,5.5,'#52595a');
  box(-36.5,.021,4.7,9.0,.07,13.3,'#747b7d');
@@ -2166,6 +2255,15 @@ function bbGresLandscape(){
  // Abstract protection beacons — separate from original heritage structures.
  for(const [p,c] of [[bbGresTree,'#d3e4a0']]){box(p.x,.09,p.z+3,2,.08,2,c);for(const s of [-1,1])box(p.x+s*.9,.17,p.z+3,.08,.6,.08,c)}
 }
+let bbGresPhysIndex=null,bbGresPhysCount=-1;
+const bbGresPhysPrior=cityPhysicsBounds;
+cityPhysicsBounds=function(x0,z0,x1,z1){
+ if(map!==bbGresMap)return bbGresPhysPrior(x0,z0,x1,z1);
+ if(![x0,z0,x1,z1].every(Number.isFinite))return bbGresBlocks;
+ const size=12;if(!bbGresPhysIndex||bbGresPhysCount!==bbGresBlocks.length){bbGresPhysIndex=new Map();bbGresPhysCount=bbGresBlocks.length;
+  for(const b of bbGresBlocks)for(let i=Math.floor((b[0]-b[2]/2)/size);i<=Math.floor((b[0]+b[2]/2)/size);i++)for(let j=Math.floor((b[1]-b[4]/2)/size);j<=Math.floor((b[1]+b[4]/2)/size);j++){const k=i+','+j;if(!bbGresPhysIndex.has(k))bbGresPhysIndex.set(k,[]);bbGresPhysIndex.get(k).push(b)}}
+ const cells=new Set();for(let i=Math.floor(Math.max(-bbGresLimit-4,x0)/size);i<=Math.floor(Math.min(bbGresLimit+4,x1)/size);i++)for(let j=Math.floor(Math.max(-bbGresLimit-4,z0)/size);j<=Math.floor(Math.min(bbGresLimit+4,z1)/size);j++)for(const b of bbGresPhysIndex.get(i+','+j)||[])cells.add(b);return [...cells]
+};
 const bbGresBuildBase=buildMap;
 buildMap=function(force=false){
  if(map!==bbGresMap)return bbGresBuildBase(force);
@@ -2913,7 +3011,7 @@ bbJoshModal=function(...args){bbHistoryPhoto.hidden=true;return bbHistoryModalPr
 const bbHistoryStopPrior=bbJoshStop;
 bbJoshStop=function(r){bbHistoryStopPrior(r);const s=bbJoshStops[r.tour.index],key={'Remembering the Gresford disaster':'painting','The Trevor family memorials':'effigy','Medieval stained glass':'glass','The Romano-British altar stone':'altar'}[s.title];if(key){bbHistoryPhoto.src=bbHistoryPics[key];bbHistoryPhoto.alt=s.title;bbHistoryPhoto.hidden=false}};
 function bbGresRoamOffer(r,again=false){
- r.roamPrompt=true;bbJoshModal(again?'Continue exploring?':'Mission complete · explore Gresford?','Return to the lobby, or take a stroll around the village with your weapons, optional patrols and a visit to the Griffin Inn. Your completed mission reward is already secured.','GRESFORD · FREE ROAM',true);
+ r.roamPrompt=true;bbJoshModal(again?'Continue exploring?':'Mission complete · explore Gresford?','Return to the lobby, or take a stroll around the village with your weapons, optional patrols and visits to the Griffin Inn, Legion and Plough. Your completed mission reward is already secured.','GRESFORD · FREE ROAM',true);
  bbJoshButton('Go for a stroll',()=>bbGresRoamStart(r));bbJoshButton('Return to lobby',()=>bbGresRoamExit(r));
 }
 function bbGresRoamStart(r){
@@ -2946,9 +3044,9 @@ throwGrenade=function(...args){if(bbGresActive()&&(bbGresRun?.roamPrompt||bbGrif
 const bbGresRoamRocketPrior=fireAttachedRocket;
 fireAttachedRocket=function(...args){if(bbGresActive()&&(bbGresRun?.roamPrompt||bbGriffinStroll()&&bbGriffinInside()))return false;return bbGresRoamRocketPrior(...args)};
 const bbGresRoamHudPrior=updateHUD;
-updateHUD=function(...args){bbGresRoamHudPrior(...args);const r=bbGresRun;if(bbGresActive()&&(r?.roaming||r?.roamPrompt)){$('bbGresPhase').textContent='FREE ROAM · MISSION COMPLETE';$('roundLabel').textContent='GRESFORD · VILLAGE STROLL'}};
+updateHUD=function(...args){bbGresRoamHudPrior(...args);const r=bbGresRun;if(bbGresActive()&&(r?.roaming||r?.roamPrompt)){$('bbGresPhase').textContent='FREE ROAM · MISSION COMPLETE';$('roundLabel').textContent='GRESFORD · '+bbGresPubDestination().name.toUpperCase()}};
 const bbGresRoamTargetPrior=objectiveTarget;
-objectiveTarget=function(...args){if(bbGresActive()&&(bbGresRun?.roaming||bbGresRun?.roamPrompt))return {p:bbGriffinTarget(),name:'Griffin Inn'};return bbGresRoamTargetPrior(...args)};
+objectiveTarget=function(...args){if(bbGresActive()&&(bbGresRun?.roaming||bbGresRun?.roamPrompt))return {p:bbGriffinTarget(),name:bbGresPubDestination().name};return bbGresRoamTargetPrior(...args)};
 window.addEventListener('keydown',e=>{const r=bbGresRun;if(!bbGresActive()||!r?.roamPrompt)return;const k=e.key.toLowerCase();if(!['enter','y','n','escape'].includes(k))return;e.preventDefault();e.stopImmediatePropagation();if(!e.repeat){if(k==='enter'||k==='y')bbGresRoamStart(r);else bbGresRoamExit(r)}},true);
 // Destructible ordinary scenery; heritage buildings, graves and the ancient yew are never wall keys.
 const bbGresDamageKinds=new Set(['gresHouseWall','gresGardenWall','gresHillWall','gresTree','gresYardTree','gresVillageTree']);
@@ -3017,9 +3115,11 @@ dogStart=function(...args){
 
 // V29 — active post-mission exploration, with the original Turf-style pub activity.
 function bbGriffinStroll(){return bbGresActive()&&!!bbGresRun?.roaming}
-function bbGriffinInside(p=player){return !!p&&Math.abs(p.x-bbGP.x)<bbGP.w/2-.15&&Math.abs(p.z-bbGP.z)<bbGP.d/2-.15&&p.y<2.7}
+function bbGresPubAt(p=player){return p&&bbGresPubs.find(v=>Math.abs(p.x-v.x)<v.w/2-.15&&Math.abs(p.z-v.z)<v.d/2-.15&&p.y<2.7)||null}
+function bbGriffinInside(p=player){return !!bbGresPubAt(p)}
+function bbGresPubDestination(){const r=bbGresRun?.griffin;return bbGresPubAt()||bbGresPubs.find(v=>!r?.pubs?.[v.id]?.pub?.prompted)||bbGresPubs.reduce((a,b)=>dist(player,a)<dist(player,b)?a:b)}
 function bbGriffinTarget(){
- if(bbGriffinInside())return bbGriffinBar;
+ const venue=bbGresPubDestination();if(bbGriffinInside())return venue.bar;
  const p=player,g=bbGresYard;
  if(p.x>-50.3&&p.x<-23.8&&p.z>-46.3&&p.z<-33.5){
   if(p.x>-44.9)return {x:-45.8,z:-40,y:0};
@@ -3027,15 +3127,17 @@ function bbGriffinTarget(){
  }
  if(p.z>=-33.5&&p.z<-28.15&&Math.abs(p.x+45.8)<2.65)return {x:-45.8,z:-27.4,y:0};
  if(p.x>g.L&&p.x<g.R&&p.z>g.B&&p.z<g.F)return {x:g.front,z:g.F+1.2,y:0};
- return {x:bbGriffinDoor.x,z:bbGriffinDoor.z-.7,y:0}
+ return {x:venue.door.x,z:venue.door.z-.7,y:0}
 }
 function bbGriffinStart(r){
  if(r.griffin)return;
- const j=r.griffin={pub:null,entryTime:0,inside:false,drunk:null,drinkOffered:false};
- cityPubInit(j);const p=j.pub;
- // The familiar bar and six tables have a smaller, village-sized footprint.
- p.fans=p.fans.filter(a=>[0,2,4,5,7,9].includes(a.index)).map(a=>bbGriffinFromCity(a));
- p.wayne=bbGriffinFromCity(p.wayne);p.wayne.name='BARMAN';p.wayne.scale=1;
+ const root=r.griffin={pubs:{},pub:null,drunk:null};
+ for(const venue of bbGresPubs){
+  const j=root.pubs[venue.id]={venue,pub:null,entryTime:0,inside:false,drinkOffered:false};
+  cityPubInit(j);const p=j.pub;
+  p.fans=p.fans.filter(a=>[0,2,4,5,7,9].includes(a.index)).map(a=>bbGriffinFromCity(a,venue));
+  p.wayne=bbGriffinFromCity(p.wayne,venue);p.wayne.name='BARMAN';p.wayne.scale=1;
+ }
  // Fresh robot patrols in open fictional scenery; never in the church or pub.
  for(const [i,[x,z]] of [[-7,10],[17,24],[-6,57],[51,7]].entries()){
   const spot=safeGround(x,z);if(!spot||bbGriffinInside(spot))continue;
@@ -3043,18 +3145,18 @@ function bbGriffinStart(r){
   b.patrolPhase=i*1.6;bots.push(b);
  }
 }
-function bbGriffinMove(a,target,dt,speed,stop=.9){
- const aa=bbGriffinToCity(a),tt=bbGriffinToCity(target),scale=Math.min(bbGP.sx,bbGP.sz);
+function bbGriffinMove(a,target,dt,speed,stop=.9,v=bbGP){
+ const aa=bbGriffinToCity(a,v),tt=bbGriffinToCity(target,v),scale=Math.min(v.sx,v.sz);
  // The Turf's navigation grid is still in its original coordinate system.
  const reached=cityPubMove(aa,tt,dt,speed/scale,stop/scale);
- const loc=bbGriffinFromCity(aa);
- a.x=loc.x;a.z=loc.z;a.yaw=Math.atan2(Math.sin(aa.yaw||0)*bbGP.sx,Math.cos(aa.yaw||0)*bbGP.sz);
+ const loc=bbGriffinFromCity(aa,v);
+ a.x=loc.x;a.z=loc.z;a.yaw=Math.atan2(Math.sin(aa.yaw||0)*v.sx,Math.cos(aa.yaw||0)*v.sz);
  for(const k of ['walk','moving','path','routeGoal','nav'])a[k]=aa[k];
  return reached||dist(a,target)<=stop+.08;
 }
 function bbGriffinDrink(j){
  j.drinkOffered=true;
- return cityExtraModal('griffinBar','Order a drink?','Order at the Griffin Inn. The game simulates temporary movement sway; no drink is required.',[...[1,2,3,6].map(n=>[n+' pint'+(n===1?'':'s')+' · £'+n*5,()=>{if(!cityBuyPints(j,n))announce('NOT ENOUGH GAME CASH')}]),['No drink',()=>{}]],()=>{});
+ return cityExtraModal('griffinBar','Order a drink?','Order at '+j.venue.name+'. The game simulates temporary movement sway; no drink is required.',[...[1,2,3,6].map(n=>[n+' pint'+(n===1?'':'s')+' · £'+n*5,()=>{if(!cityBuyPints(bbGresRun.griffin,n))announce('NOT ENOUGH GAME CASH')}]),['No drink',()=>{}]],()=>{});
 }
 function bbGriffinPrompt(j){
  const p=j.pub;p.prompted=true;
@@ -3065,26 +3167,27 @@ function bbGriffinResolve(j){
  const p=j.pub;p.fight=false;p.finished=true;p.drinkAt=matchElapsed+.8;announce('PUB BOUT COMPLETE');$('fire').textContent='PUNCH'
 }
 function bbGriffinTick(r,dt){
- const j=r.griffin,p=j?.pub;if(!p)return false;
- cityDrinkTick(j,dt);player.pubPunchT=Math.max(0,(player.pubPunchT||0)-dt);
- const inside=bbGriffinInside();$('fire').textContent=inside?'PUNCH':'FIRE';
- if(!inside){j.entryTime=0;if(p.fight){p.outsideSince??=matchElapsed;if(matchElapsed-p.outsideSince>3){p.fight=false;p.finished=true;p.drinkAt=0;}}j.inside=false;return false}
+ const root=r.griffin;if(!root)return false;
+ cityDrinkTick(root,dt);player.pubPunchT=Math.max(0,(player.pubPunchT||0)-dt);
+ const v=bbGresPubAt(),j=v&&root.pubs[v.id],p=j?.pub;root.pub=p||null;$('fire').textContent=p?'PUNCH':'FIRE';
+ for(const other of Object.values(root.pubs)){if(other===j)continue;other.entryTime=0;other.inside=false;const z=other.pub;if(z.fight){z.outsideSince??=matchElapsed;if(matchElapsed-z.outsideSince>3){z.fight=false;z.finished=true;z.drinkAt=0}}}
+ if(!p)return false;
  p.outsideSince=null;j.inside=true;j.entryTime+=dt;
  if(!p.prompted&&j.entryTime>=5&&!paused)return bbGriffinPrompt(j);
  if(p.drinkAt&&matchElapsed>=p.drinkAt){p.drinkAt=0;return bbGriffinDrink(j)}
  if(!p.fight)return false;
  const w=p.wayne,boss=p.fans.find(a=>a.boss),alive=p.fans.filter(a=>a.hp>0&&!a.boss);
  w.punchT=Math.max(0,(w.punchT||0)-dt);for(const a of p.fans){a.flash=Math.max(0,(a.flash||0)-dt);a.punchT=Math.max(0,(a.punchT||0)-dt);a.cooldown=Math.max(0,(a.cooldown||0)-dt)}
- if(alive.length){const a=alive.sort((a,b)=>dist(w,a)-dist(w,b))[0];if(bbGriffinMove(w,a,dt,5.4,1.12)&&w.punchT<=0){w.yaw=Math.atan2(a.x-w.x,a.z-w.z);w.punchT=.32;a.hp=0;a.down=true;a.moving=false;sound(120,'triangle',.11,.03)}return false}
+ if(alive.length){const a=alive.sort((a,b)=>dist(w,a)-dist(w,b))[0];if(bbGriffinMove(w,a,dt,5.4,1.12,v)&&w.punchT<=0){w.yaw=Math.atan2(a.x-w.x,a.z-w.z);w.punchT=.32;a.hp=0;a.down=true;a.moving=false;sound(120,'triangle',.11,.03)}return false}
  if(!boss||boss.hp<=0){bbGriffinResolve(j);return false}
  p.bossAt??=matchElapsed;
- bbGriffinMove(boss,player,dt,3,1.17);boss.yaw=Math.atan2(player.x-boss.x,player.z-boss.z);
+ bbGriffinMove(boss,player,dt,3,1.17,v);boss.yaw=Math.atan2(player.x-boss.x,player.z-boss.z);
  if(dist(boss,player)<1.65&&boss.cooldown<=0){boss.punchT=.38;boss.cooldown=1.2;player.hp=Math.max(1,player.hp-4);shake=Math.max(shake,.07);sound(130,'triangle',.08,.03)}
- if(matchElapsed-p.bossAt>=10&&bbGriffinMove(w,boss,dt,5.4,1.18)){w.punchT=.32;boss.hp=0;boss.down=true;bbGriffinResolve(j)}
+ if(matchElapsed-p.bossAt>=10&&bbGriffinMove(w,boss,dt,5.4,1.18,v)){w.punchT=.32;boss.hp=0;boss.down=true;bbGriffinResolve(j)}
  return false
 }
-function bbGriffinPunch(j){
- const p=j?.pub;if(!p?.fight||player.cooldown>0||paused)return;
+function bbGriffinPunch(root){
+ const v=bbGresPubAt(),j=v&&root?.pubs?.[v.id],p=j?.pub;if(!p?.fight||player.cooldown>0||paused)return;
  player.cooldown=.48;player.pubPunchT=.32;player.pubPunchSide=!player.pubPunchSide;sound(155,'triangle',.075,.03);
  const b=p.fans.find(a=>a.boss&&a.hp>0);
  if(b&&p.fans.every(a=>a.boss||a.hp<=0)&&dist(b,player)<1.75&&dot(unit(V(b.x-player.x,0,b.z-player.z)),look(player.yaw,0))>.40&&lineClear(eye(),V(b.x,b.y+1.4,b.z))){
@@ -3108,7 +3211,7 @@ updateBot=function(b,dt){
  if(d<23&&b.cooldown<=0&&lineClear(V(b.x,b.y+1.3,b.z),eye())){botFire(b);b.cooldown=1.75}
 };
 function bbGriffinActorMesh(j){
- const p=j?.pub;if(!p||dist(player,bbGP)>40)return;
+ const p=j?.pub;if(!p||dist(player,j.venue)>40)return;
  for(const a of [p.wayne,...p.fans]){
   const staff=a===p.wayne,col={color:staff?'#202b36':['#58644b','#6b4650','#6a7381'][a.index%3],secondary:staff?'#14191e':'#343f47',body:{fashion:2,build:a.boss?2:0},appearance:{skinColor:staff?'#d6ab90':'#c89b7d',hair:staff?'#504139':a.index%2?'#6a4c3c':'#302b28',hairStyle:1},stripes:0};
   if(a.down){local(a,0,.05,0,.57,.25,1.0,col.color);local(a,0,.07,.65,.33,.30,.35,col.appearance.skinColor);local(a,0,.04,-.72,.44,.20,.65,'#303a41');continue}
@@ -3116,9 +3219,9 @@ function bbGriffinActorMesh(j){
   if(a.punchT>0){const k=Math.sin(Math.PI*clamp(a.punchT/.38,0,1));local(a,.23,1.16,.24+k*.50,.16,.17,.40,col.appearance.skinColor)}
   else if(!p.fight&&!p.finished&&!staff){const t=(matchElapsed+(a.index||0)*2.17)%8,k=t<1.1?Math.sin(t/1.1*Math.PI):0;local(a,.24,1.02+k*.40,.24+k*.09,.105,.16,.105,'#bc9750');local(a,.24,1.18+k*.40,.24+k*.09,.105,.035,.105,'#eee1bd')}
  }
- const d=cityDrinkEffect();if(d?.sickPoint&&d.sickUntil>matchElapsed){const t=1-clamp((d.sickUntil-matchElapsed)/1.3,0,1);for(let i=0;i<8;i++){const u=clamp(t*1.7-i*.045,0,1);if(u>0&&u<1)local(d.sickPoint,Math.sin(i*2.4)*u*.24,1.16*(1-u*u),.48+u*1.15,.045,.055,.065,'#b4ab64')}}
+ const d=bbGresPubAt()===j.venue?cityDrinkEffect():null;if(d?.sickPoint&&d.sickUntil>matchElapsed){const t=1-clamp((d.sickUntil-matchElapsed)/1.3,0,1);for(let i=0;i<8;i++){const u=clamp(t*1.7-i*.045,0,1);if(u>0&&u<1)local(d.sickPoint,Math.sin(i*2.4)*u*.24,1.16*(1-u*u),.48+u*1.15,.045,.055,.065,'#b4ab64')}}
 }
 const bbGriffinDynPrior=dynamicGeometry;
-dynamicGeometry=function(...args){const base=bbGriffinDynPrior(...args);if(!bbGriffinStroll())return base;const previous=vertices;vertices=[];try{bbGriffinActorMesh(bbGresRun.griffin);const out=new Float32Array(base.length+vertices.length);out.set(base);out.set(vertices,base.length);return out}finally{vertices=previous}};
+dynamicGeometry=function(...args){const base=bbGriffinDynPrior(...args);if(!bbGriffinStroll())return base;const previous=vertices;vertices=[];try{for(const j of Object.values(bbGresRun.griffin?.pubs||{}))bbGriffinActorMesh(j);const out=new Float32Array(base.length+vertices.length);out.set(base);out.set(vertices,base.length);return out}finally{vertices=previous}};
 
 })();
