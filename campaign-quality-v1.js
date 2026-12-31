@@ -1185,4 +1185,90 @@ renderOperators=function(){
 };
 bbEnsureStarter();operatorLobbyStatus();
 
+
+/* V16: permanent one-square-metre explosive impact scorch decals. */
+const bbScorchMarks=[];
+const bbScorchResetPrior=resetWorld;
+resetWorld=function(...args){bbScorchMarks.length=0;return bbScorchResetPrior(...args)};
+function bbScorchFace(p,loc){
+ const b=loc?.wallBlock;
+ if(b){
+  const min={x:b[0]-b[2]/2,y:b[5]||0,z:b[1]-b[4]/2},max={x:b[0]+b[2]/2,y:(b[5]||0)+b[3],z:b[1]+b[4]/2};
+  let axis='x',side=1,best=Infinity;
+  for(const k of ['x','y','z'])for(const sign of [-1,1]){
+   const gap=Math.abs(p[k]-(sign>0?max[k]:min[k]));if(gap<best||(gap===best&&loc.zone==='platform'&&k==='y'&&sign===1)){best=gap;axis=k;side=sign}
+  }
+  const axes=['x','y','z'].filter(k=>k!==axis),u=axes[0],v=axes[1],c={...p};
+  c[axis]=(side>0?max[axis]:min[axis])+side*.025;
+  return {p:c,axis,side,u,v,b,tree:loc.tree,u0:Math.max(min[u],p[u]-.5),u1:Math.min(max[u],p[u]+.5),v0:Math.max(min[v],p[v]-.5),v1:Math.min(max[v],p[v]+.5)};
+ }
+ const n=loc?.normal;
+ if(!n||!['wall','ceiling'].includes(loc.zone))return null;
+ const axis=loc.zone==='ceiling'?'y':Math.abs(n.x)>=Math.abs(n.z)?'x':'z',side=Math.sign(n[axis])||-1,axes=['x','y','z'].filter(k=>k!==axis),u=axes[0],v=axes[1],c={...p};c[axis]+=side*.025;
+ return {p:c,axis,side,u,v,u0:p[u]-.5,u1:p[u]+.5,v0:p[v]-.5,v1:p[v]+.5};
+}
+function bbScorchGround(p,feet=false){
+ const above=p.y+(feet?.13:.28),y=floorAt(p.x,p.z,above,.025);
+ if(!Number.isFinite(y)||y>above+.08)return null;
+ // Prefer the actual platform or roof supporting the actor/impact, rather than a floating mark.
+ const b=cityPhysicsNear(p.x,p.z,.12).find(b=>!wallIsBroken(b)&&Math.abs((b[5]||0)+b[3]-y)<.06&&overlapXZ(p.x,p.z,b,0));
+ if(b)return bbScorchFace(V(p.x,(b[5]||0)+b[3],p.z),{wallBlock:b,zone:'platform'});
+ const offset=map===JUNGLE_MAP&&tribeMode()&&TRIBE_CAMPS.some(q=>Math.abs(p.x-q.x)<q.w/2&&Math.abs(p.z-q.z)<q.d/2)?.105:.035;
+ return {p:V(p.x,y+offset,p.z),axis:'y',side:1,u:'x',v:'z',u0:p.x-.5,u1:p.x+.5,v0:p.z-.5,v1:p.z+.5,ground:true,baseY:y,offset,bridge:map===JUNGLE_MAP&&bridgeFootprint(p.x,p.z)};
+}
+function bbScorchAdd(m){
+ if(!m||m.u1-m.u0<.015||m.v1-m.v0<.015)return;
+ if(bbScorchMarks.some(a=>a.axis===m.axis&&a.side===m.side&&a.b===m.b&&Math.hypot(a.p.x-m.p.x,a.p.y-m.p.y,a.p.z-m.p.z)<.14))return;
+ bbScorchMarks.push(m);
+}
+function bbBlastSnapshot(p,impact,r){
+ const loc=impact||surfaceAt(p);
+ const nearby=cityPhysicsNear(p.x,p.z,1.25).filter(b=>!wallIsBroken(b)&&wallKey(b)&&nearBlock(p,b,1.1));
+ const soldiers=[...new Set([...bots,...heliPilots])].filter(b=>b.hp>0&&b.humanEnemy&&Math.abs(b.y-p.y)<r+2&&Math.hypot(b.x-p.x,b.z-p.z)<r+1).map(b=>({b,hp:b.hp,p:V(b.x,b.y,b.z)}));
+ return {loc,nearby,soldiers};
+}
+function bbBlastScorch(p,r,snap){
+ const {loc,nearby,soldiers}=snap;
+ const wallGone=loc.wallBlock&&wallIsBroken(loc.wallBlock)||nearby.some(b=>wallIsBroken(b))||loc.fortGate?.leaf?.broken;
+ if(loc.bot){
+  const s=soldiers.find(s=>s.b===loc.bot);if(s)bbScorchAdd(bbScorchGround(s.p,true));else if(!wallGone)bbScorchAdd(bbScorchGround(p));
+ }else if(!wallGone&&!loc.fortGate){
+  if(loc.wallBlock||loc.zone==='wall'||loc.zone==='ceiling')bbScorchAdd(bbScorchFace(p,loc));
+  else {const m=bbScorchGround(p);if(m&&Math.abs(p.y-m.p.y)<=r+.25)bbScorchAdd(m)}
+ }
+ // Splash-hit soldiers get their own ground mark at the pre-blast standing position.
+ for(const s of soldiers)if(s.b.hp<s.hp||s.b===loc.bot)bbScorchAdd(bbScorchGround(s.p,true));
+}
+const bbScorchBoomPrior=boom;
+boom=function(s,p,impact=null){
+ if(mode!=='play'||!s.blast||s.freeze||!(fxProfile(s.weapon).kind==='rocket'||/rocket|bazooka|grenade/i.test(String(s.weapon))))return bbScorchBoomPrior(s,p,impact);
+ const r=s.blast||2.8,snap=bbBlastSnapshot(p,impact,r),result=bbScorchBoomPrior(s,p,impact);
+ bbBlastScorch(p,r,snap);return result;
+};
+const bbScorchGrenadePrior=explodeGrenade;
+explodeGrenade=function(q){
+ if(mode!=='play'||q.g.smoke||q.g.blackout||q.g.freeze||!(q.g.damage>0))return bbScorchGrenadePrior(q);
+ const p={...q.p},r=q.g.radius||2.8,snap=bbBlastSnapshot(p,null,r),result=bbScorchGrenadePrior(q);
+ bbBlastScorch(p,r,snap);return result;
+};
+function bbScorchQuad(a,b,c,d,col){
+ triangle(a,b,c,col);triangle(a,c,d,col);triangle(c,b,a,col);triangle(d,c,a,col);
+}
+const bbScorchDrawPrior=bulletMarkGeometry;
+bulletMarkGeometry=function(){
+ bbScorchDrawPrior();if(mode!=='play'||!player)return;
+ for(const m of bbScorchMarks){
+  if(m.b&&wallIsBroken(m.b)||Number.isInteger(m.tree)&&jungleTrees[m.tree]?.bent||m.bridge&&!bridgeFootprint(m.p.x,m.p.z)||dist(m.p,player)>85)continue;
+  const at=(u,v)=>{const p={...m.p};p[m.u]=u;p[m.v]=v;
+   if(m.ground&&map===JUNGLE_MAP){const h=Math.max(bridgeSupport(p.x,p.z),jungleGrade(p.x,p.z));if(Math.abs(h-m.baseY)<.45)p.y=h+m.offset}
+   if(m.ground&&map===CITY_MAP){const h=cityPavementHeight(p.x,p.z);if(Math.abs(h-m.baseY)<.25)p.y=h+m.offset}
+   return p};
+  const n=4,du=(m.u1-m.u0)/n,dv=(m.v1-m.v0)/n;
+  for(let i=0;i<n;i++)for(let j=0;j<n;j++){
+   const u=m.u0+i*du,v=m.v0+j*dv,col=rgb(['#10100f','#171715','#1d1b18','#0c0c0b'][(i*7+j*3)%4]);
+   bbScorchQuad(at(u,v),at(u+du,v),at(u+du,v+dv),at(u,v+dv),col);
+  }
+ }
+};
+
 })();
