@@ -454,4 +454,101 @@ defeatGeometry=function(){
  for(const d of air){const b=d.pose;if(player&&dist(b,player)>55)continue;const f=d.dropFall.landed?clamp(d.landT/.32,0,1):0,ease=f*f*(3-2*f),pose={...b,y:b.y-.76*(b.scale||1)*ease,flipAngle:d.side*Math.PI*.5*ease,sideFlip:true,walk:0};
  if(d.outfit)humanModel(pose,d.outfit,0,false);else robotModel(pose)}
 };
+
+/* Quiet knockouts, small impact stains, and clickable lobby scrolling. */
+let quietPair=[],hunterSpoken=false;
+const priorInitMission=initMission;
+initMission=function(...a){quietPair=[];hunterSpoken=false;return priorInitMission(...a)};
+function quietChoice(){if(!quietPair.length)quietPair=Math.random()<.5?[true,false]:[false,true];return quietPair.shift()}
+const priorGroundDefeat=queueDefeatScene;
+queueDefeatScene=function(b,source,location=null,outfit=null,force=null){
+ if(airborneActor(b)||force||b.ally||b.operator||b.escort||b.boss||b.objectiveBoss)return priorGroundDefeat(b,source,location,outfit,force);
+ if(!quietChoice()){const dramatic=outfit?['stumble','facefall','comedy','twirl','gearPop']:['overload','spinout','shutdown','gearPop'];return priorGroundDefeat(b,source,location,outfit,pick(dramatic))}
+ const pose={...b,hp:1,walk:0,moving:false,freeze:0,flash:0,taserT:0,captureT:0,spawnGlow:0,camouflage:false,cloakRevealUntil:Infinity,sideMotion:null,hunterHop:null,hunterFalling:false,finaleHunter:false,finaleStage:'',dogHolding:false,prone:false,crouched:false,posture:null,poseHeight:1,flipAngle:0,scale:b.scale||1};
+ const fall=pick(['left','right','forward','backward']);
+ deathScenes.push({kind:'bbQuiet',pose,outfit,source,location,t:0,life:6.5,fall});
+ if(deathScenes.length>32)deathScenes.shift();
+};
+const priorQuietGeometry=defeatGeometry;
+defeatGeometry=function(){
+ const all=deathScenes,quiet=all.filter(d=>d.kind==='bbQuiet');if(!quiet.length)return priorQuietGeometry();
+ deathScenes=all.filter(d=>d.kind!=='bbQuiet');try{priorQuietGeometry()}finally{deathScenes=all}
+ for(const d of quiet){const b=d.pose;if(player&&dist(b,player)>55)continue;
+ const u=clamp(d.t/.48,0,1),ease=u*u*(3-2*u),side=d.fall==='left'||d.fall==='right',sign=d.fall==='left'||d.fall==='forward'?-1:1;
+ const pose={...b,y:b.y-.76*(b.scale||1)*ease,flipAngle:sign*Math.PI*.5*ease,sideFlip:side,walk:0};
+ if(d.outfit)humanModel(pose,d.outfit,0,false);else robotModel(pose)}
+};
+function organicEnemy(b){return !!(b&&(b.humanEnemy||b.hunter||b.giantHunter||b.cityStealthBoss)&&!b.ally&&!b.escort&&!b.raceCar&&!b.cityCombatVehicle)}
+function hunterBlood(b){return !!(b.hunter||b.giantHunter||b.cityStealthBoss)}
+function impactMark(b,location,at){
+ const q=location.point,sc=at.scale||1,sy=Math.sin(at.yaw||0),cy=Math.cos(at.yaw||0),dx=(q.x-at.x)/sc,dz=(q.z-at.z)/sc;
+ let x=dx*cy-dz*sy,z=dx*sy+dz*cy,y=(q.y-at.y)/sc;
+ if(y<-.1||y>2.55)return null;
+ const zone=location.zone,n=location.normal,nx=n?n.x*cy-n.z*sy:x,nz=n?n.x*sy+n.z*cy:z;
+ const side=Math.abs(nx)>Math.abs(nz),sign=Math.sign(side?nx:nz)||1;
+ const human=!hunterBlood(b),arm=zone==='arm',leg=zone==='leg',head=zone==='head';
+ let halfX=human?.30:.43,halfZ=human?.20:.30;
+ if(head){halfX=human?.21:.34;halfZ=human?.20:.32;y=clamp(y,human?1.50:1.38,human?1.87:1.94)}
+ else if(leg){halfX=human?.25:.33;halfZ=human?.15:.21;y=clamp(y,.16,human?.74:.57)}
+ else if(arm){halfX=human?.52:.74;halfZ=human?.18:.23;y=clamp(y,.83,1.30)}
+ else{y=clamp(y,human?.84:.61,1.33);}
+ if(side){x=sign*halfX;z=clamp(z,-halfZ+.04,halfZ-.04)}else{z=sign*halfZ;x=clamp(x,-halfX+.035,halfX-.035)}
+ return {x,y,z,side,size:.055+Math.random()*.035,t:matchElapsed,zone,green:hunterBlood(b)};
+}
+const priorHitForMarks=hitBot;
+hitBot=function(b,dmg,freeze=false,head=false,source=currentGun().id,bounced=false,location=null){
+ const before=b?.hp||0,eligible=before>0&&dmg>0&&organicEnemy(b)&&location?.point&&['body','head','leg','arm'].includes(location.zone)&&source!=='close-strike'&&source!=='football-kick'&&source!=='dogTeeth'&&source!=='dogBounce'&&!item(guns,source)?.melee;
+ const at=eligible?{x:b.x,y:b.y,z:b.z,yaw:b.yaw,scale:b.scale}:null,mark=eligible?impactMark(b,location,at):null;
+ const result=priorHitForMarks(b,dmg,freeze,head,source,bounced,location);
+ if(mark&&b.hp<before){
+  b.bbHitCount=(b.bbHitCount||0)+1;b.bbMarks=[...(b.bbMarks||[]),mark].slice(-10);
+  if(b.hp<=0){for(let i=deathScenes.length-1;i>=0;i--){const d=deathScenes[i];if(d.pose?.id===b.id&&d.t===0){d.pose.bbMarks=b.bbMarks;d.pose.bbHitCount=b.bbHitCount;break}}}
+  if(mark.green&&!hunterSpoken){hunterSpoken=true;avatarCancelSpeech(false);avatarSpeak('If it bleeds, we can kill it.','YOU',avatarBody.accent,false,true)}
+ }
+ return result;
+};
+function markGeometry(b,human){
+ if(!b.bbMarks?.length||b.hp<=0||player&&dist(b,player)>42)return;
+ const model=canyonDepthModel(b),drop=human&&!model.flipAngle&&model.posture?stanceDrop(model.posture):0,body={...model,poseHeight:1,gaitPose:null};
+ const marks=b.bbMarks.slice(lite()?-5:-10),flow=b.bbHitCount>=5;
+ for(let i=0;i<marks.length;i++){
+  const m=marks[i],c=m.green?'#53bb39':'#8d242a',s=m.size,y=m.y-drop;
+  const w=m.side?.017:s,d=m.side?s:.017;local(body,m.x,y-s*.42,m.z,w,s,d,c);
+  if(flow&&i>=marks.length-3){const length=Math.min(.15,.035+Math.max(0,matchElapsed-m.t)*.035),th=.025;local(body,m.x,Math.max(.05,y-length),m.z,m.side?.020:th,length,m.side?th:.020,c)}
+ }
+}
+const priorHumanMarks=humanModel;
+humanModel=function(p,outfit,walk=0,armed=true){
+ if(p.bbLandingT>0&&!p.flipAngle)p={...p,crouched:true,posture:'squat',moving:false};
+ const out=priorHumanMarks(p,outfit,walk,armed);if(p.bbMarks?.length)markGeometry(p,true);return out
+};
+const priorRobotMarks=robotModel;
+robotModel=function(b){
+ if(b.bbLandingT>0&&b.hp>0){if(b.humanEnemy&&!b.hunter&&!b.boss)return humanModel({...b,posture:'squat',crouched:true},enemySoldierOutfit(b),0,true);b={...b,poseHeight:.72}}
+ const out=priorRobotMarks(b);
+ if(b.bbMarks?.length&&(!(b.humanEnemy&&!b.hunter&&!b.boss)||hunterBlood(b))&&(!hunterBlood(b)||!['hidden','eyes','outline'].includes(hunterCloakMode(b))))markGeometry(b,false);
+ return out;
+};
+const priorMarkBotUpdate=updateBot;
+updateBot=function(b,dt){const was=b.hp;const out=priorMarkBotUpdate(b,dt);if(was<=0&&b.hp>0){delete b.bbMarks;delete b.bbHitCount;delete b.bbAirDeath;delete b.bbLandingT;delete b.deathQueued}return out};
+const priorMarkHeli=updateHeliEffects;
+updateHeliEffects=function(dt){const stains=new Map(heliPilots.filter(p=>p.bbMarks?.length).map(p=>[p.id,p]));const before=bots.length;const result=priorMarkHeli(dt);for(const b of bots.slice(before)){const p=stains.get(b.id);if(p){b.bbMarks=p.bbMarks;b.bbHitCount=p.bbHitCount}}return result};
+
+const priorScrollTarget=scrollTargetFor;
+function moreScroll(el){return !!el&&el.clientHeight>0&&el.scrollHeight-el.clientHeight-el.scrollTop>8}
+scrollTargetFor=function(panel){
+ const original=priorScrollTarget(panel);if(moreScroll(original))return original;
+ const root=panel&&$(panel);if(root&&!root.hidden){
+  for(const el of [...root.querySelectorAll('.card,.bb-card,.haven-panel'),root])if(hasScrollRoom(el)&&moreScroll(el)&&el.getClientRects().length)return el;
+ }
+ if(panel==='menu'&&moreScroll(document.scrollingElement))return document.scrollingElement;
+ return original;
+};
+scrollCueClick=function(){
+ const target=scrollTargetFor(padCurrentPanel());if(!target)return;
+ const next=Math.min(target.scrollHeight-target.clientHeight,target.scrollTop+Math.max(90,target.clientHeight*.73));
+ target.scrollTop=next;updateScrollCue(performance.now(),true);
+};
+$('scrollCue').style.pointerEvents='auto';$('scrollCue').style.cursor='pointer';$('scrollCue').onclick=scrollCueClick;
+
 })();
