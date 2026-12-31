@@ -669,7 +669,7 @@ function blastTerrain(p){
 }
 function blastSoldiers(p,source){
  for(const b of [...bots,...heliPilots.filter(v=>!v.landed)]){
-  if(b.hp<=0||!b.humanEnemy||b.ally||b.escort||b.objectiveBoss||b.tribeBoss||b.morfiaBoss||b.finaleReserved||Math.abs(b.x-p.x)>1||Math.abs(b.z-p.z)>1||Math.abs(b.y+.85-p.y)>1.3)continue;
+  if(b.hp<=0||!b.humanEnemy||b.ally||b.escort||b.objectiveBoss||b.bbGoldBoss||b.tribeBoss||b.morfiaBoss||b.finaleReserved||Math.abs(b.x-p.x)>1||Math.abs(b.z-p.z)>1||Math.abs(b.y+.85-p.y)>1.3)continue;
   hitBot(b,Math.max(10000,b.hp*10),false,false,source,false,{zone:'area',point:V(b.x,b.y+.85,b.z),normal:null});
  }
 }
@@ -733,5 +733,198 @@ hunterFaceArt=function(b,camo=null){
  };
  try{return faceBeforePose(b,camo)}finally{bossLocalPoint=prior}
 };
+
+
+/* Open-order gold-site gameplay, boss hats, gold stockpile and configurable combat loadout. */
+const goldStartBefore=tribeStart;
+tribeStart=function(){
+ goldStartBefore();
+ const r=extractionRun;if(!r?.goldGuards)return;
+ for(const b of r.goldGuards){b.tribeAwait=false;if(b.name==='GOLD SITE BOSS'){b.enemyWeapon='minigun';b.objectiveBoss=false;b.bbGoldBoss=true;b.hp=b.maxHp=Math.max(180,b.maxHp||180)}}
+ const b=makeBot(1477),p=safeGround(TRIBE_GOLD.x+4.3,TRIBE_GOLD.z+3.8);
+ Object.assign(b,p,{guardHome:{...p},safePose:{...p},humanEnemy:true,tribeGoldGuard:true,tribeAwait:false,bbGoldBoss:true,bbSombrero:true,bbDualMini:true,enemyWeapon:'minigun',name:'GOLD MINE BOSS · EL CAPITAN',hp:290,maxHp:290,scale:1.14,cooldown:2.2,armor:'#7d6750'});
+ bots.push(b);r.goldGuards.push(b);
+};
+const hitBeforeEarlyGold=hitBot;
+hitBot=function(b,...args){
+ const pre=b?.hp||0,r=extractionRun;
+ // Old saves or re-entry never leave world guards untouchable.
+ if(tribeMode()&&b?.tribeGoldGuard)b.tribeAwait=false;
+ const result=hitBeforeEarlyGold(b,...args);
+ if(tribeMode()&&r&&b?.tribeGoldGuard&&pre>0&&b.hp<=0&&!r.goldTalked&&!r.bbGoldTalkSkipped){
+  r.bbGoldTalkSkipped=true;routeClean=false;
+  announce('GOLD SITE ENGAGED EARLY · CONVERSATION SKIPPED · ORDER BONUS LOST');
+ }
+ return result;
+};
+const tribeUpdateBeforeOpen=tribeUpdate;
+tribeUpdate=function(r,dt){
+ if(r?.goldGuards)for(const b of r.goldGuards)b.tribeAwait=false;
+ if(r?.step==='goldTalk'&&(r.bbGoldTalkSkipped||r.goldGuards?.some(b=>b.hp<=0))){
+  r.bbGoldTalkSkipped=true;r.goldTalked=true;routeClean=false;r.step='goldClear';squadLeadCache=null;refreshMissionGuide();objectiveNavHUD();
+ }
+ // The optional dialogue is resolved, but the required site-control objective still happens in person.
+ if(r?.step==='goldClear'&&r.goldGuards.every(b=>b.hp<=0)){
+  r.step='goldMath';squadLeadCache=null;refreshMissionGuide();objectiveNavHUD();
+ }
+ return tribeUpdateBeforeOpen(r,dt);
+};
+const tribeCombatBefore=updateBot;
+updateBot=function(b,dt){
+ if(tribeMode()&&b.tribeGoldGuard)b.tribeAwait=false;
+ if(tribeMode()&&b.tribeBoss&&b.hp>0&&!b.tribeCaptured){
+  const result=tribeCombatBefore(b,dt);
+  b.bbBossFireCD=Math.max(0,(b.bbBossFireCD??1.7)-dt);
+  if(!blackoutT&&!b.freeze&&!b.captureT&&!b.dogStun&&!b.taserT&&!extractionRun?.netShot&&b.bbBossFireCD<=0&&dist(b,player)<18&&lineClear(V(b.x,b.y+1.25,b.z),eye())){
+   b.bbBossFireCD=1.1*diffSpec().rate;const old=b.cooldown;soldierFire(b);b.cooldown=old;
+  }
+  return result;
+ }
+ return tribeCombatBefore(b,dt);
+};
+const fireBeforeDualMini=soldierFire;
+soldierFire=function(b){
+ if(!b.bbDualMini)return fireBeforeDualMini(b);
+ const x=b.x,z=b.z,dx=Math.cos(b.yaw||0)*.36,dz=-Math.sin(b.yaw||0)*.36;
+ try{b.x=x+dx;b.z=z+dz;fireBeforeDualMini(b);b.x=x-dx;b.z=z-dz;fireBeforeDualMini(b)}finally{b.x=x;b.z=z}
+};
+const rewardBeforeOrder=settleVictory;
+settleVictory=function(ranked){
+ const r=rewardBeforeOrder(ranked);
+ if(ranked&&campaign()&&!routeClean&&!r.failure){
+  const cash=Math.max(0,Math.round(r.total*.10)),xp=Math.min(career.xp,Math.max(0,Math.round(r.xp*.10)));
+  coins-=cash;r.total-=cash;career.xp-=xp;matchXP=Math.max(0,matchXP-xp);r.xp=Math.max(0,r.xp-xp);r.orderDeduction=cash;r.orderDeductionXP=xp;r.balance=coins;saveCareer();save();
+ }
+ return r;
+};
+const victoryBeforeOrder=showVictory;
+showVictory=function(r){victoryBeforeOrder(r);if(r.orderDeduction||r.orderDeductionXP){const el=$('victoryBreakdown'),p=document.createElement('p');p.textContent='Out of order: −£'+formatCoins(r.orderDeduction||0)+' · −'+(r.orderDeductionXP||0)+' XP (10%; no 20% route bonus).';el?.append(p)}};
+
+// Gold is static scenery under the rear half of the open-front shelter.
+const goldWorldBefore=tribeWorldDetails;
+tribeWorldDetails=function(){
+ goldWorldBefore();if(extractionRun?.goldDestroyed)return;
+ const x=TRIBE_GOLD.x,z=TRIBE_GOLD.z;
+ function bar(X,Y,Z,a=0){box(X,Y,Z,.75,.045,.39,'#a86a13',a);box(X,Y+.045,Z,.70,.12,.34,'#dda524',a);box(X,Y+.165,Z,.61,.035,.28,'#ffe599',a);box(X,Y+.201,Z,.34,.008,.10,'#f4cb50',a)}
+ for(let stack=0;stack<6;stack++){
+  const X=x-1.6+stack*.88,Z=z-5.05+(stack%2)*.47;
+  box(X,.015,Z,.82,.15,.70,'#77533a');
+  for(let row=0;row<4+(stack%3);row++)for(let q=0;q<(row<3?2:1);q++)bar(X,.165+row*.208,Z+(q-.5)*.40,row%2?.20:-.04);
+ }
+ for(const [dx,dz] of [[-3.8,-1.4],[2.2,-3.1],[4.2,2.8],[-2.8,4.2]]){
+  const X=x+dx,Z=z+dz;
+  roundSegment(V(X,.04,Z),V(X,.20,Z),.29,.54,'#6b7575',14);
+  roundSegment(V(X,.201,Z),V(X,.235,Z),.51,.51,'#465552',14);
+  roundSegment(V(X,.236,Z),V(X,.245,Z),.26,.26,'#8c7752',12);
+  for(let i=0;i<5;i++)box(X+(i%3-1)*.085,.247,Z+Math.floor(i/3)*.06,.065,.025,.05,'#f5c64e');
+ }
+ for(const [dx,dz] of [[-4.3,1.5],[3.7,-4.3],[4.5,.5]]){
+  const X=x+dx,Z=z+dz;roundSegment(V(X,.12,Z),V(X+.22,.12,Z+1.3),.045,.045,'#a5804c',7);box(X+.25,.055,Z+1.45,.38,.075,.48,'#6e7c7c',.15);
+ }
+ box(x+3.25,.04,z-4.5,.95,.54,.74,'#5b655d');box(x+3.25,.58,z-4.5,.99,.06,.78,'#8a9b8d');
+};
+function hatEligible(b){return !!(b.humanEnemy&&(b.objectiveBoss||b.assetBoss||b.bbGoldBoss||b.boss)&&!b.morfiaBoss&&!b.tribeBoss&&!b.hunter&&!b.giantHunter&&!b.cityStealthBoss&&(b.bbGoldBoss||Math.abs(b.id||0)%3!==1))}
+const humanBeforeHats=humanModel;
+humanModel=function(p,outfit,walk=0,armed=true){
+ const result=humanBeforeHats(p,outfit,walk,armed);
+ if(!hatEligible(p)||p.flipAngle||p.prone||p.hp<=0)return result;
+ const cfg=cleanBody(outfit.body),ht=HEIGHTS[cfg.height]/180,scale=p.scale||1,stance=p.posture||(p.crouched?'kneel':null),drop=stance?stanceDrop(stance)*ht*scale:0;
+ const a={...p,y:p.y-drop,scale,poseHeight:1,gaitPose:null},color=p.bbSombrero?'#d7b46b':['#6b432c','#c4a66c','#344349','#79564c','#ac843f'][Math.abs(p.id||0)%5],band=p.bbSombrero?'#4f8e83':'#3a2a20';
+ const h=1.88*ht;
+ function ring(y1,y2,r1,r2,c){roundSegment(bossLocalPoint(a,0,y1,0),bossLocalPoint(a,0,y2,0),r1*scale,r2*scale,c,12)}
+ if(p.bbSombrero){ring(h-.015,h+.055,.63,.66,color);ring(h+.055,h+.115,.64,.59,'#dcbf83');ring(h+.08,h+.36,.29,.18,color);ring(h+.10,h+.15,.30,.28,band);ring(h+.055,h+.08,.655,.655,'#9b6d3c')}
+ else{ring(h-.01,h+.045,.43,.46,color);ring(h+.045,h+.25,.25,.22,color);ring(h+.05,h+.105,.26,.25,band);local(a,0,h+.23,0,.105,.02,.25,'#59402b')}
+ if(p.bbDualMini&&armed){
+  local(a,-.40,.87*ht,.47,.30,.25,.53,'#39484e');local(a,-.40,.70*ht,.37,.26,.24,.28,'#5d5546');
+  for(let k=0;k<6;k++){const t=k*Math.PI/3+matchElapsed*14,xx=-.40+Math.cos(t)*.10,yy=1.01*ht+Math.sin(t)*.09;local(a,xx,yy,.86,.055,.055,.75,'#9caeb5')}
+  local(a,-.40,.94*ht,1.15,.31,.21,.10,'#46555a');
+ }
+ return result;
+};
+
+// Five configurable solo combat slots. These defaults are game-loan gear, with no real-money charge.
+const newCombatGuns=[
+ {id:'bb_grenade_launcher',name:'Grenade Launcher',visual:'launcher',cost:0,dmg:150,rate:.72,mag:6,speed:20,blast:2.8,color:'#9eae71',desc:'Arcade launcher with arcing grenade projectiles.'},
+ {id:'bb_rocket_launcher',name:'Rocket Launcher',visual:'launcher',cost:0,dmg:175,rate:.8,mag:5,speed:31,blast:3.0,color:'#f6a45c',desc:'Rapid fictional rocket launcher for combat missions.'},
+ {id:'bb_uzimax',name:'Elite Uzi',visual:'smg',cost:0,dmg:61,rate:.075,mag:55,spread:.038,range:38,color:'#8eaab4',desc:'High-end compact automatic weapon.'}
+];
+for(const g of newCombatGuns)if(!item(guns,g.id))guns.push(g);
+fxType.bb_grenade_launcher='rocket';fxType.bb_rocket_launcher='rocket';fxType.bb_uzimax='metal';
+const loadoutKey='bb-combat-loadout-v2';
+function defaultCombatLoadout(){
+ const rot=guns.filter(g=>weaponVisual(g)==='rotary'&&owned.has(g.id)).sort((a,b)=>b.dmg/b.rate-a.dmg/a.rate)[0];
+ return [rot?.id||'mini','bb_grenade_launcher','bb_rocket_launcher',owned.has('academy_bazooka')?'academy_bazooka':'bazooka','bb_uzimax'];
+}
+function readCombatLoadout(){
+ const defaults=defaultCombatLoadout();try{const a=JSON.parse(localStorage.getItem(loadoutKey)||'null');if(Array.isArray(a)&&a.length===5)return a.map((id,i)=>item(guns,id)&&(owned.has(id)||defaults.includes(id)||newCombatGuns.some(g=>g.id===id))?id:defaults[i])}catch(e){}
+ return defaults;
+}
+let combatSlot=0,runCombatLoadout=null,combatMag=new Map();
+function useCombatLoadout(){return !guestStarter&&!['friend','clay','race'].includes(match)&&!ringMode()}
+function applyCombatSlot(n,initial=false){
+ if(!runCombatLoadout||!player)return;
+ if(!initial&&weaponSlot==='gun'&&active===runCombatLoadout[combatSlot])combatMag.set(active,player.ammo);
+ combatSlot=(n+runCombatLoadout.length)%runCombatLoadout.length;active=runCombatLoadout[combatSlot];weaponSlot='gun';grenadeOverride='';grenadeLatch=false;scopeStartedAt=null;holdScoped=false;
+ const g=currentGun();player.ammo=combatMag.has(active)?clamp(combatMag.get(active),0,g.mag):g.mag;player.reload=0;player.cooldown=Math.max(player.cooldown,.13);
+ if(!initial)announce(g.name.toUpperCase());updateHUD();
+}
+const startBeforeCombatLoadout=start;
+start=function(){
+ const was=mode;const result=startBeforeCombatLoadout();
+ if(was!=='play'&&mode==='play'&&player){runCombatLoadout=useCombatLoadout()?readCombatLoadout():null;combatMag=new Map();combatSlot=0;if(runCombatLoadout&&!vehicleOn)applyCombatSlot(0,true)}
+ return result;
+};
+const cycleBeforeCombatLoadout=cycleWeapon;
+cycleWeapon=function(){
+ if(mode!=='play'||paused||!player||finishResult||!runCombatLoadout||!useCombatLoadout()||vehicleOn||capturedHeli()||hqRide)return cycleBeforeCombatLoadout();
+ applyCombatSlot(weaponSlot==='gun'?combatSlot+1:combatSlot);
+};
+$('swap').onclick=()=>cycleWeapon();
+const renderBeforeCombatLoadout=renderShop;
+renderShop=function(){
+ renderBeforeCombatLoadout();if(shopTab!=='weapons'||!$('shopGrid'))return;
+ const defaults=defaultCombatLoadout(),selected=readCombatLoadout(),available=guns.filter(g=>owned.has(g.id)||defaults.includes(g.id)||selected.includes(g.id)||newCombatGuns.some(v=>v.id===g.id));
+ const panel=document.createElement('section');panel.style.cssText='grid-column:1/-1;display:grid;gap:8px;padding:14px;background:#142a38;border:1px solid #456b78;border-radius:10px';
+ const title=document.createElement('strong');title.textContent='COMBAT WEAPON ORDER · SOLO / CAMPAIGN';panel.append(title);
+ const fields=document.createElement('div');fields.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:8px';
+ selected.forEach((id,i)=>{const label=document.createElement('label');label.textContent=(i+1)+(i===0?' · START WEAPON':' · SWAP');label.style.cssText='display:grid;gap:5px;font-size:12px';const select=document.createElement('select');select.style.cssText='width:100%;background:#0e1c25;color:white;padding:7px;border:1px solid #64818b;border-radius:5px';const seen=new Set();for(const g of available){if(seen.has(g.id))continue;seen.add(g.id);const option=document.createElement('option');option.value=g.id;option.textContent=g.name;option.selected=g.id===id;select.append(option)}select.onchange=()=>{const next=readCombatLoadout();next[i]=select.value;try{localStorage.setItem(loadoutKey,JSON.stringify(next))}catch(e){} };label.append(select);fields.append(label)});panel.append(fields);
+ const reset=document.createElement('button');reset.className='cta';reset.textContent='RESET DEFAULT ORDER';reset.onclick=()=>{try{localStorage.removeItem(loadoutKey)}catch(e){}renderShop()};panel.append(reset);$('shopGrid').prepend(panel);
+};
+
+// Keep all existing fire gating, ammo, reloading, aiming and controls. Only convert the new launcher's projectiles.
+$('shopSearch').oninput=()=>renderShop();
+const shootBeforeGrenadeArc=shoot;
+shoot=function(...args){
+ const wanted=mode==='play'&&weaponSlot==='gun'&&currentGun()?.id==='bb_grenade_launcher',before=shots.length;
+ const result=shootBeforeGrenadeArc(...args);
+ if(wanted&&shots.length>before){const launched=shots.splice(before),fired=launched.filter(s=>s.weapon==='bb_grenade_launcher');shots.push(...launched.filter(s=>s.weapon!=='bb_grenade_launcher'));for(const s of fired)grenadeShots.push({p:{...s.p},v:add(mul(s.d,17),V(0,3.2,0)),fuse:1.0,g:{id:'bb_grenade_launcher',damage:s.damage,radius:s.blast,color:'#83945c'},bounces:0,bbLaunched:true})}
+ return result;
+};
+const conventionalBeforeGrenade=conventionalGeometry;
+conventionalGeometry=function(g,x,y,z,col,sleeve,pointing){
+ if(g.id!=='bb_grenade_launcher')return conventionalBeforeGrenade(g,x,y,z,col,sleeve,pointing);
+ const B=(dx,dy,dz,w,h,d,c)=>box(x+dx,y+dy,z+dz,w,h,d,c);
+ B(0,-.035,.06,.34,.24,.56,'#34444b');roundSegment(V(x,y+.105,z+.15),V(x,y+.105,z+.98),.126,.126,'#7b8f92',12);
+ roundSegment(V(x,y+.105,z+.86),V(x,y+.105,z+1.03),.17,.17,'#26353b',12);
+ roundSegment(V(x,y+.105,z+1.032),V(x,y+.105,z+1.038),.105,.105,'#121b20',12);
+ roundSegment(V(x,y-.045,z-.22),V(x,y-.045,z+.25),.24,.24,'#48564e',12);
+ for(let i=0;i<6;i++){const a=i*Math.PI/3;B(Math.cos(a)*.19,-.04+Math.sin(a)*.19,.25,.085,.085,.06,'#b9a16c')}
+ B(0,.19,-.01,.10,.065,.18,'#223039');B(0,-.24,-.08,.13,.26,.18,'#23343d');B(.19,-.30,-.39,.23,.22,.64,sleeve);B(.09,-.16,-.06,.18,.15,.25,'#c39c7f');if(!pointing){B(-.25,-.27,.20,.23,.22,.61,sleeve);B(-.10,-.10,.39,.19,.14,.23,'#c39c7f')}
+ return true;
+};
+function grenadeMesh(q){
+ const p=q.p,c=q.g.color||'#697b60';roundSegment(V(p.x,p.y-.18,p.z),V(p.x,p.y-.10,p.z),.10,.15,c,10);roundSegment(V(p.x,p.y-.10,p.z),V(p.x,p.y+.10,p.z),.15,.15,c,10);roundSegment(V(p.x,p.y+.10,p.z),V(p.x,p.y+.17,p.z),.15,.095,c,10);roundSegment(V(p.x,p.y+.17,p.z),V(p.x,p.y+.21,p.z),.085,.085,'#a6ac9f',10);
+ for(let i=0;i<6;i++){const a=i*Math.PI/3;box(p.x+Math.cos(a)*.135,p.y-.09,p.z+Math.sin(a)*.135,.035,.18,.035,'#43544b')}
+}
+const dynamicBeforeGrenade=dynamicGeometry;
+dynamicGeometry=function(){
+ if(mode!=='play'||!grenadeShots.length||insertionActive()||extractionMovie()||bridgeStandActive())return dynamicBeforeGrenade();
+ const oldBox=box;
+ box=function(x,y,z,w,h,d,...rest){if((w===.26&&h===.26&&d===.26||w===.14&&h===.055&&d===.14)&&grenadeShots.some(q=>Math.abs(x-q.p.x)<.001&&Math.abs(z-q.p.z)<.001&&Math.abs(Math.abs(y-q.p.y)-.13)<.001))return;return oldBox(x,y,z,w,h,d,...rest)};
+ let original;try{original=dynamicBeforeGrenade()}finally{box=oldBox}
+ const last=vertices;vertices=[];try{for(const q of grenadeShots)grenadeMesh(q);const result=new Float32Array(original.length+vertices.length);result.set(original);result.set(vertices,original.length);return result}finally{vertices=last}
+};
+const evacHUDbeforeHide=evacHUD;
+evacHUD=function(){evacHUDbeforeHide();if(map===JUNGLE_MAP)$('evacCall').hidden=true};
 
 })();
