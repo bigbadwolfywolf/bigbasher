@@ -207,6 +207,112 @@ answerMissionMath=function(a,v){const result=previousMissionAnswer(a,v);if(a?.co
 const previousEduAnswer=eduAnswer;
 eduAnswer=function(v){const a=eduChallenge,good=a&&v===a.q?.answer;const result=previousEduAnswer(v);if(good&&a.answered&&['vault','hack'].includes(a.kind))resumeEduSoon(a,()=>a.answered);return result};
 
+
+// Campaign vehicles use the normal on-foot cruise speed near objectives.
+function nearCampaignObjective(){
+ if(!player)return false;
+ const pts=[...(captureAssets||[]),...(missionPoints||[])];
+ if(map===JUNGLE_MAP){pts.push(JUNGLE_HQ,JUNGLE_SUPPLY,BANK_FACTORY);if(morfiaMode())pts.push(MORFIA_TREE);if(tribeMode())pts.push(TRIBE_GOLD);}
+ if(extracting()&&extractionRun){pts.push(extractionRun.person,extractionRun.rescueZone,extractionRun.pad,extractionRun.childSite)}
+ if(match==='contract'&&jobRun){pts.push(jobRun.person,jobRun.exit,jobRun.stadium,jobRun.hall,jobRun.safe,jobRun.base,jobRun.build,...(jobRun.cargo||[]),...(jobRun.materials||[]));}
+ return pts.some(p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.z)&&Math.hypot(player.x-p.x,player.z-p.z)<=40);
+}
+const baseMovementMultiplier=movementSpeedMultiplier;
+function campaignTravelSpeed(){
+ const suit=item(suits,suitOn)?.speed||1;
+ return 5.5*suit*baseMovementMultiplier()*(boostActive('dashboost')?1.7:1)*(studySkill('epictetus')?1.10:1)*(studySkill('warrior')||studySkill('bushcraft')?1.08:1)*(studySkill('bodymoves')?1.06:1)*(player?.fieldBoost>0?1.28:1)*(nearCampaignObjective()?1:3);
+}
+movementSpeedMultiplier=function(){
+ const original=baseMovementMultiplier();
+ if(mode!=='play'||!campaign()||!vehicleOn||capturedHeli())return original;
+ const vehicleSpeed=item(vehicles,vehicleOn)?.speed||1;
+ const sprint=keys.shift||padInput.sprint||joy.sprint;
+ return original*(nearCampaignObjective()?1:3)/vehicleSpeed*(studySkill('bodymoves')?1.06:1)*(sprint&&activeTraining()?1.05:1);
+};
+// Remove river speedboats completely from the jungle route fleet.
+boatFleet=()=>[];
+boatOffer=()=>null;
+boatBoard=()=>false;
+boatHUD=function(){const board=$('routeBoatBoard'),readout=$('routeBoatSpeed');if(board)board.hidden=true;if(readout)readout.hidden=true;};
+// Add a capturable gunship on clear ground near the second asset.
+function clearAssetAircraft(){
+ for(let n=hqVehicles.length-1;n>=0;n--){const v=hqVehicles[n];if(!v.bbAssetAircraft)continue;hqVehicleRemove(v);const idx=hqBlocks.indexOf(v.block);if(idx>=0)hqBlocks.splice(idx,1);hqVehicles.splice(n,1)}
+}
+const previousAircraftReset=hqVehiclesReset;
+hqVehiclesReset=function(...args){clearAssetAircraft();return previousAircraftReset(...args)};
+function placeAssetAircraft(p){
+ if(!p)return false;
+ // Reuse the actual game site, not a hardcoded unrelated location.
+ const center=p.insideHQ?JUNGLE_HQ:p;
+ const sizes=[12,17,22,28,34,42,50,60];
+ let q=null;
+ outer:for(const radius of sizes)for(let k=0;k<24;k++){
+  const angle=k*Math.PI/12,x=center.x+Math.sin(angle)*radius,z=center.z+Math.cos(angle)*radius;
+  if(!flightGroundClear(x,z,4.6)||playerTreeOverlap(x,z,0,3.1,3.5)||hqVehicles.some(v=>Math.hypot(v.x-x,v.z-z)<9))continue;
+  q={x,z,y:0,yaw:Math.atan2(center.x-x,center.z-z)};break outer;
+ }
+ if(!q)return false;
+ const v={...q,name:'Asset extraction gunship',type:'helicopter',loadout:'jet',hp:125,maxHp:125,w:3.2,h:2.45,d:6.7,color:'#546e63',home:{...q},destroyed:false,mounted:false,bbAssetAircraft:true};
+ v.block=[q.x,q.z,v.w,v.h,v.d,0,'hqVehicle'];hqBlocks.push(v.block);hqVehicles.push(v);hqVehiclePlace(v);return true;
+}
+const previousAircraftAssets=initAssets;
+initAssets=function(...args){
+ const out=previousAircraftAssets(...args);
+ if(mode==='play'&&map===JUNGLE_MAP&&campaign()){
+  const second=captureAssets[1];
+  if(second)placeAssetAircraft(second);
+  const main=captureAssets.find(p=>p.id==='B');
+  if(main&&main!==second&&!hqVehicles.some(v=>v.type==='helicopter'&&Math.hypot(v.x-main.x,v.z-main.z)<40))placeAssetAircraft(main);
+ }
+ return out;
+};
+const previousTravelHUD=hqVehicleHUD;
+hqVehicleHUD=function(...args){
+ const out=previousTravelHUD(...args);
+ if(mode==='play'&&campaign()&&hqRide&&!paused){const b=$('hqVehicleAction');if(b&&!b.hidden&&!capturedHeli())b.textContent+=' · '+(nearCampaignObjective()?'SLOW ZONE · 1×':'CRUISE · 3×')}
+ return out;
+};
+tickCapturedFlight=function(dt,mx,mz){const f=capturedHeli();if(!f)return false;player.vy=0;if(f.phase==='takeoff'){player.y=Math.min(f.height,player.y+dt*6);if(player.y>=f.height){f.phase='airborne';announce('AIRBORNE · LEFT STICK / WASD · LAND WITH Q / LB')}}else if(f.phase==='airborne'){player.y=f.height;player.yaw+=clamp(mx,-1,1)*dt*1.65;const speed=campaign()?campaignTravelSpeed():f.hits>=20?6:f.hits>=10?9:15,step=clamp(mz,-1,1)*speed*dt;player.x=clamp(player.x+Math.sin(player.yaw)*step,-LIMIT+3,LIMIT-3);player.z=clamp(player.z+Math.cos(player.yaw)*step,worldMinZ()+3,LIMIT-3);if(flightGroundClear(player.x,player.z,.48))f.safe={x:player.x,z:player.z,y:0}}else if(f.phase==='landing'){player.y=Math.max(0,player.y-dt*5);if(player.y<=0){f.phase='landed';announce('LANDED · EXIT AIRCRAFT OR TAKE OFF AGAIN')}}Object.assign(hqRide.vehicle,{x:player.x,z:player.z,y:player.y,yaw:player.yaw});if(f.hits>=5){f.smoke=(f.smoke||0)-dt;if(f.smoke<=0){emitHeliSmoke(hqRide.vehicle,1,false);f.smoke=.32}}return true};
+jungleRouteDrive=function(dt,mx,mz){
+ const v=jungleRoute?.ride;if(!v)return false;
+ if(v.type==='boat'){
+  const r=jungleRoute;v.speed=Math.min(27,(v.speed||14)+12*dt);
+  const remaining=Math.max(0,v.direction*(v.stopZ-player.z)),distance=Math.min(remaining,v.speed*dt);
+  const prevX=player.x,prevZ=player.z,z=prevZ+v.direction*distance,w=boatWaterAt(z,(v.offset||0)*Math.max(0,1-dt*2));
+  if(w&&distance>.0001){Object.assign(player,{x:w.x,z:w.z,y:.08,vy:0});v.offset=w.offset;v.yaw=Math.atan2(w.x-prevX,w.z-prevZ);Object.assign(v,{x:w.x,z:w.z,y:.08})}
+  const arrived=dist(player,r.goal)<=100,atEnd=remaining<=v.speed*dt+.03||!w;
+  if(arrived||atEnd){
+   if(!jungleRouteExit(true)&&atEnd){
+    // In the unlikely event the immediate shoreline is obstructed, nudge toward a nearby clear bank.
+    const next=boatWaterAt(player.z+v.direction*2);if(next){v.stopZ=next.z;v.speed=8}else v.speed=0
+   }
+  }
+  if(jungleRoute?.ride===v)boatHUD();
+ }else{
+  const cruise=campaign()?campaignTravelSpeed():15,dx=(Math.cos(player.yaw)*mx+Math.sin(player.yaw)*mz)*cruise*dt,dz=(Math.cos(player.yaw)*mz-Math.sin(player.yaw)*mx)*cruise*dt;
+  const x=player.x+dx,z=player.z+dz;
+  if(!realCanyon()||!canyonInsideXZ({x,z})){const ford=inRiver(x,z)?.48:1;translate(player,dx*ford,dz*ford,.72)}else if(Math.hypot(mx,mz)>.1)jungleRouteExit(false);
+  player.y=floorAt(player.x,player.z,Math.max(player.y+.2,jungleGrade(player.x,player.z)+.12));player.vy=0
+ }
+ if(jungleRoute?.ride)Object.assign(v,{x:player.x,z:player.z,y:player.y,yaw:v.type==='boat'?v.yaw:player.yaw});return true
+};
+cityCarMove=function(dt,mx,mz){
+ cityRideLock=Math.max(0,cityRideLock-dt);
+ if(map!==CITY_MAP||!cityRunActive()||finishResult)return false;
+ if(!cityRide){if(!cityCarEnter(cityCarCandidate(.85,true,mx,mz)))return false}
+ const r=cityRide,a=r.car;
+ if(r.stage==='drive'&&dist(player,a)>5){cityRide=null;cityCarPark(a);cityRideLock=1;return false}
+ if(a.destroyed){if(cityCarExit(true))return true;r.speed=0;return true}
+ if(r.stage==='enter'){r.age+=dt;const t=Math.min(1,r.age/.48);Object.assign(player,{x:r.from.x+(a.x-r.from.x)*t,z:r.from.z+(a.z-r.from.z)*t,y:cityPavementHeight(a.x,a.z),vy:0});if(t>=1){r.stage='drive';player.yaw=a.yaw;player.pitch=0}jumpRequest=false;return true}
+ const cruise=campaign()?campaignTravelSpeed():20,target=mz>=0?mz*cruise:mz*cruise*.35,rate=Math.abs(mz)<.05?20:12; if(campaign()&&nearCampaignObjective())r.speed=clamp(r.speed,-cruise*.35,cruise);
+ r.speed+=clamp(target-r.speed,-rate*dt,rate*dt);
+ const turn=mx*dt*1.65*clamp(Math.abs(r.speed)/3,.0,1)*(r.speed<0?-1:1),yaw=a.yaw+turn;
+ if(Math.abs(turn)>.0001&&cityCarClear(a,a.x,a.z,yaw)){a.yaw=yaw;player.yaw+=turn}
+ const distance=r.speed*dt,steps=Math.max(1,Math.ceil(Math.abs(distance)/.32));
+ for(let i=0;i<steps;i++){const x=a.x+Math.sin(a.yaw)*distance/steps,z=a.z+Math.cos(a.yaw)*distance/steps;if(!cityCarClear(a,x,z,a.yaw)){r.speed=0;break}a.x=x;a.z=z}
+ a.y=cityPavementHeight(a.x,a.z)+.025;Object.assign(player,{x:a.x,z:a.z,y:cityPavementHeight(a.x,a.z),vy:0});jumpRequest=false;return true
+};
+
 paceDue=()=>false;
 $('recoveryRefresh').onclick=()=>quickRecovery();
 $('victoryRecovery').onclick=()=>{closeVictory();$('recoveryOpen').click()};
