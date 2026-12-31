@@ -708,6 +708,9 @@ morfiaFinalBossTick=function(b,dt){
  if(b.bbDealerNet){const n=b.bbDealerNet;n.t+=dt;if(n.t>=n.duration){extractionRun.bbDealerCaptured={...b,hp:1,bbDealerNet:null,captureT:0,walk:0};b.hp=0;b.bbDealerNet=null;creditCoins(500,'mission');announce('DON BLANCO CAPTURED ALIVE')}return}
  if(b.bbDealerHits>=10)return;return dealerTickBefore(b,dt);
 };
+// Run the capture timer even while the normal AI is frozen by captureT.
+const botBeforeDealerCapture=updateBot;
+updateBot=function(b,dt){if(morfiaMode()&&b.morfiaBoss==='dealer'&&b.bbDealerNet)return morfiaFinalBossTick(b,dt);return botBeforeDealerCapture(b,dt)};
 const extractionMeshBefore=extractionGeometry;
 extractionGeometry=function(){
  extractionMeshBefore();
