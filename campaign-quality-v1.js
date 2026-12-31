@@ -2371,7 +2371,7 @@ const bbGresAssetsBase=initAssets;initAssets=function(...args){if(bbGresActive()
 const bbGresEduBase=eduInit;eduInit=function(...args){if(bbGresActive())return;return bbGresEduBase(...args)};
 const bbGresFinalBoss=finalBossUpdate;finalBossUpdate=function(dt){return bbGresActive()?false:bbGresFinalBoss(dt)};
 const bbGresFinishBase=finishMission;
-finishMission=function(win,...args){if(bbGresActive()&&bbGresRun){if(!win)return;if(!bbGresRun.restored||!bbGresRun.collected||bots.some(b=>b.gresKind==='church'&&b.hp>0))return}return bbGresFinishBase(win,...args)};
+finishMission=function(win,...args){if(bbGresActive()&&bbGresRun){if(!win)return;if(!bbGresRun.restored||!bbGresRun.collected||!bbGresRun.mayor?.delivered||bots.some(b=>b.gresKind==='church'&&b.hp>0))return}return bbGresFinishBase(win,...args)};
 const bbGresBotBase=updateBot;
 updateBot=function(b,dt){
  if(!bbGresActive()||!b.gresKind)return bbGresBotBase(b,dt);
@@ -2418,10 +2418,10 @@ updateMission=function(dt){
   r.praying=false;r.restored=true;r.damageBefore=r.damage;r.damage=0;r.tree=100;r.dust=[];player.crouched=r.beforeCrouch;player.pitch=0;player.yaw=Math.atan2(bbGresTree.x-player.x,bbGresTree.z-player.z);bbGresFence();announce('YEW RESTORED · PROTECTIVE FENCE ERECTED');return true;
  }
  if(!r.collected&&dist(player,bbGresBells)<1.7&&player.x>-28&&player.x<-24&&player.z>-42&&player.z<-38){r.collected=true;r.bells=100;announce('CHURCH BELLS RECOVERED')}
- if(r.restored&&r.collected&&!churchGuards.length){
+ if(r.restored&&r.collected&&!churchGuards.length&&r.mayor?.delivered){
   if(!r.rewarded){r.rewarded=true;r.completedElapsed=matchElapsed;r.points=bbGresPoints();creditCoins(5000,'mission');if(eligibleCareer())gainXP(r.points);save()}
   if(!r.tourDone){bbJoshBegin(r);return true}
-  finishMission(true,'GRESFORD PROTECTED · YEW RESTORED & BELLS RECOVERED');return !!finishResult;
+  finishMission(true,'GRESFORD PROTECTED · MAYOR SAFELY AT THE ALTAR');return !!finishResult;
  }
  return false;
 };
@@ -2464,7 +2464,7 @@ dynamicGeometry=function(...args){
  const previous=vertices;vertices=[];
  try{const r=bbGresRun;bbGresTreeMesh(bbGresTree.x,bbGresTree.z,true);
   if(r?.restored)bbGresFenceMesh();
-  if(!r?.collected||r?.tour)bbGresHangingBells();
+  if(!r?.collected||r?.tour||r?.mayor)bbGresHangingBells();
   for(const b of bots)if(b.hp>0&&b.gresTool)bbGresLoggerTool(b);
   for(const p of r?.dust||[]){const s=p.size*(1+p.age*1.1);box(p.x+p.vx*p.age,p.y+p.age*.4,p.z+p.vz*p.age,s,s,s,'#c6a677')}
   const out=new Float32Array(base.length+vertices.length);out.set(base);out.set(vertices,base.length);return out;
@@ -2495,7 +2495,7 @@ const bbGresSettleBase=settleVictory;
 settleVictory=function(...args){const result=bbGresSettleBase(...args);if(map===bbGresMap&&bbGresRun){result.match='Gresford · Heritage Defence';result.gresHeritage={tree:Math.ceil(bbGresRun.tree),bells:Math.ceil(bbGresRun.bells),points:bbGresRun.points,seconds:Math.floor(matchElapsed)}}return result};
 const bbGresVictoryBase=showVictory;
 showVictory=function(r){bbGresVictoryBase(r);if(r.gresHeritage){$('victoryNote').textContent='Ancient yew restored · Bells recovered · '+r.gresHeritage.points+' bonus points earned in '+r.gresHeritage.seconds+' seconds.'}};
-const bbGresBtn=document.createElement('button');bbGresBtn.type='button';bbGresBtn.className='choice';bbGresBtn.dataset.map=String(bbGresMap);bbGresBtn.innerHTML='EARN CASH · Gresford<small>Lake to churchyard · protect the ancient yew and bells</small>';bbGresBtn.onclick=()=>launchLocationGame(bbGresMap);
+const bbGresBtn=document.createElement('button');bbGresBtn.type='button';bbGresBtn.className='choice';bbGresBtn.dataset.map=String(bbGresMap);bbGresBtn.innerHTML='EARN CASH · Gresford<small>Protect the yew and bells · rescue the mayor</small>';bbGresBtn.onclick=()=>launchLocationGame(bbGresMap);
 const bbGresCityButton=document.querySelector('.game-contracts [data-map="15"]');if(bbGresCityButton)bbGresCityButton.after(bbGresBtn);else document.querySelector('.game-contracts')?.appendChild(bbGresBtn);
 
 
@@ -2959,7 +2959,7 @@ function bbJoshBegin(r){
 }
 function bbJoshOffer(r){
  const a=r.josh;bbJoshFace(a,player);bbJoshAim(a);player.pitch=0;r.tour.phase='offer';
- bbJoshModal('Would you like a tour?','You’ve saved the yew and bells! I can show you round All Saints’ Church and tell you a little about its history.','MISSION COMPLETE · OPTIONAL TOUR',true);
+ bbJoshModal('Would you like a tour?','You’ve saved the yew, bells and mayor! I can show you round All Saints’ Church and tell you a little about its history.','MISSION COMPLETE · OPTIONAL TOUR',true);
  bbJoshButton('Yes, show me around',()=>bbJoshWelcome(r));bbJoshButton('No, finish mission',()=>bbJoshFinish(r));
 }
 function bbJoshWelcome(r){
@@ -4149,5 +4149,183 @@ function bbCarDrive37(dt,mx,mz){
  return true
 }
 cityCarMove=bbCarDrive37;
+
+
+// V38 — walk-in fictional village homes and final cricket-club mayor rescue.
+const bbHomeResidents=[];
+function bbHomeOpen(h,i){
+ const sg=h.face===0?1:-1,f=h.z+sg*h.d/2,front=h.sides[sg===1?1:0],ix=bbGresBlocks.indexOf(front);
+ if(ix>=0)bbGresBlocks.splice(ix,1);
+ const half=0.82,sideW=h.w/2-half,mid=(h.w/2+half)/2;
+ const walls=[bbGresCollider(h.x-mid,f,sideW,h.h,.32,0,'gresHouseWall'),bbGresCollider(h.x+mid,f,sideW,h.h,.32,0,'gresHouseWall'),bbGresCollider(h.x,f,half*2,h.h-2.30,.32,2.30,'gresHouseWall')];
+ h.sides.splice(h.sides.indexOf(front),1,...walls);h.bbFront=walls;h.bbDoor={x:h.x,z:f,sg,half};
+ h.bbFurniture=[];
+ // Keep a clear route through the open 1.64 m doorway and central room.
+ const couchX=h.x-h.w/2+.70,tableX=h.x+h.w/2-.85,back=h.z-sg*(h.d/2-1.45);
+ const b1=bbGresCollider(couchX,h.z,.76,.78,1.85,0,'gresHomeFurniture');
+ const b2=bbGresCollider(tableX,back,.88,.83,1.15,0,'gresHomeFurniture');
+ h.bbFurniture.push({b:b1,type:'sofa'},{b:b2,type:'table'});
+ const p={x:h.x+.67,z:h.z-sg*.85,y:0,yaw:sg===1?0:Math.PI,id:28000+i*2,scale:1,hp:100,walk:0,moving:false,phase:i*1.73};
+ bbHomeResidents.push({h,p,style:i%6});
+ if(i%3===0)bbHomeResidents.push({h,p:{...p,x:h.x-.55,z:h.z-sg*1.8,yaw:p.yaw+.9,id:p.id+1,phase:p.phase+1.3},style:(i+3)%6});
+}
+for(const [i,h] of bbGresHouses.entries())bbHomeOpen(h,i);
+bbGresCarInvalidate();
+bbGresHouseMesh=function(h){
+ const {x,z,w,d,face,seed}=h,sg=face===0?1:-1,front=z+sg*(d/2+.035);
+ const body=['#b16c53','#b08b70','#d9d3c2','#a16d57','#d5c4ad','#b26151','#a99b86'][seed%7],roof=['#424850','#66534a','#5b5e60','#39444b','#786151'][seed%5];
+ for(const b of h.sides){const start=vertices.length;box(b[0],b[5]||0,b[1],b[2],b[3],b[4],body);wallCaptureKey(b,start)}
+ cityGabledRoof(x,h.h,z,w,d,roof);
+ box(x,.012,z+sg*(d/2+1.7),w+1,.045,3.4,'#79a353');
+ box(x,.060,z+sg*(d/2+1.7),1.40,.045,3.4,'#d0c5aa');
+ // Visible frame and swung-open wooden door, not a solid facade.
+ for(const s of [-1,1])box(x+s*.80,.02,front,.13,2.30,.23,'#dfd4bc');
+ box(x,2.27,front,1.77,.15,.23,'#dfd4bc');
+ box(x-.72,.03,front-sg*.62,.10,2.13,1.25,'#4e4034');
+ box(x-.65,1.03,front-sg*1.08,.11,.07,.08,'#c8b078');
+ for(const k of [-1,1]){
+  const start=vertices.length,X=x+k*w*.29;
+  for(const yy of [1.12,2.85]){box(X,yy,front,1.25,1.02,.17,'#dedbd0');box(X,yy+.09,front+sg*.11,1.03,.82,.08,'#668f9b');box(X,yy+.08,front+sg*.17,.055,.85,.035,'#f4f0dd');box(X,yy+.47,front+sg*.17,1.05,.055,.035,'#f4f0dd');if(yy<2)box(X,yy-.11,front+sg*.12,1.36,.11,.32,'#bdb7a6')}
+  wallCaptureKey(h.bbFront[k<0?0:1],start);
+ }
+ box(x,.012,z,w-.34,.045,d-.34,seed%2?'#a98b67':'#9d8770');
+ box(x,.064,z-sg*.48,1.65,.022,2.1,['#7c6354','#49666a','#927a4c'][seed%3]);
+ for(const {b,type} of h.bbFurniture){const [X,Z,W,H,D]=b;if(type==='sofa'){box(X,.02,Z,W,.36,D,'#665749');box(X,.38,Z,W,.18,D,'#8b806b');box(X-W*.36,.53,Z,.17,.48,D,'#78695b');for(const s of [-1,1])box(X,.39,Z+s*(D/2-.13),W,.28,.26,'#776b5e')}else{box(X,.74,Z,W,.09,D,'#88694a');for(const sx of [-1,1])for(const sz of [-1,1])box(X+sx*(W/2-.10),.03,Z+sz*(D/2-.10),.09,.72,.09,'#775b42');box(X,.84,Z,.28,.045,.25,'#ded7c4')}}
+ for(const xx of [-1,1]){const start=vertices.length;box(x+xx*(w/2-.75),0,z+sg*(d/2+3),1.45,.68,.28,'#9a9180');box(x+xx*(w/2-.75),.68,z+sg*(d/2+3),1.52,.09,.35,'#bdb49c');wallCaptureKey(h.gardens[xx===-1?0:1],start);box(x+xx*(w/2-.5),.05,z+sg*(d/2+1),.75,.8,.75,'#567f40')}
+};
+const bbMayorClub={x:17,z:125},bbMayorCorner={x:22.22,z:122.05,y:0},bbMayorDoor={x:17,z:129.25,y:0},bbMayorRoomDoor={x:18.45,z:126.8,y:0},bbMayorAltar={x:-26.15,z:-40,y:0};
+function bbMayorInside(p){return p.x>10.45&&p.x<23.55&&p.z>121.1&&p.z<128.98}
+function bbMayorInRoom(p){return bbMayorInside(p)&&p.x>18.56}
+function bbMayorValid(p,r=.32){return !blocked(p.x,p.z,p.y||0,r,1.82)}
+function bbMayorRoomSpot(x,z){
+ for(const r of [0,.28,.55,.85,1.2])for(let i=0;i<12;i++){const t=i*Math.PI/6,p={x:x+Math.cos(t)*r,z:z+Math.sin(t)*r,y:0};if(bbMayorInRoom(p)&&bbMayorValid(p))return p}
+ return{x,z,y:0}
+}
+function bbMayorStart(r){
+ const p=bbMayorRoomSpot(bbMayorCorner.x,bbMayorCorner.z);
+ const a={...p,id:29100,hp:100,scale:1,yaw:Math.PI*.75,walk:0,moving:false,name:'MAYOR',bound:true,trail:[],navT:0,path:[],stuck:0};
+ const m=r.mayor={actor:a,guards:[],released:false,delivered:false,boarded:false,phase:'rescue'};
+ for(const [i,[x,z]] of [[19.25,126.7],[22.05,125.15],[19.35,122.45]].entries()){
+  const pos=bbMayorRoomSpot(x,z),b=bbGresEnemy(29101+i,pos,{gresKind:'mayor',name:'HOSTAGE GUARD '+(i+1),humanEnemy:true,hunter:false,boss:false,scale:1,hp:125+15*i,enemyWeapon:['rifle','uzi','shotgun'][i],armor:'#4c5353'});m.guards.push(b);bots.push(b)
+ }
+ announce('NEW OBJECTIVE · RESCUE THE MAYOR AT THE CRICKET CLUB');
+ refreshMissionGuide();objectiveNavHUD()
+}
+function bbMayorRally(p){
+ for(const d of [1.65,2.2,3,4])for(let i=0;i<16;i++){
+  const t=player.yaw+Math.PI+i*Math.PI/8,x=p.x+Math.sin(t)*d,z=p.z+Math.cos(t)*d,spot={x,z,y:Math.max(0,bbGriffinGrade(x,z))};
+  if(bbMayorValid(spot)&&Math.abs(spot.y-player.y)<1.4&&bbJoshClearPath(p,spot,.28))return spot
+ }
+ return null
+}
+function bbMayorFollow(m,dt){
+ const a=m.actor;
+ if(cityRide?.stage==='drive'||cityRide?.stage==='enter'){
+  if(m.boarded||dist(a,player)<10){if(!m.boarded){m.boarded=true;announce('MAYOR ON BOARD · DRIVE TO CHURCH')}Object.assign(a,{x:player.x,z:player.z,y:player.y,moving:false});a.trail=[];a.path=[];return}
+ }
+ if(m.boarded){const p=bbMayorRally(player);if(!p)return;Object.assign(a,p,{yaw:player.yaw});m.boarded=false;a.trail=[];a.path=[];a.stuck=0;announce('MAYOR · FOLLOWING ON FOOT')}
+ const gap=dist(a,player);
+ const p={x:player.x,z:player.z,y:0};
+ if(bbMayorValid(p)&&Math.abs(player.y)<.60&&(!a.trail.length||dist(a.trail.at(-1),p)>.65)){a.trail.push(p);if(a.trail.length>180)a.trail.shift()}
+ const atAltar=bbGresChurchInside(player)&&dist(player,bbMayorAltar)<2.4;
+ if(!atAltar&&gap<2.15&&bbJoshClearPath(a,p,.30)){a.path=[];a.trail=[];a.stuck=0;a.moving=false;a.yaw=Math.atan2(p.x-a.x,p.z-a.z);return}
+ // Prefer the actual route the player walked, preserving changing-room doors and the church aisle.
+ while(a.trail.length&&dist(a,a.trail[0])<.65)a.trail.shift();
+ let goal=null;
+ if(atAltar&&bbMayorValid(bbMayorAltar)&&bbJoshClearPath(a,bbMayorAltar,.30)){goal=bbMayorAltar;a.trail=[]}
+ else if(gap<20&&bbMayorValid(p)&&bbJoshClearPath(a,p,.30)){goal=p;a.trail=[]}
+ else for(let i=Math.min(a.trail.length-1,24);i>=0;i--){if(dist(a,a.trail[i])<12&&bbJoshClearPath(a,a.trail[i],.30)){goal=a.trail[i];a.trail.splice(0,i);break}}
+ const old={...a};
+ if(goal){a.path=[goal];a.navT=0}
+ else{a.navT-=dt;if(a.navT<=0||!a.path.length){const next=a.trail[0]||p;a.path=bbJoshPath(a,next,.32);a.navT=1.25}}
+ bbJoshStep(a,a.path,dt,gap>10?10.5:gap>4?8.0:5.8,.32);
+ if(dist(a,old)<.005)a.stuck+=dt;else a.stuck=Math.max(0,a.stuck-dt*.7);
+ if(a.stuck>3.5&&gap>5&&!cityRide){const spot=bbMayorRally(player);if(spot){Object.assign(a,spot,{moving:false});a.trail=[];a.path=[];a.stuck=0}}
+}
+function bbMayorTick(r,dt){
+ const m=r.mayor,a=m.actor;if(m.delivered)return;
+ if(!m.released){
+  if(m.guards.every(b=>b.hp<=0)&&bbMayorInRoom(player)&&dist(a,player)<1.65&&Math.abs(player.y)<1.25&&bbJoshClearPath(a,player,.22)){
+   m.released=true;m.phase='escort';a.bound=false;a.moving=false;announce('MAYOR RESCUED · ESCORT HIM TO THE BELLS AT THE ALTAR');refreshMissionGuide();objectiveNavHUD()
+  }return
+ }
+ bbMayorFollow(m,dt);
+ if(!m.boarded&&bbGresChurchInside(player)&&bbGresChurchInside(a)&&dist(player,bbMayorAltar)<2.4&&dist(a,bbMayorAltar)<2.2&&Math.abs(player.y)<1.35){
+  m.delivered=true;m.phase='safe';a.moving=false;a.yaw=Math.PI*.5;announce('MAYOR SAFE AT THE ALTAR · MISSION COMPLETE');refreshMissionGuide();objectiveNavHUD()
+ }
+}
+function bbMayorYard(p){const g=bbGresYard;return p.x>g.L&&p.x<g.R&&p.z>g.B&&p.z<g.F}
+function bbMayorPorch(p){return Math.abs(p.x+45.8)<2.65&&p.z>=-33.8&&p.z<-27.9}
+function bbMayorCricketNav(m){
+ const p=player,g=bbGresYard;
+ if(bbGresChurchInside(p)){return {p:p.x>-44.6?{x:-45.8,z:-40,y:0}:{x:-45.8,z:-30,y:0},name:'LEAVE THE CHURCH · CRICKET CLUB'}}
+ if(bbMayorPorch(p))return{p:{x:-45.8,z:-26.8,y:0},name:'CRICKET CLUB'};
+ if(bbMayorYard(p))return{p:{x:g.front,z:g.F+1,y:0},name:'CRICKET CLUB'};
+ if(!bbMayorInside(p)){return {p:dist(p,bbMayorDoor)<2.2?{x:17,z:127.45,y:0}:bbMayorDoor,name:'RESCUE MAYOR · CRICKET CLUB'}}
+ if(!bbMayorInRoom(p))return{p:p.z<126.05?{x:17,z:126.8,y:0}:{x:19.20,z:126.8,y:0},name:'CHANGING ROOM · MAYOR'};
+ const guard=m.guards.filter(b=>b.hp>0).sort((a,b)=>dist(a,p)-dist(b,p))[0];return{p:guard||m.actor,name:guard?'DEFEAT HOSTAGE GUARDS':'APPROACH & UNTIE THE MAYOR'}
+}
+function bbMayorEscortNav(m){
+ const p=player,g=bbGresYard;
+ if(bbMayorInRoom(p))return{p:p.z<126.0?{x:19.25,z:126.8,y:0}:{x:17,z:126.8,y:0},name:'ESCORT MAYOR · LEAVE CHANGING ROOM'};
+ if(bbMayorInside(p))return{p:{x:17,z:130.1,y:0},name:'ESCORT MAYOR · CHURCH'};
+ if(!bbMayorYard(p))return{p:{x:g.front,z:g.F-.6,y:0},name:'ESCORT MAYOR · CHURCH GATE'};
+ if(bbGresChurchInside(p)){
+  if(p.x<-44.7&&Math.abs(p.z+40)>1.5)return{p:{x:-45.8,z:-40,y:0},name:'ESCORT MAYOR · CENTRAL AISLE'};
+  if(dist(p,bbMayorAltar)<2.4&&dist(m.actor,bbMayorAltar)>=2.2)return{p:bbMayorAltar,name:'WAIT FOR MAYOR · ALTAR'};
+  return{p:bbMayorAltar,name:'ESCORT MAYOR · BELLS AT ALTAR'}
+ }
+ if(bbMayorPorch(p))return{p:{x:-45.8,z:-35.2,y:0},name:'ESCORT MAYOR · ENTER CHURCH'};
+ return{p:{x:-45.8,z:-29.5,y:0},name:'ESCORT MAYOR · CHURCH DOOR'}
+}
+const bbMayorUpdatePrior=updateMission;
+updateMission=function(dt){
+ const ret=bbMayorUpdatePrior(dt),r=bbGresRun;if(!bbGresActive()||!r||finishResult||r.tour||r.tourDone||paused||r.praying||r.roaming||r.roamPrompt)return ret;
+ if(!r.mayor&&r.restored&&r.collected&&!bots.some(b=>b.gresKind==='church'&&b.hp>0))bbMayorStart(r);
+ if(r.mayor&&!r.mayor.delivered)bbMayorTick(r,dt);
+ return ret
+};
+const bbMayorObjectivePrior=objectiveTarget;
+objectiveTarget=function(...args){const m=bbGresActive()&&bbGresRun?.mayor;if(m&&!m.delivered&&!finishResult)return m.released?bbMayorEscortNav(m):bbMayorCricketNav(m);return bbMayorObjectivePrior(...args)};
+const bbMayorHUDPrior=updateHUD;
+updateHUD=function(...args){
+ const v=bbMayorHUDPrior(...args),m=bbGresActive()&&bbGresRun?.mayor;
+ if(m&&!m.delivered&&!finishResult)$('bbGresPhase').textContent=m.released?'ESCORT MAYOR · '+(m.boarded?'IN CAR':Math.round(dist(m.actor,player))+'m BEHIND'):'RESCUE MAYOR · '+m.guards.filter(b=>b.hp>0).length+' GUARDS LEFT';
+ return v
+};
+const bbMayorMapPrior=tacticalMap;
+tacticalMap=function(px,pz){bbMayorMapPrior(px,pz);const m=bbGresActive()&&bbGresRun?.mayor;if(m&&!m.delivered)mapPin(px,pz,m.released?bbMayorAltar:m.actor,'#64e5dc',m.released?'ALTAR':'MAYOR',true)};
+const bbMayorVictoryPrior=showVictory;
+showVictory=function(r){bbMayorVictoryPrior(r);if(r.gresHeritage)$('victoryNote').textContent='Ancient yew restored · Bells recovered · Mayor escorted to the altar · '+r.gresHeritage.points+' bonus points in '+r.gresHeritage.seconds+' seconds.'};
+const bbMayorDynPrior=dynamicGeometry;
+dynamicGeometry=function(...args){
+ const base=bbMayorDynPrior(...args);if(map!==bbGresMap||!player)return base;const old=vertices;vertices=[];
+ try{
+  for(const {p,h,style} of bbHomeResidents){if(dist(player,p)>32)continue;const c=['#a56b56','#557c89','#a29670','#78845d','#715b80','#9b646b'][style],a={...p,yaw:p.yaw+.16*Math.sin(matchElapsed*.8+p.phase)};humanModel(a,{color:c,secondary:'#485058',body:{fashion:3,build:style%3,gender:style%2,height:2},appearance:{skinColor:['#d2ae8e','#9c7257','#be9272'][style%3],hair:['#6b4c38','#32342e','#8a8075'][style%3],hairStyle:style%6}},0,false)}
+  const m=bbGresRun?.mayor,a=m?.actor;
+  if(a&&!m.boarded&&dist(player,a)<90){
+   const pose={...a,posture:a.bound?'kneel':null,crouched:a.bound};
+   humanModel(pose,{color:'#303b4c',secondary:'#d8d9d1',body:{fashion:8,build:1,height:2},appearance:{skinColor:'#c8a183',hair:'#77726e',hairStyle:2},weapon:'#2d393e'},a.walk||0,false);
+   if(a.bound){const b={...a,y:a.y-stanceDrop('kneel'),poseHeight:1,gaitPose:null};for(let i=0;i<3;i++)local(b,0,.91+i*.046,0,.66,.028,.39,'#bca27a');local(b,0,.77,-.17,.49,.065,.10,'#bca27a')}
+   else local(a,0,1.18,.18,.40,.045,.045,'#d0ae64');
+  }
+  const out=new Float32Array(base.length+vertices.length);out.set(base);out.set(vertices,base.length);return out
+ }finally{vertices=old}
+};
+const bbMayorJoshBeginPrior=bbJoshBegin;
+bbJoshBegin=function(r){
+ if(!r.mayor?.delivered)return bbMayorJoshBeginPrior(r);if(r.tour)return;
+ const a=r.josh||(bbJoshSpawn(r),r.josh);const p=safeGround(-45.8,-35.0),goal=bbJoshNearby(player,Math.PI*.5);
+ Object.assign(a,p,{yaw:0,walk:0,moving:true,brawlPose:false,strikeT:0});r.tour={phase:'mayorApproach',index:-1,elapsed:0,epoch:matchElapsed,goal,path:bbJoshPath(a,goal)};stopInput();announce('JOSH PAGE · COMING TO OFFER A CHURCH TOUR')
+};
+const bbMayorJoshTickPrior=bbJoshTick;
+bbJoshTick=function(r,dt){
+ const t=r.tour;if(t?.phase!=='mayorApproach')return bbMayorJoshTickPrior(r,dt);
+ stopInput();t.elapsed+=dt;
+ if(bbJoshStep(r.josh,t.path,dt,6.8)||t.elapsed>5.5||dist(r.josh,player)<2.8){if(dist(r.josh,player)>4&&bbMayorValid(t.goal))Object.assign(r.josh,t.goal);bbJoshOffer(r)}
+ return true
+};
+const bbMayorJoshWelcomePrior=bbJoshWelcome;
+bbJoshWelcome=function(r){if(!r.mayor?.delivered)return bbMayorJoshWelcomePrior(r);if(r.tour?.phase==='offer'){bbJoshTravel(r,0)}};
 
 })();
