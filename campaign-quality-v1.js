@@ -1945,6 +1945,7 @@ function bbGresChurchMesh(){
  for(const s of [-1,1]){box(-24.5,1.18,-40+s*1.7,.15,.42,.15,'#f1e8cc');box(-24.5,1.60,-40+s*1.7,.085,.14,.085,'#ffce68');box(-24.9,.15,-40+s*4.7,.7,.68,.7,'#a56e4c');box(-24.9,.82,-40+s*4.7,.9,1.1,.9,'#497d42')}
  box(-24.45,1.22,-40,.52,.08,.72,'#563e2e');box(-24.45,1.30,-40,.48,.045,.67,'#e9dfc8');
  bbGresChurchDetail();
+ bbJoshExhibits();
  // Coloured original devotional panel behind the altar.
  box(-23.76,2.05,-40,.13,2.4,2.8,'#9b8056');box(-23.86,2.2,-40,.12,2.1,2.48,'#7197a6');box(-23.94,2.35,-40,.08,.7,2.35,'#8aa66c');box(-24.00,2.85,-40,.07,1.2,.10,'#ead8b4');box(-24.00,3.52,-40,.07,.11,.75,'#ead8b4');
 }
@@ -2206,6 +2207,7 @@ updateMission=function(dt){
  if(!r.collected&&dist(player,bbGresBells)<1.7&&player.x>-28&&player.x<-24&&player.z>-42&&player.z<-38){r.collected=true;r.bells=100;announce('CHURCH BELLS RECOVERED')}
  if(r.restored&&r.collected&&!churchGuards.length){
   if(!r.rewarded){r.rewarded=true;r.points=bbGresPoints();creditCoins(5000,'mission');if(eligibleCareer())gainXP(r.points);save()}
+  if(!r.tourDone){bbJoshBegin(r);return true}
   finishMission(true,'GRESFORD PROTECTED · YEW RESTORED & BELLS RECOVERED');return !!finishResult;
  }
  return false;
@@ -2249,7 +2251,7 @@ dynamicGeometry=function(...args){
  const previous=vertices;vertices=[];
  try{const r=bbGresRun;bbGresTreeMesh(bbGresTree.x,bbGresTree.z,true);
   if(r?.restored)bbGresFenceMesh();
-  if(!r?.collected)for(const z of [-41.15,-40,-38.85]){bbGresBell(-24.50,1.21,z);box(-24.5,2.31,z,.27,.17,.27,'#9b7136')}
+  if(!r?.collected||r?.tour)for(const z of [-41.15,-40,-38.85]){bbGresBell(-24.50,1.21,z);box(-24.5,2.31,z,.27,.17,.27,'#9b7136')}
   for(const b of bots)if(b.hp>0&&b.gresTool)bbGresLoggerTool(b);
   for(const p of r?.dust||[]){const s=p.size*(1+p.age*1.1);box(p.x+p.vx*p.age,p.y+p.age*.4,p.z+p.vz*p.age,s,s,s,'#c6a677')}
   const out=new Float32Array(base.length+vertices.length);out.set(base);out.set(vertices,base.length);return out;
@@ -2631,4 +2633,148 @@ queueDefeatScene=function(b,source,location=null,outfit=null,force=null){
  if(armouredHuman||alien){return bbLivingDefeatPrior(b,source,location,null,force||(armouredHuman?'collapse':null))}
  return bbLivingDefeatPrior(b,source,location,outfit,force);
 };
+/* v25 — Josh Page, friendly heritage guide and optional history tour.
+   Historical descriptions paraphrase the article supplied by the player.
+   Exhibits are original stylised interpretive models rather than exact replicas. */
+const bbJoshOutfit={color:'#283442',secondary:'#722f43',body:{fashion:3,build:5,height:2,gender:0,footwear:1,beard:1,beardColor:2},appearance:{skinColor:'#d1a38e',hair:'#5c4a39',hairStyle:6,eye:'#65847b',eyeStyle:0,mouthStyle:1}};
+const bbJoshStops=[
+ {title:'The ancient yews',p:{x:-36,z:-13.5},look:{x:-36,z:-20,y:4},copy:'The churchyard is famous for its yews. Twenty-five were planted in 1726, but the tree near the south gate was already ancient in Richard II’s reign, when yews were planted to supply wood for longbows.'},
+ {title:'All Saints’ Church',p:{x:-46,z:-25},look:{x:-49,z:-37,y:5},copy:'Eglwys yr Holl Saint is mainly a late 15th-century sandstone church. There was a church here in the late 1200s; the Domesday Book of 1086 may also refer to an earlier local church. Its unusual size suggests a medieval pilgrimage site, although the object of pilgrimage is uncertain. It became Grade I listed in 1963.'},
+ {title:'The famous Gresford bells',p:{x:-45.8,z:-27},look:{x:-54,z:-40,y:12},copy:'Gresford’s bells are among the traditional Seven Wonders of Wales. The first surviving record of the peal dates to 1714. In 1877 a mechanism allowed one person to chime all eight bells. The bells are still associated with services and the traditional 5 November ringing. During the Second World War they were reserved as an invasion warning.'},
+ {title:'The medieval nave and misericords',p:{x:-44.4,z:-40},look:{x:-39,z:-40,y:2},copy:'The nave contains timber seating, carved furnishings and twelve medieval misericords, small ledges below folding choir seats. Their imaginative carvings include animals and moral scenes. The large medieval parish once covered more than 30 square miles.'},
+ {title:'Remembering the Gresford disaster',p:{x:-35,z:-40},look:{x:-35,z:-33.80,y:2.2},copy:'The church contains a painting remembering the 1934 Gresford colliery disaster. A memorial book records the 266 people who lost their lives. This is a place for reflection and remembrance, not a combat objective.'},
+ {title:'The Trevor family memorials',p:{x:-36.5,z:-40},look:{x:-36.5,z:-46.03,y:1.85},copy:'The church holds impressive memorials of the Trefor family of Trevalyn Hall. Sion Trefor died in 1589 and is depicted reclining in alabaster. Dame Katherine Trevor and Sir Richard Trefor are also remembered in carved memorials.'},
+ {title:'Medieval stained glass',p:{x:-28.7,z:-40},look:{x:-23.78,z:-40,y:4.8},copy:'All Saints has an exceptional collection of surviving medieval stained glass from around 1500. Thomas Stanley, Earl of Derby, financed the large east window, filled with saints. He helped Henry Tudor at Bosworth. The Lady Chapel’s scenes of the Life of the Virgin are also largely preserved.'},
+ {title:'The Romano-British altar stone',p:{x:-28,z:-40},look:{x:-26.7,z:-45.25,y:1.1},copy:'Workmen discovered the Gresford Stone in 1907. The Roman-period altar had been reused in the medieval building. Its carved sides include a dedication connected with Nemesis, and a depression at its top held offerings. It probably belonged to a shrine dating roughly AD 100–350. The churchyard also contains six Commonwealth First World War graves.'}
+];
+function bbJoshExhibits(){
+ // Original block-art memorial painting with a pithead silhouette and open remembrance book.
+ const x=-35,z=-33.79;
+ box(x,.77,z,.12,1.12,.08,'#6b5239');box(x,1.46,z,3.15,1.83,.15,'#6c5039');
+ box(x,1.56,z-.10,2.93,1.60,.07,'#909b9d');
+ for(let i=0;i<6;i++){const X=x-1.2+i*.45;box(X,1.58,z-.15,.43,.46+.11*(i%3),.046,['#5c5d52','#886a58','#626f70'][i%3]);box(X,2.37+i%2*.05,z-.15,.37,.25,.05,'#b8aa8f')}
+ for(const s of [-1,1]){box(x+s*.28,1.80,z-.18,.065,1.18,.045,'#53483e');box(x+s*.15,2.47,z-.20,.08,.40,.045,'#53483e',s*.2)}
+ box(x,2.84,z-.18,.78,.075,.05,'#53483e');box(x,1.15,z-.30,1.0,.07,.60,'#604735');
+ for(const s of [-1,1]){box(x+s*.22,1.23,z-.37,.41,.055,.43,'#e4d8b9');for(let j=0;j<5;j++)box(x+s*.22,1.285,z-.52+j*.065,.30,.012,.012,'#6e6254')}
+ // Recessed stone memorial with a reclining effigy.
+ const m=-36.5,Z=-45.92;
+ box(m,.70,Z,2.95,2.3,.24,'#b4ab97');box(m,.77,Z+.14,2.65,1.75,.12,'#5b5f61');
+ for(const k of [-1,0,1]){box(m+k*.86,.93,Z+.23,.16,1.52,.23,'#ded1b5');box(m+k*.86,2.47,Z+.23,.24,.13,.25,'#c8b99e')}
+ box(m,.81,Z+.24,2.78,.28,.58,'#c5b69e');box(m+.45,1.12,Z+.36,1.24,.30,.42,'#ddd2bc');box(m-.36,1.28,Z+.36,.41,.38,.39,'#ddd2bc');box(m+.85,1.42,Z+.35,.46,.09,.45,'#b9ab94');
+ for(const s of [-1,1])box(m+.40,1.43,Z+.35+s*.12,.65,.055,.12,'#b9ab94');
+ box(m,2.63,Z+.18,2.86,.21,.32,'#d2c4a8');
+ // Small Romano-British altar stone interpretive replica, carved on its faces.
+ const a=-26.7,b=-45.10;
+ box(a,.10,b,.77,.19,.68,'#777b72');box(a,.29,b,.55,.83,.52,'#91958b');box(a,1.12,b,.68,.17,.65,'#a1a499');box(a,1.29,b,.27,.026,.28,'#62675f');
+ for(let j=0;j<3;j++)box(a,.44+j*.15,b+.267,.30,.035,.026,'#777d73');
+ box(a-.28,.51,b,.027,.39,.11,'#777d73');box(a+.28,.51,b,.027,.39,.11,'#777d73');
+ // Carved choir-seat motifs and a colourful interpretive Lady Chapel window.
+ for(let i=0;i<6;i++)for(const s of [-1,1]){const X=-43+i*2.4,Z=-40+s*3.65;box(X,.64,Z,.095,.16,.65,'#b38758');for(let j=0;j<3;j++)box(X+.058,.66,Z-.22+j*.22,.03,.10,.10,['#735437','#d2a56d'][j%2])}
+ for(let i=0;i<3;i++)for(let j=0;j<3;j++){
+  const X=-26+(i-1)*.41,Y=2.60+j*.74,Z=-46.00;
+  box(X,Y,Z,.10,.40,.035,['#d5bc78','#9ab3c2','#a58eae'][(i+j)%3]);box(X,Y+.42,Z,.15,.15,.044,'#d5b58c');box(X,Y+.58,Z,.22,.06,.042,'#c9ad6a');
+ }
+}
+const bbJoshPanel=document.createElement('div');bbJoshPanel.id='bbJoshTour';bbJoshPanel.hidden=true;
+bbJoshPanel.innerHTML='<div class="bbJoshCard"><div class="bbJoshName">JOSH PAGE · HISTORY BUFF</div><div id="bbJoshProgress"></div><h3 id="bbJoshTitle"></h3><p id="bbJoshCopy"></p><div id="bbJoshButtons"></div><a id="bbJoshSource" href="https://en.wikipedia.org/wiki/All_Saints%27_Church,_Gresford" target="_blank" rel="noopener noreferrer">History: All Saints’ Church, Gresford (Wikipedia)</a></div>';
+$('stage').appendChild(bbJoshPanel);
+const bbJoshBadge=document.createElement('div');bbJoshBadge.id='bbJoshBadge';bbJoshBadge.hidden=true;bbJoshBadge.textContent='JOSH PAGE · HISTORY BUFF';$('hud').appendChild(bbJoshBadge);
+const bbJoshCss=document.createElement('style');bbJoshCss.textContent='#bbJoshTour[hidden],#bbJoshBadge[hidden],#bbJoshSource[hidden]{display:none!important}#bbJoshTour{position:absolute;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center;padding:8px 12px 22px;pointer-events:none}#bbJoshTour.bbJoshOffer{align-items:center;background:#08131c66}.bbJoshCard{pointer-events:auto;max-width:570px;width:min(100%,570px);background:#142731f4;border:1px solid #c4ac72;border-radius:13px;padding:13px 16px;color:#fbf6e8;box-shadow:0 8px 35px #0008;font:600 14px/1.35 system-ui}.bbJoshName{font-size:12px;font-weight:900;color:#f4ce82}#bbJoshProgress{font-size:11px;color:#a9c6c4;margin-top:4px}#bbJoshTitle{margin:5px 0;font-size:19px}#bbJoshCopy{margin:5px 0 10px}#bbJoshButtons{display:flex;flex-wrap:wrap;gap:7px}#bbJoshButtons button{background:#28505a;color:#fff;border:1px solid #7fa5a7;border-radius:7px;padding:10px 12px;font-weight:800;cursor:pointer}#bbJoshButtons button:first-child{background:#e7c376;color:#172631}#bbJoshSource{display:block;color:#c6d5d6;font-size:10px;margin-top:9px}#bbJoshBadge{position:absolute;top:190px;right:10px;background:#10252ded;border:1px solid #b8aa70;border-radius:7px;padding:6px 9px;color:#f7de9c;font:800 11px system-ui;pointer-events:none}@media(max-width:650px){#bbJoshTour{padding:6px 6px 9px}.bbJoshCard{padding:9px;font-size:12px;max-height:60%;overflow:auto}#bbJoshTitle{font-size:16px}#bbJoshButtons button{padding:8px}#bbJoshBadge{top:200px;font-size:9px}}';
+document.head.appendChild(bbJoshCss);
+function bbJoshClearPanel(){bbJoshPanel.hidden=true;bbJoshPanel.classList.remove('bbJoshOffer')}
+function bbJoshButton(label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;$('bbJoshButtons').appendChild(b);return b}
+function bbJoshRead(text){try{if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)return;window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='en-GB';u.rate=.96;window.speechSynthesis.speak(u)}catch{}}
+function bbJoshSpeechStop(){try{window.speechSynthesis?.cancel()}catch{}}
+function bbJoshModal(title,copy,progress,offer=false){
+ paused=true;clearInput();stopInput();bbJoshPanel.hidden=false;bbJoshPanel.classList.toggle('bbJoshOffer',offer);
+ $('bbJoshTitle').textContent=title;$('bbJoshCopy').textContent=copy;$('bbJoshProgress').textContent=progress;$('bbJoshButtons').replaceChildren();$('bbJoshSource').hidden=offer;
+}
+function bbJoshClearPath(a,p,r=.34){
+ const l=dist(a,p),n=Math.max(1,Math.ceil(l/.27));
+ for(let i=1;i<=n;i++){const x=a.x+(p.x-a.x)*i/n,z=a.z+(p.z-a.z)*i/n;if(blocked(x,z,0,r,1.82))return false}return true;
+}
+function bbJoshPath(a,p,r=.34){
+ const goal={x:p.x,z:p.z,y:0};if(bbJoshClearPath(a,goal,r))return [goal];
+ try{const path=[...(cachedPathfind(a,goal,{r,h:1.82})||[]),goal],out=[];let from=a;for(let i=0;i<path.length;){let k=i;for(let j=i+1;j<path.length&&dist(from,path[j])<=10;j++){if(!bbJoshClearPath(from,path[j],r))break;k=j}out.push(path[k]);from=path[k];i=k+1}return out}catch{return [goal]}
+}
+function bbJoshStep(a,path,dt,speed=3.3,r=.34){
+ while(path?.length&&dist(a,path[0])<.15)path.shift();
+ if(!path?.length){a.moving=false;return true}const q=path[0],dx=q.x-a.x,dz=q.z-a.z,l=Math.hypot(dx,dz);const d=Math.min(l,speed*dt),nx=a.x+dx/l*d,nz=a.z+dz/l*d,old={x:a.x,z:a.z};
+ a.yaw=Math.atan2(dx,dz);if(!blocked(nx,nz,0,r,1.82)){a.x=nx;a.z=nz}else{if(!blocked(nx,a.z,0,r,1.82))a.x=nx;if(!blocked(a.x,nz,0,r,1.82))a.z=nz}
+ a.moving=dist(a,old)>.001;if(a.moving)a.walk=(a.walk||0)+dt*7;a.y=0;return false;
+}
+function bbJoshNearby(p,preferYaw=0){
+ for(const d of [2.2,1.65,2.8,3.5])for(const a of [0,.85,-.85,1.6,-1.6,Math.PI]){const yaw=preferYaw+a,x=p.x+Math.sin(yaw)*d,z=p.z+Math.cos(yaw)*d;if(!blocked(x,z,0,.36,1.82)&&bbJoshClearPath(p,{x,z},.24))return{x,z,y:0}}
+ return safeGround(p.x+1,p.z+1);
+}
+function bbJoshFace(a,p){a.yaw=Math.atan2(p.x-a.x,p.z-a.z);a.moving=false}
+function bbJoshAim(p){player.yaw=Math.atan2(p.x-player.x,p.z-player.z);player.pitch=Math.atan2((p.y||0)-(player.y+1.6),Math.max(.1,dist(p,player)))}
+function bbJoshSpawn(r){const p=safeGround(-39.8,-22.3);r.josh={...p,name:'Josh Page - History Buff',scale:1,hp:100,yaw:0,walk:0,punchCD:0,strikeT:0,strikeSide:1,path:[],pathCD:0,moving:false}}
+function bbJoshDefend(r,dt){
+ const a=r.josh;if(!a||r.restored||r.praying){if(a){a.moving=false;a.brawlPose=false}return}
+ const b=bots.filter(x=>x.gresKind==='tree'&&x.hp>0).sort((x,y)=>dist(a,x)-dist(a,y))[0];if(!b){a.brawlPose=false;a.moving=false;return}
+ a.punchCD=Math.max(0,a.punchCD-dt);a.strikeT=Math.max(0,a.strikeT-dt);
+ const gap=dist(a,b);
+ if(gap<1.4){bbJoshFace(a,b);a.brawlPose=true;if(a.punchCD<=0){a.punchCD=1.12;a.strikeT=.46;a.strikeKind='punch';a.strikeSide*=-1;if((b.bbJoshDamage||0)<4&&b.hp>1){b.hp=Math.max(1,b.hp-1);b.bbJoshDamage=(b.bbJoshDamage||0)+1}b.flash=.06}return}
+ a.brawlPose=false;a.pathCD-=dt;if(a.pathCD<=0||!a.path.length){const t=bbJoshNearby(b,Math.atan2(a.x-b.x,a.z-b.z));const dx=a.x-b.x,dz=a.z-b.z,l=Math.hypot(dx,dz)||1,point={x:b.x+dx/l*1.08,z:b.z+dz/l*1.08};a.path=bbJoshPath(a,blocked(point.x,point.z,0,.34,1.82)?t:point);a.pathCD=1.5}
+ bbJoshStep(a,a.path,dt,2.65);
+}
+function bbJoshBegin(r){
+ if(r.tour)return;const a=r.josh|| (bbJoshSpawn(r),r.josh);
+ a.brawlPose=false;a.strikeT=0;const goal=bbJoshNearby(player,player.yaw);r.tour={phase:'approach',index:-1,elapsed:0,goal,path:bbJoshPath(a,goal),epoch:matchElapsed};stopInput();announce('MISSION COMPLETE · JOSH HAS SOMETHING TO ASK');
+}
+function bbJoshOffer(r){
+ const a=r.josh;bbJoshFace(a,player);bbJoshAim(a);player.pitch=0;r.tour.phase='offer';
+ bbJoshModal('Would you like a tour?','You’ve saved the yew and bells! I can show you round All Saints’ Church and tell you a little about its history.','MISSION COMPLETE · OPTIONAL TOUR',true);
+ bbJoshButton('Yes, show me around',()=>bbJoshTravel(r,0));bbJoshButton('No, finish mission',()=>bbJoshFinish(r));
+}
+function bbJoshTravel(r,index){
+ if(index>=bbJoshStops.length){bbJoshFinish(r);return}
+ bbJoshClearPanel();bbJoshSpeechStop();paused=false;stopInput();const t=r.tour,s=bbJoshStops[index];
+ t.phase='travel';t.index=index;t.elapsed=0;t.path=bbJoshPath(player,s.p);t.guideGoal=bbJoshNearby(s.p,Math.atan2(s.look.x-s.p.x,s.look.z-s.p.z)+1.5);t.guidePath=bbJoshPath(r.josh,t.guideGoal);player.pitch=0;player.crouched=false;announce('FOLLOW JOSH · '+s.title.toUpperCase());
+}
+function bbJoshStop(r){
+ const t=r.tour,s=bbJoshStops[t.index];t.phase='stop';r.josh.moving=false;bbJoshFace(r.josh,s.look);bbJoshAim(s.look);
+ bbJoshModal(s.title,s.copy,'STOP '+(t.index+1)+' OF '+bbJoshStops.length+' · ALL SAINTS’ CHURCH');
+ bbJoshButton(t.index===bbJoshStops.length-1?'Finish tour':'Next stop',()=>bbJoshTravel(r,t.index+1));
+ bbJoshButton('Read aloud',()=>bbJoshRead(s.copy));bbJoshButton('End tour',()=>bbJoshFinish(r));
+}
+function bbJoshFinish(r){
+ bbJoshClearPanel();bbJoshSpeechStop();paused=false;stopInput();r.tourDone=true;r.tour=null;finishMission(true,'GRESFORD PROTECTED · YEW RESTORED & BELLS RECOVERED');
+}
+function bbJoshTick(r,dt){
+ const t=r.tour,a=r.josh;if(!t)return false;stopInput();t.elapsed+=dt;
+ if(t.phase==='approach'){
+  const done=bbJoshStep(a,t.path,dt,4.5);
+  if(done||t.elapsed>12){if(!done){Object.assign(a,t.goal)}bbJoshOffer(r)}return true
+ }
+ if(t.phase==='travel'){
+  const s=bbJoshStops[t.index],gd=bbJoshStep(a,t.guidePath,dt,5.8),pd=bbJoshStep(player,t.path,dt,5.0);
+  if((pd&&gd)||t.elapsed>14){if(!pd)Object.assign(player,s.p,{y:0});if(!gd)Object.assign(a,t.guideGoal);bbJoshStop(r)}
+ }
+ return true;
+}
+const bbJoshInitPrior=initMission;
+initMission=function(...args){bbJoshClearPanel();const result=bbJoshInitPrior(...args);if(bbGresActive()&&bbGresRun)bbJoshSpawn(bbGresRun);return result};
+const bbJoshUpdatePrior=updateMission;
+updateMission=function(dt){
+ if(bbGresActive()&&bbGresRun){const r=bbGresRun;if(r.tour)return bbJoshTick(r,dt);if(r.tourDone){finishMission(true,'GRESFORD PROTECTED · YEW RESTORED & BELLS RECOVERED');return !!finishResult}bbJoshDefend(r,dt)}
+ return bbJoshUpdatePrior(dt);
+};
+const bbJoshDynPrior=dynamicGeometry;
+dynamicGeometry=function(...args){
+ const base=bbJoshDynPrior(...args);if(map!==bbGresMap||!bbGresRun?.josh)return base;const prev=vertices;vertices=[];
+ try{const a=bbGresRun.josh;humanModel(a,bbJoshOutfit,a.walk||0,false);
+  const out=new Float32Array(base.length+vertices.length);out.set(base);out.set(vertices,base.length);return out
+ }finally{vertices=prev}
+};
+const bbJoshGunPrior=firstPersonStrikeGeometry;
+firstPersonStrikeGeometry=function(...args){if(bbGresActive()&&bbGresRun?.tour)return null;return bbJoshGunPrior(...args)};
+const bbJoshHudPrior=updateHUD;
+updateHUD=function(...args){bbJoshHudPrior(...args);const r=bbGresRun,a=r?.josh;bbJoshBadge.hidden=!(bbGresActive()&&a&&!r.tour&&dist(a,player)<14&&!finishResult);if(bbGresActive()&&r?.tour){$('bbGresPhase').textContent='MISSION COMPLETE · HISTORY TOUR'}};
+const bbJoshObjPrior=objectiveTarget;
+objectiveTarget=function(...args){const t=bbGresActive()&&bbGresRun?.tour;if(t)return t.phase==='travel'?{p:bbJoshStops[t.index].p,name:bbJoshStops[t.index].title}:null;return bbJoshObjPrior(...args)};
+const bbJoshLobbyPrior=lobby;
+lobby=function(...args){bbJoshClearPanel();bbJoshSpeechStop();bbJoshBadge.hidden=true;return bbJoshLobbyPrior(...args)};
+window.addEventListener('keydown',e=>{const r=bbGresRun,t=bbGresActive()&&r?.tour;if(!t)return;const k=e.key.toLowerCase();if(!['escape','enter','y','n'].includes(k))return;e.preventDefault();e.stopImmediatePropagation();if(e.repeat)return;if(k==='escape'||k==='n'){bbJoshFinish(r);return}if(t.phase==='offer')bbJoshTravel(r,0);else if(t.phase==='stop')bbJoshTravel(r,t.index+1)},true);
 })();
