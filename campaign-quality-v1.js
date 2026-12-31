@@ -859,14 +859,14 @@ fxType.bb_grenade_launcher='rocket';fxType.bb_rocket_launcher='rocket';fxType.bb
 const loadoutKey='bb-combat-loadout-v2';
 function defaultCombatLoadout(){
  const rot=guns.filter(g=>weaponVisual(g)==='rotary'&&owned.has(g.id)).sort((a,b)=>b.dmg/b.rate-a.dmg/a.rate)[0];
- return [rot?.id||'mini','bb_grenade_launcher','bb_rocket_launcher',owned.has('academy_bazooka')?'academy_bazooka':'bazooka','bb_uzimax'];
+ return [rot?.id||(guestStarter?'hunterrotary':'mini'),'bb_grenade_launcher','bb_rocket_launcher',owned.has('academy_bazooka')?'academy_bazooka':'bazooka','bb_uzimax'];
 }
 function readCombatLoadout(){
- const defaults=defaultCombatLoadout();try{const a=JSON.parse(localStorage.getItem(loadoutKey)||'null');if(Array.isArray(a)&&a.length===5)return a.map((id,i)=>item(guns,id)&&(owned.has(id)||defaults.includes(id)||newCombatGuns.some(g=>g.id===id))?id:defaults[i])}catch(e){}
+ const defaults=defaultCombatLoadout();try{const a=JSON.parse(localStorage.getItem(loadoutKey)||'null');if(Array.isArray(a)&&a.length===5){const used=new Set();return a.map((id,i)=>{const valid=item(guns,id)&&(owned.has(id)||defaults.includes(id)||newCombatGuns.some(g=>g.id===id));const next=valid&&!used.has(id)?id:!used.has(defaults[i])?defaults[i]:defaults.find(v=>!used.has(v));used.add(next);return next})}}catch(e){}
  return defaults;
 }
 let combatSlot=0,runCombatLoadout=null,combatMag=new Map(),combatLoadoutPlayer=null;
-function useCombatLoadout(){return !guestStarter&&!['friend','clay','race'].includes(match)&&!ringMode()}
+function useCombatLoadout(){return (!guestStarter||campaign()||map===JUNGLE_MAP)&&!['friend','clay','race'].includes(match)&&!ringMode()}
 function applyCombatSlot(n,initial=false){
  if(!runCombatLoadout||!player)return;
  if(!initial&&weaponSlot==='gun'&&active===runCombatLoadout[combatSlot])combatMag.set(active,player.ammo);
@@ -4910,6 +4910,107 @@ cityCarMove=function(dt,mx,mz){
   else if(Math.abs(r.bbAimTurn||0)>.002){const step=clamp(r.bbAimTurn,-2.3*dt,2.3*dt);mx=step/Math.max(.0001,2.3*dt);r.bbAimTurn-=step}
  }
  return bb43Drive(dt,clamp(mx,-1,1),clamp(mz,-1,1))
+};
+
+
+/* v44 — reliable captured helicopter landing, dismount and emergency recovery. */
+function bb44FootPoint(x,z,base=0){
+ if(!Number.isFinite(x)||!Number.isFinite(z)||Math.abs(x)>LIMIT-2||z<worldMinZ()+2||z>LIMIT-2||inRiver(x,z)||bridgeFootprint(x,z)||realCanyon()&&canyonInsideXZ({x,z}))return null;
+ const r=.43,y=floorAt(x,z,Math.max(.65,base+.35),r);
+ if(Math.abs(y-base)>1.0||blocked(x,z,y,r,1.88)||playerTreeOverlap(x,z,y,r,1.88))return null;
+ const canStep=[[.65,0],[-.65,0],[0,.65],[0,-.65]].some(([dx,dz])=>!blocked(x+dx,z+dz,y,r,1.88)&&!playerTreeOverlap(x+dx,z+dz,y,r,1.88));
+ return canStep?{x,z,y}:null
+}
+function bb44FindFoot(x,z,base=0,min=0,max=60,yaw=0){
+ for(const r of [0,1,2,3,4,5,6,7,8,10,12,15,20,28,40,60,85,110].filter(r=>r>=min&&r<=max)){
+  for(let i=0;i<(r?24:1);i++){const a=yaw+Math.PI/2+i*Math.PI/12,p=bb44FootPoint(x+Math.sin(a)*r,z+Math.cos(a)*r,base);if(p)return p}
+ }
+ return null
+}
+function bb44EmergencyGround(origin,safe){
+ return bb44FindFoot(origin.x,origin.z,0,0,110)||safe&&bb44FindFoot(safe.x,safe.z,0,0,110)||bb44FindFoot(0,16,0,0,110)||safeGround(0,16)
+}
+function bb44RestoreFoot(p,prior='',inv=1.5){
+ hqRide=null;playerChute=null;vehicleOn=prior||'';weaponSlot='gun';grenadeOverride='';grenadeLatch=false;holdScoped=false;scopeStartedAt=null;
+ Object.assign(player,p,{vy:0,crouched:false,rollT:0,pitch:0,inv:Math.max(player.inv||0,inv)});
+ applyLoadout(false);
+ Object.assign(player,p,{vy:0,crouched:false,rollT:0,inv:Math.max(player.inv||0,inv)});
+ ensurePlayerTreeClear();jumpRequest=false;fire=zoom=touchFire=false;
+ updateHUD()
+}
+let bb44LastHeli=null,bb44LastHeliUntil=0;
+const bb44NearHQ=nearHQVehicle;
+nearHQVehicle=function(){const v=bb44NearHQ();return v===bb44LastHeli&&matchElapsed<bb44LastHeliUntil?null:v};
+const bb44Dismount=hqDismountVehicle;
+hqDismountVehicle=function(){
+ const f=capturedHeli();if(!f)return bb44Dismount();
+ if(capturedAirborne()){announce('LAND BEFORE EXITING THE AIRCRAFT');return false}
+ const r=hqRide,v=r.vehicle,yaw=player.yaw,base=player.y||0;
+ // Restore its parked collision box first, then choose a free standing position outside it.
+ Object.assign(v,{x:player.x,z:player.z,y:base,yaw,mounted:false});hqVehiclePlace(v);
+ const p=bb44FindFoot(v.x,v.z,base,2,20,yaw)||bb44EmergencyGround(v,f.safe);
+ bb44LastHeli=v;bb44LastHeliUntil=matchElapsed+2.0;
+ bb44RestoreFoot(p,r.prior,2.0);announce('HELICOPTER PARKED · ON FOOT');return true
+};
+const bb44FlightAction=capturedFlightAction;
+capturedFlightAction=function(){
+ const f=capturedHeli();if(!f||paused)return false;
+ if(f.phase==='landed')return hqDismountVehicle();
+ if(f.phase==='parked'){f.height=flightCruiseHeight();f.phase='takeoff';player.pitch=0;stopInput();announce('TAKE-OFF · CLIMBING ABOVE TREE CANOPY');return true}
+ if(f.phase==='airborne'){
+  if(!flightLandingClear()){announce('MOVE ABOVE A CLEAR SPACE TO LAND');return false}
+  f.phase='landing';stopInput();announce('LANDING · VERTICAL DESCENT');return true
+ }
+ return false
+};
+$('hqVehicleAction').onclick=()=>hqVehicleAction();
+$('hqHeliExit').onclick=()=>hqDismountVehicle();
+const bb44FlightTick=tickCapturedFlight;
+tickCapturedFlight=function(...args){
+ const f=capturedHeli(),old=f?.phase,out=bb44FlightTick(...args);
+ if(old==='landing'&&f?.phase==='landed'){player.inv=Math.max(player.inv||0,2);announce('LANDED · Q / L1 / J / TRIANGLE TO EXIT');hqVehicleHUD()}
+ return out
+};
+const bb44HeliHUD=hqVehicleHUD;
+hqVehicleHUD=function(...args){
+ const out=bb44HeliHUD(...args),f=capturedHeli(),action=$('hqVehicleAction'),exit=$('hqHeliExit');
+ if(f?.phase==='landed'){if(action&&!action.hidden){action.disabled=false;action.textContent='EXIT HELICOPTER · Q / L1'}if(exit&&!exit.hidden){exit.disabled=false;exit.textContent='EXIT TO FOOT · J / △'}}
+ if(playerChute){if(action)action.hidden=true;if(exit)exit.hidden=true}
+ return out
+};
+const bb44HeliReset=hqVehiclesReset;
+hqVehiclesReset=function(...args){bb44LastHeli=null;bb44LastHeliUntil=0;const out=bb44HeliReset(...args);for(const v of hqVehicles)delete v.bbArmorRemainder;return out};
+capturedHeliHit=function(){
+ const f=capturedHeli();if(!f)return false;const r=hqRide,v=r.vehicle;
+ const actual=Math.min(60,f.hits*2+(v.bbArmorRemainder||0)+1);
+ f.hits=Math.floor(actual/2);v.hits=f.hits;v.bbArmorRemainder=actual%2;v.damageFlash=.25;damageFlash=.17;
+ if(actual>=10&&actual%2===0)emitHeliSmoke(v,1,false);
+ if(actual<60){if([10,20,40,58].includes(actual))announce('AIRCRAFT · '+actual+'/60 HITS · '+heliDamageStage(f.hits));return true}
+ const origin={x:player.x,z:player.z,y:player.y},goal=bb44EmergencyGround(origin,f.safe);
+ v.destroyed=true;v.mounted=false;v.hp=0;hqVehicleRemove(v);
+ hqRide=null;vehicleOn='';weaponSlot='gun';grenadeOverride='';scopeStartedAt=null;holdScoped=false;grenadeLatch=false;
+ const airborne=origin.y-goal.y>1.1;
+ if(airborne){
+  const duration=clamp((origin.y-goal.y)/4,2.0,5.0);playerChute={origin,goal,t:0,duration};
+  applyLoadout(false);Object.assign(player,origin,{vy:0,rollT:0,crouched:false,inv:Math.max(player.inv||0,duration+3)});
+  stopInput();announce('60 HITS · EJECTING · PARACHUTE DEPLOYED')
+ }else{bb44RestoreFoot(goal,'',3);announce('HELICOPTER DESTROYED · SAFE ON FOOT')}
+ heliExplosion({...v,...origin},airborne);return true
+};
+const bb44Chute=tickPlayerChute;
+tickPlayerChute=function(dt){
+ const c=playerChute;if(!c)return false;
+ if(!c.goal||!Number.isFinite(c.duration)||c.duration<=0){bb44RestoreFoot(bb44EmergencyGround(player,null),'',3);announce('EMERGENCY LANDING · ON FOOT');return true}
+ c.t+=Math.max(0,dt);const u=clamp(c.t/c.duration,0,1),drift=Math.min(1,u*2.8);
+ Object.assign(player,{x:c.origin.x+(c.goal.x-c.origin.x)*drift,z:c.origin.z+(c.goal.z-c.origin.z)*drift,y:Math.max(c.goal.y,c.origin.y+(c.goal.y-c.origin.y)*u+Math.sin(Math.PI*u)*.6),vy:0});
+ if(u>=1){const p=bb44FootPoint(c.goal.x,c.goal.z,c.goal.y)||bb44EmergencyGround(c.goal,null);bb44RestoreFoot(p,'',3);announce('PARACHUTE LANDING COMPLETE · ON FOOT')}
+ return true
+};
+const bb44Update=update;
+update=function(dt){
+ // Recovery must not be blocked by a mission-specific movement gate or a stale vehicle flag.
+ if(mode==='play'&&!paused&&playerChute&&player){tickPlayerChute(dt);return}
+ return bb44Update(dt)
 };
 
 })();
