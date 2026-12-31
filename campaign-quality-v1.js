@@ -2221,7 +2221,7 @@ function bbGresNewPubMesh(v){
 // Original cricket and football recreation grounds.
 const bbGresSportsProps=[];
 function bbGresSportsBlock(x,z,w,h,d,y=0){const b=bbGresCollider(x,z,w,h,d,y,'gresSportsProp');bbGresSportsProps.push(b);return b}
-bbGresSportsBlock(17,125,10,3,5);bbGresSportsBlock(-52,135,8,2.8,4.6);bbGresSportsBlock(52,153,8,3.4,4.5);bbGresSportsBlock(52,143,10,.25,6,3.65);
+bbGresSportsBlock(52,153,8,3.4,4.5);bbGresSportsBlock(52,143,10,.25,6,3.65);
 for(const x of [48.4,55.6])for(const z of [140.4,145.6])bbGresSportsBlock(x,z,.30,3.65,.30);
 for(const z of [bbGresFootball.z-20.9,bbGresFootball.z+20.9])for(const s of [-1,1])bbGresSportsBlock(bbGresFootball.x+s*2.75,z,.13,1.95,.13);
 const bbGresSouthTrees=[];
@@ -2236,8 +2236,8 @@ function bbGresSportsMesh(){
  for(let i=0;i<64;i++){const a=i*Math.PI/32,b=(i+1)*Math.PI/32;bbGresPitchLine(c.x+Math.cos(a)*(c.rx-.6),c.z+Math.sin(a)*(c.rz-.6),c.x+Math.cos(b)*(c.rx-.6),c.z+Math.sin(b)*(c.rz-.6),.07)}
  box(c.x,.069,c.z,7.5,.03,18.5,'#a8a079');box(c.x,.103,c.z,3.1,.018,16,'#c5b68c');
  for(const k of [-1,1]){const z=c.z+k*6.75;bbGresPitchLine(c.x-1.45,z,c.x+1.45,z,.06);bbGresPitchLine(c.x-1.65,z-k*1.0,c.x+1.65,z-k*1.0,.06);for(const a of [-1,0,1])box(c.x+a*.115,.12,z,.06,.61,.06,'#eae4c8');box(c.x,.73,z,.28,.045,.065,'#a88b51')}
- box(17,0,125,10,3,5,'#b5a488');cityGabledRoof(17,3,125,10,5,'#43564a');for(const k of [-1,1])box(17+k*2.7,1.05,127.54,1.45,1.16,.1,'#72949a');box(17,0,127.57,1.10,2.1,.1,'#48573c');bbGriffinSign(17,2.55,127.65,'CRICKET CLUB',1);
- for(let i=0;i<3;i++){box(12+i*3.5,.39,129.5,2.4,.13,.65,'#997446');box(12+i*3.5,.52,129.22,2.4,.45,.12,'#997446')}
+ bbGresClubMesh(bbGresClubs[0]);
+ for(const X of [12,22]){box(X,.39,130.5,2.4,.13,.65,'#997446');box(X,.52,130.22,2.4,.45,.12,'#997446')}
  box(f.x,.035,f.z,f.w+3,.025,f.d+3,'#609348');for(let i=0;i<10;i++)box(f.x,.066,f.z-f.d/2+(i+.5)*f.d/10,f.w,.019,f.d/10,i%2?'#6aa54f':'#78b05b');
  const L=f.x-f.w/2+.7,R=f.x+f.w/2-.7,F=f.z-f.d/2+1.4,B=f.z+f.d/2-1.4;
  for(const [x,z,X,Z] of [[L,F,R,F],[R,F,R,B],[R,B,L,B],[L,B,L,F],[L,f.z,R,f.z]])bbGresPitchLine(x,z,X,Z);
@@ -2249,7 +2249,7 @@ function bbGresSportsMesh(){
   for(let i=0;i<=20;i++)box(f.x-2.75+i*.275,0,gz+s*1.45,.021,1.44,.021,'#b6c5b3');
   for(let i=1;i<7;i++)box(f.x,i*.22,gz+s*1.45,5.5,.021,.021,'#b6c5b3')
  }
- box(-52,0,135,8,2.8,4.6,'#b7a78b');cityGabledRoof(-52,2.8,135,8,4.6,'#44584b');bbGriffinSign(-52,2.35,137.4,'FOOTBALL CLUB',1);
+ bbGresClubMesh(bbGresClubs[1]);
  box(52,.02,145,16,.055,18,'#929494');box(52,0,153,8,3.4,4.5,'#d7d0bc');box(52,1.0,150.7,6.95,1.4,.14,'#788f98');box(52,0,150.62,1.05,2.15,.15,'#535d5a');
  box(52,3.65,143,10,.25,6,'#e6e4d9');box(52,3.83,140,10,.13,.10,'#c4ac5b');
  for(const x of [48.4,55.6])for(const z of [140.4,145.6])box(x,0,z,.30,3.65,.30,'#d1c9b5');
@@ -3467,4 +3467,170 @@ objectiveTarget=function(...args){
  return bbGresEscapeObjectivePrior(...args)
 };
 
+
+// V33 — flexible vehicle handling and walk-in community facilities.
+function bbCarDriveWorld(){return map===CITY_MAP&&cityRunActive()||bbGresActive()}
+function bbCarGround(x,z){return map===bbGresMap?bbGriffinGrade(x,z):cityPavementHeight(x,z)}
+function bbCarOverlap(a,x,z,yaw,b){
+ const q=CITY_CAR_TYPES[a.type],c=Math.cos(yaw),s=Math.sin(yaw),ac=Math.abs(c),as=Math.abs(s),hw=q.w/2+.025,hl=q.d/2+.035,dx=b[0]-x,dz=b[1]-z,bw=b[2]/2,bd=b[4]/2;
+ return Math.abs(dx)<ac*hw+as*hl+bw&&Math.abs(dz)<as*hw+ac*hl+bd&&Math.abs(dx*c-dz*s)<hw+bw*ac+bd*as&&Math.abs(dx*s+dz*c)<hl+bw*as+bd*ac
+}
+function bbCarActors(){
+ if(map===bbGresMap)return bbGresCarList;
+ return [...cityParkedCars,...cityPropTraffic.map(a=>cityTrafficPose(a,matchElapsed)).filter(a=>a.id!==0)]
+}
+function bbCarBounds(a){const q=CITY_CAR_TYPES[a.type],c=Math.abs(Math.cos(a.yaw)),s=Math.abs(Math.sin(a.yaw));return a.block||[a.x,a.z,q.w*c+q.d*s,q.h,q.w*s+q.d*c,a.y||0]}
+const bbCarSolidPrior=cityCarClear;
+function bbCarPush(a,b,x,z,yaw){
+ const dx=x-a.x,dz=z-a.z,l=Math.hypot(dx,dz),ux=l>.015?dx/l:Math.sin(yaw),uz=l>.015?dz/l:Math.cos(yaw),old=bbCarBounds(b);
+ const angles=[0,.65,-.65,1.25,-1.25,1.57,-1.57];
+ for(const step of [Math.max(.65,l+.45),1.0,1.55,2.1,2.8])for(const t of angles){
+  const xx=b.x+(ux*Math.cos(t)+uz*Math.sin(t))*step,zz=b.z+(uz*Math.cos(t)-ux*Math.sin(t))*step;
+  const shape=[xx,zz,old[2],old[3],old[4],bbCarGround(xx,zz)];
+  if(bbCarOverlap(a,x,z,yaw,shape)||!bbCarSolidPrior(b,xx,zz,b.yaw))continue;
+  if(b.cityProp==='parked'&&!b.gresCar&&!b.originalCar)b.originalCar={x:b.x,y:b.y,z:b.z,yaw:b.yaw,block:b.block};
+  cityCarUnblock(b);Object.assign(b,{x:xx,z:zz,y:bbCarGround(xx,zz)+.025,claimed:true});cityCarPark(b);sound(96,'triangle',.10,.025);shake=Math.max(shake,.055);return true
+ }
+ return false
+}
+function bbCarObstacleHeight(a,x,z,yaw,allowPush=false){
+ const q=CITY_CAR_TYPES[a.type],ground=bbCarGround(x,z),c=Math.abs(Math.cos(yaw)),s=Math.abs(Math.sin(yaw)),r=Math.max(q.w/2*c+q.d/2*s,q.w/2*s+q.d/2*c)+.15;
+ if(Math.abs(x)+r>LIMIT-1||Math.abs(z)+r>LIMIT-1)return null;
+ const cars=bbCarActors(),near=cars.filter(b=>b!==a&&Math.abs(b.x-x)<7&&Math.abs(b.z-z)<7);
+ for(const b of near)if(bbCarOverlap(a,x,z,yaw,bbCarBounds(b))&&!bbCarPush(a,b,x,z,yaw))return null;
+ let lift=ground;
+ for(const b of cityPhysicsNear(x,z,r)){if(b===a.block||near.some(v=>v.block===b)||wallIsBroken(b)||!bbCarOverlap(a,x,z,yaw,b))continue;const base=b[5]||0,top=base+b[3];
+  if(base>=ground+q.h+.12||top<=ground+.08)continue;
+  // Drive up kerbs, garden walls, benches and low scenery; keep roofs, tall buildings and heritage structures solid.
+  const protectedProp=/gresChurch|gresScriptWindow|gresBoundary|gresFence|gresRailBridge|gresGrave/i.test(b[6]||'');
+  if(!protectedProp&&top-ground<=1.38){lift=Math.max(lift,top);continue}
+  if(base>=lift+q.h+.12)continue;
+  return null
+ }
+ return lift
+}
+cityCarClear=function(a,x,z,yaw){
+ if(!bbCarDriveWorld()||!cityRide||cityRide.car!==a||cityRide.stage!=='drive')return bbCarSolidPrior(a,x,z,yaw);
+ return bbCarObstacleHeight(a,x,z,yaw,true)!==null
+};
+const bbCarRidePrior=cityCarMove;
+cityCarMove=function(dt,mx,mz){
+ if(!bbCarDriveWorld())return bbCarRidePrior(dt,mx,mz);
+ const ret=bbCarRidePrior(dt,mx,mz);
+ if(ret&&cityRide?.stage==='drive'){
+  const a=cityRide.car,base=bbCarGround(a.x,a.z),surface=bbCarObstacleHeight(a,a.x,a.z,a.yaw,true),height=surface===null?base:surface;
+  a.y=height+.025;player.y=height;
+ }
+ return ret
+};
+// Shared toilet and sports-room geometry. These are fictional club interiors, not real venue floor plans.
+const bbVillageWCs=[];
+function bbFacilityPart(v,x,z,w,h,d,y=0,col='#d5d1c5',kind='wall'){
+ if(w<=0||h<=0||d<=0)return;
+ const b=v.city?(cityBlock(x,z,w,h,d,'pubWC',y),cityBlocks.at(-1)):bbGresCollider(x,z,w,h,d,y,'gresFacility');
+ v.parts.push({b,col,kind});return b
+}
+function bbWCBuild(v,L,R,B,F,sideDoor=true){
+ const h=2.45,mid=(B+F)/2,xc=(L+R)/2,front=(x,z,w,hh,d,y,col,kind)=>bbFacilityPart(v,x,z,w,hh,d,y,col,kind);
+ // Shared public-room entrance; open doorway with an overhead lintel.
+ front(xc,B,R-L,h,.13,0,'#d7d3c9');front(L,mid,.13,h,F-B,0,'#d7d3c9');
+ if(sideDoor){
+  for(const [a,b] of [[B,mid-.67],[mid+.67,F]])front(R,(a+b)/2,.13,h,b-a,0,'#d7d3c9');
+  front(R,mid,.13,.40,1.34,2.05,'#d7d3c9');
+ }else{
+  front(R,mid,.13,h,F-B,0,'#d7d3c9');
+  for(const [a,b] of [[L,xc-.67],[xc+.67,R]])front((a+b)/2,F,b-a,h,.13,0,'#d7d3c9');
+  front(xc,F,1.34,.4,.13,2.05,'#d7d3c9')
+ }
+ if(sideDoor)front(xc,F,R-L,h,.13,0,'#d7d3c9');
+ // Toilet and basin: no separate collision for seat, allowing the scripted seated viewpoint.
+ const wc={venue:v,city:v.city,L,R,B,F,seat:{x:L+.65,z:B+.70,y:0},standing:{x:L+1.0,z:B+1.05,y:0},leave:{x:sideDoor?R-.47:xc,z:sideDoor?mid:F-.48,y:0},sideDoor};
+ bbVillageWCs.push(wc);return wc
+}
+function bbWCMesh(w){
+ const {L,R,B,F,seat:s,sideDoor}=w,x=(L+R)/2,z=(B+F)/2;
+ box(x,.045,z,R-L-.15,.026,F-B-.15,'#899f9d');
+ for(let n=1;n<(F-B)/.35;n++)box(x,.075,B+n*.35,R-L-.15,.012,.012,'#687f7d');
+ box(s.x,.02,s.z,.47,.38,.65,'#e7e8e2');box(s.x,.37,s.z,.57,.12,.68,'#f4f5ef');box(s.x,.49,s.z,.43,.035,.49,'#c3cbca');box(s.x-.04,.36,s.z-.37,.50,.44,.22,'#e0e3df');box(s.x,.80,s.z-.37,.20,.025,.12,'#b0b7b5');
+ box(L+.42,.68,F-.48,.61,.16,.50,'#ededdf');box(L+.42,.13,F-.48,.18,.56,.18,'#d8dad5');box(L+.42,.85,F-.70,.10,.16,.10,'#a8b8b9');
+ box(L+.095,1.03,F-.50,.055,.64,.56,'#63848d');box(R-.22,1.03,B+.7,.12,.15,.20,'#faf9eb');
+ if(sideDoor){box(R-.06,2.12,z, .08,.26,1.26,'#4d6e6a');for(let i=0;i<4;i++)box(R-.11,2.20,z-.4+i*.25,.026,.09,.12,'#e7e2d2')}
+ else bbGriffinSign(x,2.15,F+.09,'WC',1);
+}
+function bbVenueWC(v){
+ v.parts=[];const L=v.x-v.w/2+.29,R=v.door.x-1.7*(v.sx||1)-.22,F=v.door.z-.34,B=F-2.85;
+ return bbWCBuild(v,L,R,B,F,true)
+}
+const bbTurfWC=bbVenueWC({city:true,x:CITY_PUB_X,z:CITY_PUB_Z,w:CITY_PUB_W,d:CITY_PUB_D,door:{x:CITY_PUB_DOOR_X,z:CITY_PUB_FRONT},sx:1});
+const bbGresPubWCs=bbGresPubs.filter(v=>v.id==='griffin'||v.id==='legion').map(v=>bbVenueWC(v));
+cityPhysCount=-1;cityPubObstacles=null;cityPubGrid=null;
+const bbGresClubs=[
+ {name:'CRICKET CLUB',x:17,z:125,w:13.2,d:8,h:3.15,color:'#b5a488',roof:'#43564a',football:false,parts:[]},
+ {name:'FOOTBALL CLUB',x:-52,z:135,w:13.2,d:8,h:3.15,color:'#b7a78b',roof:'#44584b',football:true,parts:[]}
+];
+function bbClubInit(v){
+ const {x,z,w,d,h}=v,L=x-w/2,R=x+w/2,B=z-d/2,F=z+d/2,c=1.45;
+ const part=(X,Z,W,H,D,Y=0,col=v.color,kind='wall')=>bbFacilityPart(v,X,Z,W,H,D,Y,col,kind);
+ part(L,z,.24,h,d);part(R,z,.24,h,d);part(x,B,w,h,.24);for(const [a,b] of [[L,x-.95],[x+.95,R]])part((a+b)/2,F,b-a,h,.24);
+ part(x,F,1.9,h-2.28,.24,2.28);part(x,z,w,.20,d,h,'#e4decb');
+ for(const s of [-1,1]){
+  const X=x+s*c,room=(X+(s<0?L:R))/2,doorZ=z+1.8;
+  for(const [a,b] of [[B,doorZ-.70],[doorZ+.70,F]])part(X,(a+b)/2,.16,h,b-a,0,'#d9d4c5');
+  part(X,doorZ,.16,h-2.1,1.4,2.1,'#d9d4c5');
+  // Benches around the room and a central island bench, in the existing football-club style.
+  const edge=s<0?L:R;
+  part(edge-s*.46,z,.57,.48,d-1.0,0,'#93704b','bench');part(room,B+.45,Math.abs(edge-X)-1.05,.48,.55,0,'#93704b','bench');
+  part(room,F-.45,Math.abs(edge-X)-1.05,.48,.55,0,'#93704b','bench');
+  part(room,z,.62,.48,2.20,0,'#99754d','bench');
+ }
+ bbWCBuild(v,x-c+.17,x+c-.17,B+.20,B+2.65,false)
+}
+for(const v of bbGresClubs)bbClubInit(v);
+function bbFacilityParts(v){for(const {b,col,kind} of v.parts){const [x,z,w,h,d,y]=b;if(kind==='bench'){box(x,.42,z,w,.10,d,col);for(const s of [-1,1])box(x+s*(w>d?w*.35:0),.02,z+s*(d>=w?d*.35:0),.12,.40,.13,'#5f493a')}else box(x,y,z,w,h,d,col)}}
+function bbGresClubMesh(v){
+ const {x,z,w,d,h}=v,F=z+d/2,B=z-d/2;bbFacilityParts(v);cityGabledRoof(x,h+.20,z,w,d,v.roof);
+ box(x,.025,z,w-.3,.035,d-.3,'#a5aaa2');box(x,.055,F+1.0,2.05,.035,2.0,'#bfc1b3');
+ for(const s of [-1,1]){
+  for(const X of [x+s*2.65,x+s*5.0]){box(X,.95,F+.135,1.50,1.18,.11,'#e7e4d9');box(X,1.05,F+.20,1.29,.98,.055,'#6c919e');box(X,1.48,F+.24,1.28,.065,.025,'#e6e4d8');box(X,1.05,F+.24,.06,.98,.025,'#e6e4d8');box(X,.86,F+.21,1.53,.10,.25,'#b7b9ac')}
+  const X=x+s*1.45;box(X,2.11,z+1.8,.21,.18,1.5,'#596e68');box(X+s*.09,2.19,z+1.8,.03,.10,.9,s<0?'#c0a77b':'#b6c6c1');
+  for(let i=0;i<7;i++){const Z=B+.65+i*.98;box(x+s*(w/2-.25),1.65,Z,.17,.16,.07,'#8a745b');box(x+s*(w/2-.36),1.59,Z,.08,.24,.07,'#5d615a')}
+  bbGriffinSign(x+s*3.75,2.56,F+.18,v.football?(s<0?'HOME':'AWAY'):(s<0?'CHANGING A':'CHANGING B'),1)
+ }
+ for(const s of [-1,1])box(x+s*.99,0,F+.16,.14,2.29,.23,'#465f55');box(x,2.28,F+.15,2.12,.17,.25,'#465f55');box(x-.99,0,F-.55,.10,2.12,1.15,'#6c846b');box(x-.91,.98,F-.95,.15,.09,.09,'#c4bfad');
+ bbGriffinSign(x,2.78,F+.23,v.name,1);
+ for(const wc of bbVillageWCs.filter(w=>w.venue===v))bbWCMesh(wc)
+}
+const bbTurfBlockMesh33=cityBlockMesh;
+cityBlockMesh=function(x,z,w,h,d,y,kind){if(kind==='city:pubWC')return;return bbTurfBlockMesh33(x,z,w,h,d,y,kind)};
+const bbTurfDetails33=cityPubDetails;
+cityPubDetails=function(...args){const res=bbTurfDetails33(...args);if(map===CITY_MAP){bbFacilityParts(bbTurfWC.venue);bbWCMesh(bbTurfWC)}return res};
+const bbGresWCLandscapePrior=bbGresLandscape;
+bbGresLandscape=function(...args){const result=bbGresWCLandscapePrior(...args);for(const w of bbGresPubWCs){bbFacilityParts(w.venue);bbWCMesh(w)}return result};
+let bbWCUse=null,bbWCLast=null;
+function bbWCActive(){return mode==='play'&&(map===CITY_MAP&&cityRunActive()||bbGresActive())}
+function bbWCAt(){return bbWCActive()&&player&&bbVillageWCs.find(w=>!!w.city===(map===CITY_MAP)&&player.x>w.L+.09&&player.x<w.R-.09&&player.z>w.B+.09&&player.z<w.F-.09&&Math.abs(player.y)<.8)||null}
+function bbWCStart(w,kind){
+ if(!bbWCActive())return;
+ bbWCUse={w,kind,t:kind==='poo'?5:3};clearInput();Object.assign(player,kind==='poo'?w.seat:w.standing,{yaw:w.sideDoor?Math.PI/2:0,pitch:0,crouched:kind==='poo',vy:0,rollT:0});
+ announce(kind==='poo'?'USING TOILET · 5 SECONDS':'USING TOILET')
+}
+function bbWCModal(w){
+ bbWCLast=w;
+ return cityExtraModal('villageWC','Do you want: Poo / Wee?','Unisex toilet',[['POO',()=>bbWCStart(w,'poo')],['WEE',()=>bbWCStart(w,'wee')],['LEAVE',()=>{}]],()=>{})
+}
+const bbWCUpdatePrior=update;
+update=function(dt){
+ if(!bbWCActive()){bbWCUse=null;bbWCLast=null;return bbWCUpdatePrior(dt)}
+ if(bbWCUse){
+  if(paused)return;const u=bbWCUse;u.t-=dt;clearInput();Object.assign(player,u.kind==='poo'?u.w.seat:u.w.standing,{yaw:u.w.sideDoor?Math.PI/2:0,pitch:0,crouched:u.kind==='poo',vy:0,rollT:0});
+  if(u.t<=0){bbWCUse=null;Object.assign(player,u.w.leave,{yaw:u.w.sideDoor?Math.PI/2:0,crouched:false,vy:0});if(u.kind==='poo'){avatarSpeak('Ooooo, needed that!','YOU',avatarBody.accent,false,true);announce('OOOOO, NEEDED THAT!')}else announce('ALL DONE')}
+  return
+ }
+ const w=bbWCAt();if(!w)bbWCLast=null;
+ if(w&&w!==bbWCLast&&!paused&&!finishResult&&!cityRide&&!vehicleOn&&!cityVisit){bbWCModal(w);return}
+ return bbWCUpdatePrior(dt)
+};
+const bbWCEyePrior=eye;eye=function(){return bbWCUse?.kind==='poo'?V(player.x,player.y+1.05,player.z):bbWCEyePrior()};
+const bbWCViewPrior=firstPersonStrikeGeometry;
+firstPersonStrikeGeometry=function(...args){if(!bbWCUse)return bbWCViewPrior(...args);vertices=[];if(bbWCUse.kind==='poo')for(const k of [-1,1]){box(k*.20,-.72,.50,.25,.24,.49,'#33424b');box(k*.20,-.80,.78,.21,.15,.27,'#242d34')}return new Float32Array(vertices)};
 })();
