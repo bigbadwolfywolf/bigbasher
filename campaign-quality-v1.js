@@ -20,15 +20,47 @@ const electric=[
 ['Which unit measures electrical current?','Amperes','Volts','Current is measured in amperes.'],
 ['Which material is usually an electrical insulator?','Rubber','Copper','Rubber is generally insulating; never rely on ordinary rubber for electrical protection.'],
 ['What protects a circuit from excessive current?','A suitable fuse or circuit breaker','A painted switch','Protective devices disconnect faulty circuits.'],
-['Who should repair unsafe mains wiring?','A qualified electrician','Anyone with a screwdriver','Mains electricity can be lethal.']];
+['Who should repair unsafe mains wiring?','A qualified electrician','Anyone with a screwdriver','Mains electricity can be lethal.'],
+["Which unit measures electrical resistance?","Ohms","Watts","Resistance is measured in ohms."],
+["Which unit measures electrical power?","Watts","Amperes","Electrical power is measured in watts."],
+["Which unit measures potential difference?","Volts","Metres","Potential difference is measured in volts."],
+["Which material normally conducts electricity?","Copper","Dry plastic","Copper is a conductor."],
+["What does an open switch do in a simple circuit?","Breaks the circuit","Completes the circuit","An open switch interrupts the path for current."],
+["What happens to a simple battery circuit when its path is broken?","Current stops flowing","Current doubles","Current needs a complete path."],
+["What is the purpose of insulation on a cable?","Separates conductors from people and other conductors","Changes its colour only","Insulation helps prevent unwanted electrical contact."],
+["Which is safer near electrical equipment?","Keep water away","Pour water over it","Water can increase electrical hazards."],
+["Which symbol is used for amperes?","A","V","A stands for amperes."],
+["In a simple parallel circuit, are there multiple paths for current?","Yes","No","Parallel branches provide multiple paths."],
+["Maths: 3 objects each display 4 watts. What is their total displayed power?","12 W","7 W","3 × 4 = 12."],
+["Which instrument measures temperature?","Thermometer","Voltmeter","A thermometer measures temperature."]];
 const chemistry=[
 ['What does pH describe?','Acidity or alkalinity','Electrical power','pH is a measure of acidity or alkalinity.'],
 ['Which is naturally acidic?','Lemon juice','Plain water','Lemon juice contains naturally occurring acids.'],
 ['Which is a safety rule for unknown chemicals?','Keep them separate and read the safety labels.','Mix them to see what happens.','Never mix unknown chemicals.'],
 ['Which change is a physical change?','Ice melting','Iron rusting','Melting changes state, not chemical identity.'],
-['What should you do if a chemical container is unlabelled?','Tell a responsible adult or safety officer.','Smell it closely to identify it.','Unknown substances should be handled by trained people.']];
+['What should you do if a chemical container is unlabelled?','Tell a responsible adult or safety officer.','Smell it closely to identify it.','Unknown substances should be handled by trained people.'],
+["Which is an example of a solid?","Ice","Steam","Ice is solid water."],
+["Which process turns liquid water into water vapour?","Evaporation","Freezing","Evaporation changes liquid into gas."],
+["What happens to water vapour when it condenses?","It becomes liquid","It becomes a metal","Condensation changes gas into liquid."],
+["Which substance is an element?","Oxygen","Water","Oxygen is an element; water is a compound."],
+["Which substance is a compound?","Water","Helium","Water contains hydrogen and oxygen chemically combined."],
+["Which is a chemical change?","Iron rusting","Paper being folded","Rusting creates new substances."],
+["What does a hazard label tell you?","Potential hazards and precautions","The price of a substance","Hazard labels communicate safety information."],
+["What is a neutral pH on the usual school scale?","7","14","Neutral water at ordinary classroom temperature is approximately pH 7."],
+["What does an indicator help us identify?","Whether a solution is acidic or alkaline","Its weight in kilograms","Some indicators change colour with pH."],
+["Which mixture is a solution?","Salt dissolved in water","Gravel mixed with sand","In a solution, the dissolved substance is distributed throughout."],
+["What is the smallest unit of an element retaining its chemical identity?","An atom","A litre","Elements are made of atoms."],
+["Which changes shape but not chemical identity?","Cutting paper","Burning paper","Cutting is a physical change."]];
 const arithmetic=()=>{const a=2+Math.floor(Math.random()*10),b=2+Math.floor(Math.random()*9);return ['Maths: '+a+' × '+b+' = ?',String(a*b),String(a*b+b),a+' multiplied by '+b+' equals '+a*b+'.']};
-function safetyRows(){return [pick(electric),pick(chemistry)]}
+const scienceBanks={electric,chemistry},scienceDeckKey='bbScienceDeck:v2';
+let scienceDeck={};try{scienceDeck=JSON.parse(localStorage.getItem(scienceDeckKey)||'{}')||{}}catch{}
+function nextScience(kind){
+ const bank=scienceBanks[kind];let d=scienceDeck[kind];
+ if(!d||!Array.isArray(d.remaining)||d.remaining.some(i=>!Number.isInteger(i)||i<0||i>=bank.length))d={remaining:[],last:-1};
+ if(!d.remaining.length){d.remaining=shuffle(bank.map((_,i)=>i));if(d.remaining.length>1&&d.remaining[0]===d.last){[d.remaining[0],d.remaining[1]]=[d.remaining[1],d.remaining[0]]}}
+ const i=d.remaining.shift();d.last=i;scienceDeck[kind]=d;try{localStorage.setItem(scienceDeckKey,JSON.stringify(scienceDeck))}catch{}return bank[i];
+}
+function safetyRows(){return shuffle([nextScience('electric'),nextScience('chemistry')])}
 function safeQuestion(row){return {t:row[0],answer:row[1],options:shuffle([row[1],row[2]]),explanation:row[3],topic:'Safety & science'}}
 const oldHQ=hqSafeQuestions;hqSafeQuestions=function(...a){return oldHQ(...a).map(q=>({...q,options:two(q.options,q.answer)}))};
 const oldQ=question;question=function(...a){const q=oldQ(...a);q.choices=two(q.choices,q.v);return q};
@@ -60,7 +92,7 @@ const oldAward=awardAsset;awardAsset=function(p){if(!allowed(p))return false;if(
 const oldZone=collectionZone;collectionZone=function(p,done=p.done,locked=false){return oldZone(p,done,captureAssets.includes(p)&&!done?!allowed(p):locked)};
 updateAssets=function(dt){if(cityContract()&&!jobRun?.bonusPending)return;for(const p of captureAssets){if(p.done)continue;if(!collectionZoneContains(p)){p.safeWait=false;continue}if(!allowed(p)||!bossGuardAllows(p.id))continue;if(extracting()&&!['asset','entry','canyon'].includes(extractionRun?.step))continue;if((p.insideHQ||p.advancedMath||p.mathSafe)&&!p.safeUnlocked){openHQSafe(p);if(paused)return;continue}awardAsset(p);if(paused)return}};
 const oldCollect=jobCollect;jobCollect=function(p){if(jobRun?.kind==='salvage'||jobRun?.kind==='bridgebuild'){const next=missionPoints.find(q=>!q.done);if(next&&p!==next)routeClean=false}return oldCollect(p)};
-const oldMathOpen=missionMathOpen;missionMathOpen=function(owner,key,onDone){if(key==='goldCharge'&&owner){const conf=MISSION_MATH[key];conf.title='GOLD SITE · SCIENCE & SAFETY';conf.instruction='Answer two educational questions for the fictional game action.';owner.missionMath=owner.missionMath||{};if(!owner.missionMath[key])owner.missionMath[key]={questions:[pick(electric),pick([...chemistry,arithmetic()])].map(safeQuestion),index:0,done:false,retryAt:0}}return oldMathOpen(owner,key,onDone)};
+const oldMathOpen=missionMathOpen;missionMathOpen=function(owner,key,onDone){if(key==='goldCharge'&&owner){const conf=MISSION_MATH[key];conf.title='GOLD SITE · SCIENCE & SAFETY';conf.instruction='Answer two educational questions for the fictional game action.';owner.missionMath=owner.missionMath||{};if(!owner.missionMath[key])owner.missionMath[key]={questions:safetyRows().map(safeQuestion),index:0,done:false,retryAt:0}}return oldMathOpen(owner,key,onDone)};
 const oldTruckChoose=hqTruckChoose;hqTruckChoose=function(yes){if(!yes)return oldTruckChoose(false);if(hqTruckRun.phase!=='offered'||!modal.hidden)return;$('hqTruckPrompt').hidden=true;quizCase('TRUCK · SAFETY CHECK',safetyRows(),()=>oldTruckChoose(true))};
 const builders=[
 ['Materials: which set could be used for a school and shelter?','Concrete, bricks, structural steel, timber and roof tiles','Cardboard, loose paper and thin plastic sheets','Concrete foundations, masonry, engineered steel and timber each have a different structural role.'],
@@ -113,7 +145,7 @@ const oldTruckTick=hqTruckTick;hqTruckTick=function(dt){if(hqTruckRun.phase!=='a
 const oldTruckGeo=hqTruckGeometry;hqTruckGeometry=function(){oldTruckGeo();if(hqTruckRun.phase==='armed'){const v={...HQ_TRUCK,z:hqTruckRun.z,y:0};local(v,0,.98,-1.3,.72,.59,.72,'#557d46')}};
 const oldVHUD=hqVehicleHUD;hqVehicleHUD=function(){oldVHUD();if(!campaign()||paused||hqRide||vehicleOn||!player||mode!=='play'||insertionActive()||extractionMovie())return;const v=nearHQVehicle();if(v?.type==='truck'){const dx=player.x-v.x,dz=player.z-v.z,side=dx*Math.cos(v.yaw)-dz*Math.sin(v.yaw),front=dx*Math.sin(v.yaw)+dz*Math.cos(v.yaw);if(Math.abs(side)>v.w*.46&&Math.abs(side)<v.w*.5+.5&&front>.1&&front<1.4)hqMountVehicle(v)}};
 
-const oldBridgeFire=bridgeFire;bridgeFire=function(held=false){const r=extractionRun;if(extracting()&&r.step==='bridge'&&bridgeOnDeck()&&!r.charge&&!r.bbChargeQuiz){if(!modal.hidden)return true;quizCase('BRIDGE · SCIENCE & SAFETY',[pick(electric),pick([...chemistry,arithmetic()])],()=>{r.bbChargeQuiz=true;oldBridgeFire(false)});return true}return oldBridgeFire(held)};
+// Extraction trap and bridge interactions resume without a science quiz.
 const oldLobby=lobby;lobby=function(...a){const was=mode==='play';if(!modal.hidden)modal.hidden=true;const out=oldLobby(...a);if(was&&mode==='menu'&&!a[0])beginRecovery();return out};
 // The optional opening trap is a yes/no gameplay choice, not a quiz.
 // Preserve the engine's immediate trap choice and its normal gameplay resume.
@@ -346,4 +378,80 @@ $('victoryRecovery').onclick=()=>{closeVictory();$('recoveryOpen').click()};
 const oldAcademyStatus=academyStatus;academyStatus=function(){wellbeing.studyRequired=false;return oldAcademyStatus()};
 
 wellbeing.studyRequired=false;wellbeing.recoveryRequired=false;wellbeing.recoveryUntil=0;paceRefresh();recoveryTick();
+
+/* Extraction cinematics and landing physics. */
+evacFullFinale=function(r){return !!(finaleFor(r)&&(!r.evacReport||r.evacReport.grade!=='loss'))};
+const originalBeginExtractionMovie=beginExtractionMovie;
+beginExtractionMovie=function(...args){
+ const was=extractionMovie();const result=originalBeginExtractionMovie(...args);
+ if(!was&&extractionMovie()){
+  if(extractionRun.evacReport)extractionRun.evacReport.fullFinale=evacFullFinale(extractionRun);
+  squadBriefing=null;squadBriefingPending=null;$('squadBriefingPanel').hidden=true;$('finaleTrapOffer').hidden=true;
+  $('hudSettingsPanel').hidden=true;modal.hidden=true;paused=false;
+ }
+ return result;
+};
+const originalCampaignUpdate=update;
+update=function(dt){if(mode==='play'&&extractionMovie()){tickExtractionMovie(dt);return}return originalCampaignUpdate(dt)};
+
+function landSquat(a){if(!a||a.hp<=0)return;a.bbLandingT=.72;a.cityRecoverT=0;a.prone=false;a.crouched=true;a.posture='squat';a.poseHeight=1;a.sideMotion=null;a.flipAngle=0;a.walk=0;a.moving=false;a.cooldown=Math.max(.8,a.cooldown||0)}
+function landingTick(a,dt){
+ if(!(a.bbLandingT>0)||a.hp<=0)return false;
+ a.bbLandingT=Math.max(0,a.bbLandingT-dt);
+ a.walk=0;a.moving=false;a.flash=Math.max(0,(a.flash||0)-dt);
+ a.cooldown=Math.max(.15,(a.cooldown||0)-dt);a.crouched=a.bbLandingT>.12;a.posture=a.crouched?'squat':null;
+ if(!a.bbLandingT){a.crouched=false;a.posture=null}return true
+}
+const originalTreeFall=treePlatformFallTick;
+treePlatformFallTick=function(a,dt){
+ if(landingTick(a,dt))return true;
+ const had=!!a.treePlatformFall,ret=originalTreeFall(a,dt);
+ if(had&&!a.treePlatformFall&&a.hp>0)landSquat(a);return ret
+};
+const originalHunterFall=hunterFallTick;
+hunterFallTick=function(b,dt){const had=b.hunterFalling,ret=originalHunterFall(b,dt);if(had&&!b.hunterFalling&&b.hp>0)landSquat(b);return ret};
+const originalHeliEffects=updateHeliEffects;
+updateHeliEffects=function(dt){const before=bots.length;originalHeliEffects(dt);for(const b of bots.slice(before))if(b.humanEnemy)landSquat(b)};
+
+function airborneActor(b){
+ if(!b)return false;
+ if(heliPilots.includes(b)&&!b.landed||b.treePlatformFall||b.hunterFalling||b.hunterHop||b.canyonFall?.stage==='fall')return true;
+ return !!(b.ath&&!b.ath.grounded&&b.y>floorAt(b.x,b.z,b.y+.05,.3)+.18);
+}
+function queueAirCollapse(b,source,location,outfit){
+ if(b.bbAirDeath)return;b.bbAirDeath=true;b.deathQueued=true;b.withdrawn=true;
+ const fromTree=b.treePlatformFall,fromAir=heliPilots.includes(b),fromCanyon=b.canyonFall?.stage==='fall';
+ const pose={...b,hp:1,walk:0,moving:false,freeze:0,flash:0,taserT:0,captureT:0,spawnGlow:0,camouflage:false,sideMotion:null,treePlatformFall:null,hunterHop:null,hunterFalling:false,finaleHunter:false,finaleStage:'',dogHolding:false,prone:false,crouched:false,posture:null,poseHeight:1,flipAngle:0,scale:b.scale||1};
+ const dest=fromTree?.end||(fromAir?b.goal:null),seconds=fromTree?Math.max(.16,fromTree.life-fromTree.t):fromAir?Math.max(.35,Math.sqrt(Math.max(0,b.y-(dest?.y||0))/5)):1;
+ const vx=dest?clamp((dest.x-b.x)/seconds,-4,4):0,vz=dest?clamp((dest.z-b.z)/seconds,-4,4):0;
+ const dropFall={landed:false};let v=0;if(fromTree)v=-2*(fromTree.y-fromTree.end.y)*fromTree.t/(fromTree.life*fromTree.life);else if(fromCanyon)v=Math.min(0,b.canyonFall.vy||0);else if(b.hunterFalling)v=-(b.hunterFallV||0);else if(b.ath&&!fromAir)v=Math.min(0,b.ath.vy||0);else if(fromAir&&b.chuteCut)v=-2*(b.cutStart.y-b.goal.y)*b.cutT/(b.cutLife*b.cutLife);
+ deathScenes.push({kind:'bbAirCollapse',pose,outfit:outfit||(b.humanEnemy?enemySoldierOutfit(b):null),source,location,t:0,life:30,dropFall,vy:v,vx,vz,dest:fromTree?.end||null,canyon:fromCanyon,landT:0,side:Math.random()<.5?-1:1});
+ if(deathScenes.length>32)deathScenes.shift();
+}
+const originalQueueDefeat=queueDefeatScene;
+queueDefeatScene=function(b,source,location=null,outfit=null,force=null){if(airborneActor(b))return queueAirCollapse(b,source,location,outfit);return originalQueueDefeat(b,source,location,outfit,force)};
+const originalEliteDeath=eliteGuardDeath;
+eliteGuardDeath=function(b,source,location){if(airborneActor(b))return queueAirCollapse(b,source,location,null);return originalEliteDeath(b,source,location)};
+function airCollapseTick(d,dt){
+ d.t+=dt;if(d.dropFall.landed){d.landT+=dt;return}
+ const b=d.pose;
+ if(d.dest){const gap=Math.hypot(d.dest.x-b.x,d.dest.z-b.z),step=Math.hypot(d.vx,d.vz)*dt;if(gap<=step){b.x=d.dest.x;b.z=d.dest.z;d.vx=d.vz=0}else{b.x+=d.vx*dt;b.z+=d.vz*dt}}
+ else {b.x+=d.vx*dt;b.z+=d.vz*dt}
+ d.vy-=9.8*dt;const floor=d.canyon?-CANYON.depth:floorAt(b.x,b.z,b.y+.05,.3);
+ b.y=Math.max(floor,b.y+d.vy*dt);
+ if(b.y<=floor+.015){d.dropFall.landed=true;d.landT=0;d.life=d.t+8;b.y=floor}
+}
+const originalDefeatTick=updateDefeatScenes;
+updateDefeatScenes=function(dt){
+ if(mode!=='play')return originalDefeatTick(dt);
+ const air=deathScenes.filter(d=>d.kind==='bbAirCollapse');deathScenes=deathScenes.filter(d=>d.kind!=='bbAirCollapse');
+ originalDefeatTick(dt);for(const d of air){airCollapseTick(d,dt);if(d.t<d.life)deathScenes.push(d)}
+};
+const originalDefeatGeometry=defeatGeometry;
+defeatGeometry=function(){
+ const all=deathScenes,air=all.filter(d=>d.kind==='bbAirCollapse');if(!air.length)return originalDefeatGeometry();
+ deathScenes=all.filter(d=>d.kind!=='bbAirCollapse');try{originalDefeatGeometry()}finally{deathScenes=all}
+ for(const d of air){const b=d.pose;if(player&&dist(b,player)>55)continue;const f=d.dropFall.landed?clamp(d.landT/.32,0,1):0,ease=f*f*(3-2*f),pose={...b,y:b.y-.76*(b.scale||1)*ease,flipAngle:d.side*Math.PI*.5*ease,sideFlip:true,walk:0};
+ if(d.outfit)humanModel(pose,d.outfit,0,false);else robotModel(pose)}
+};
 })();
