@@ -1707,7 +1707,7 @@ showVictory=function(r){bbVictory18(r);if(r.landingFees){const row=document.crea
 
 
 /* v19 — Gresford heritage defence: fictionalised village, original church & robot waves. */
-const bbGresMap=arenas.length,bbGresLimit=66;
+const bbGresMap=arenas.length,bbGresLimit=106;
 const bbGresTree={x:-36,z:-20,y:0},bbGresBells={x:-25.7,z:-40,y:0},bbGresStart={x:37,z:40,y:0};
 const bbGresBlocks=[],bbGresHouses=[],bbGresRoads=[],bbGresPlants=[];
 arenas.push({name:'Gresford · Heritage Defence',sky:'#83bce1',fog:'#b5cfca',floor:'#78a94f',wall:'#78946a',panel:'#b9a58c',accent:'#e9c76e',dark:'#53664e',blocks:bbGresBlocks});
@@ -1948,6 +1948,142 @@ function bbGresChurchMesh(){
  // Coloured original devotional panel behind the altar.
  box(-23.76,2.05,-40,.13,2.4,2.8,'#9b8056');box(-23.86,2.2,-40,.12,2.1,2.48,'#7197a6');box(-23.94,2.35,-40,.08,.7,2.35,'#8aa66c');box(-24.00,2.85,-40,.07,1.2,.10,'#ead8b4');box(-24.00,3.52,-40,.07,.11,.75,'#ead8b4');
 }
+/* v24 — an original village extension, inspired by the marked map.
+   The school frontage and pub are background scenery, not combat objectives. */
+const bbGriffin={z:-59.5,entry:-63,crest:-81,lip:-83.5,end:-93.153,turn:-96,h:8.1,tunnelZ:-40,roadHalf:3.35};
+function bbGriffinProfile(x){
+ const g=bbGriffin;
+ if(x>=g.entry||x<=g.end)return 0;
+ if(x>=g.crest)return g.h*(g.entry-x)/(g.entry-g.crest);
+ if(x>=g.lip)return g.h;
+ return g.h*(x-g.end)/(g.lip-g.end);
+}
+function bbGriffinGrade(x,z){
+ const d=Math.abs(z-bbGriffin.z);return bbGriffinProfile(x)*Math.max(0,Math.min(1,(10-d)/5.65));
+}
+function bbGriffinTerrainNear(x,z){return x>-95&&x<-61&&Math.abs(z-bbGriffin.z)<10.5}
+const bbGresFloor24=floorAt;
+floorAt=function(x,z,above,r=.26){const base=bbGresFloor24(x,z,above,r);return map===bbGresMap?Math.max(base,bbGriffinGrade(x,z)):base};
+const bbGresRay24=worldRay;
+worldRay=function(o,d,limit=60){
+ let end=bbGresRay24(o,d,limit);
+ if(map!==bbGresMap)return end;
+ const X=o.x+d.x*end,Z=o.z+d.z*end,g=bbGriffin;
+ if(Math.max(o.x,X)<g.end||Math.min(o.x,X)>g.entry||Math.max(o.z,Z)<g.z-10||Math.min(o.z,Z)>g.z+10)return end;
+ const delta=t=>o.y+d.y*t-bbGriffinGrade(o.x+d.x*t,o.z+d.z*t);
+ let last=0;
+ for(let t=.4;t<=end+.4;t+=.4){const u=Math.min(t,end);if(delta(u)<0&&bbGriffinGrade(o.x+d.x*u,o.z+d.z*u)>.01){let lo=last,hi=u;for(let i=0;i<8;i++){const m=(lo+hi)/2;if(delta(m)>0)lo=m;else hi=m}return Math.min(end,hi)}if(u>=end)break;last=u}
+ return end;
+};
+const bbGresTranslate24=translate;
+translate=function(a,dx,dz,r=.34){
+ if(map!==bbGresMap||a!==player||(!bbGriffinTerrainNear(a.x,a.z)&&!bbGriffinTerrainNear(a.x+dx,a.z+dz)))return bbGresTranslate24(a,dx,dz,r);
+ const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.18)),h=playerHeight();r=Math.max(r,playerCollisionRadius());
+ function step(x,z){
+  const was=bbGriffinGrade(a.x,a.z),next=bbGriffinGrade(x,z),grounded=Math.abs(a.y-was)<.24&&(a.vy||0)<=.2;
+  if(!grounded){if(a.y<next&&(!blocked(x,z,next,r,h))&&(a.vy||0)<=.2){Object.assign(a,{x,z,y:next,vy:0});return}if(a.y>=next-.035&&!blocked(x,z,a.y,r,h)){a.x=x;a.z=z}return}
+  if(!blocked(x,z,next,r,h)){a.x=x;a.z=z;a.y=next;a.vy=0}
+ }
+ for(let i=0;i<steps;i++){step(a.x+dx/steps,a.z);step(a.x,a.z+dz/steps)}
+};
+// Stay within the normal flat-map physics outside the hill. Rail bridge collision is standard solid geometry.
+const bbGresExtensionWalls=[];
+for(const s of [-1,1])for(let i=0;i<32;i++){
+ const x=-63.5-i*.94,z=bbGriffin.z+s*3.9,y=bbGriffinGrade(x,z),low=Math.min(bbGriffinGrade(x-.47,z),bbGriffinGrade(x+.47,z));
+ bbGresExtensionWalls.push({x,z,y,low,w:.96});
+ bbGresCollider(x,z,.96,1.15+y-low,.47,low,'gresHillWall');
+}
+for(const s of [-1,1]){
+ // Far wall follows the bend; the right-hand side opens at the turn.
+ const x=-96+s*3.95;
+ bbGresCollider(x,-49,.48,1.18,17,0,'gresHillWall');
+}
+// Stylised stone railway viaduct with a walk-through arch opening.
+const bbGresTunnelBlocks=[];
+function bbGresTunnelBlock(x,z,w,h,d,y=0){const b=bbGresCollider(x,z,w,h,d,y,'gresRailBridge');bbGresTunnelBlocks.push(b)}
+bbGresTunnelBlock(-102.0,-40,5.4,5.5,7.2);
+bbGresTunnelBlock(-90.0,-40,5.4,5.5,7.2);
+bbGresTunnelBlock(-96,-40,6.7,1.35,7.2,4.15);
+for(const s of [-1,1]){
+ bbGresTunnelBlock(-96+s*2.95,-40,.80,1.22,7.2,2.95);
+ bbGresTunnelBlock(-96+s*2.32,-40,.57,.67,7.2,3.48);
+}
+bbGresTunnelBlock(-96,-40,19.8,.44,7.6,5.5);
+// Pub and school scenery, using generic building shapes.
+bbGresCollider(-75,-46,11,4.5,8.5,0,'gresVillageProp');
+bbGresCollider(-80.8,-41.2,4.3,3.5,4.7,0,'gresVillageProp');
+bbGresCollider(-55.7,10.5,4.7,3,5.5,0,'gresVillageProp');
+const bbGriffinOaks=[];
+for(let i=0;i<9;i++)bbGriffinOaks.push({x:-65.5-i*3.5,z:-66.7-(i%3)*.7,oak:true});
+for(const [x,z] of [[-72,-53.7],[-83,-53.7],[-92.5,-53.7],[-101,-50],[-102,-28],[-85,-29],[-76,-35]])bbGriffinOaks.push({x,z,oak:false});
+for(const t of bbGriffinOaks){const y=bbGriffinGrade(t.x,t.z);bbGresCollider(t.x,t.z,t.oak?1.1:.7,t.oak?4.8:3.5,t.oak?1.1:.7,y,'gresVillageTree')}
+const bbGriffinCars=[{x:-36.4,z:4.0,c:'#5d7387'},{x:-36.4,z:8.3,c:'#c4c5c4'},{x:-78.5,z:-36.8,c:'#77483d'},{x:-73.5,z:-36.8,c:'#607b6e'}];
+for(const t of bbGriffinCars)bbGresCollider(t.x,t.z,3.8,1.36,1.8,0,'gresParkedCar');
+function bbGriffinTerrainMesh(){
+ const g=bbGriffin,xs=[g.end,g.lip,g.crest,g.entry],zs=[g.z-10,g.z-4.35,g.z-3.35,g.z-.045,g.z+.045,g.z+3.35,g.z+4.35,g.z+10];
+ for(let i=0;i<xs.length-1;i++)for(let j=0;j<zs.length-1;j++){
+  const x=xs[i],X=xs[i+1],z=zs[j],Z=zs[j+1],y=(a,b)=>bbGriffinGrade(a,b)+.085;
+  const col=j===3?'#ded3aa':j>=2&&j<=4?'#73777a':j===1||j===5?'#aca89a':'#69874f';
+  // Tessellate shoulder as the product of the longitudinal grade and crossfall.
+  const n=Math.ceil((X-x)/.8);
+  for(let k=0;k<n;k++){const A=x+(X-x)*k/n,B=x+(X-x)*(k+1)/n;raceQuad(V(A,y(A,z),z),V(B,y(B,z),z),V(B,y(B,Z),Z),V(A,y(A,Z),Z),col)}
+ }
+ // Stone retaining walls running down both sides.
+ for(const w of bbGresExtensionWalls){box(w.x,w.low,w.z,w.w,1.12+w.y-w.low,.44,'#777b75');box(w.x,w.y+1.10,w.z,w.w,.12,.52,'#a4a59b');for(let j=0;j<2;j++)box(w.x+(j-.5)*.46,w.y+.17+(j%2)*.29,w.z,.43,.25,.46,['#8a8b84','#696c67'][j])}
+ for(const s of [-1,1]){box(-96+s*3.95,0,-49,.48,1.12,17,'#777b75');box(-96+s*3.95,1.12,-49,.59,.12,17,'#a3a499')}
+ // Road flattens, turns right, passes under the railway and loops back to the village.
+ for(const r of [{x:-61,z:g.z,X:-63,Z:g.z,w:6.7},{x:g.end,z:g.z,X:-96,Z:g.z,w:6.7},{x:-96,z:g.z,X:-96,Z:-28,w:6.7},{x:-96,z:-28,X:-65,Z:-28,w:6.5},{x:-65,z:-28,X:-65,Z:-38,w:5.4},{x:-65,z:-38,X:-64,Z:-52,w:5.4}])bbGresRoadMesh(r);
+ box(-96,.046,g.z,6.7,.035,6.7,'#73777a');
+}
+function bbGriffinRailway(){
+ for(const [x,z,w,h,d,y] of bbGresTunnelBlocks){
+  box(x,y,z,w,h,d,'#747974');
+  for(const s of [-1,1])for(let row=0;row<Math.ceil(h/.52);row++)for(let i=0;i<Math.ceil(w/.85);i++){
+   const n=Math.ceil(w/.85),ww=w/n,hh=Math.min(.44,h-row*.52);if(hh<=.02)continue;
+   box(x-w/2+(i+.5)*ww,y+row*.52,z+s*(d/2+.014),ww-.045,hh,.045,['#848881','#636962','#92958d','#767b74'][(row+i)%4])
+  }
+ }
+ for(const s of [-1,1]){
+  const z=-40+s*3.65;
+  // Voussoirs define a broad rounded stone arch without closing its opening.
+  for(let i=0;i<=14;i++){const a=Math.PI*i/14,x=-96+Math.cos(a)*3.18,y=2.55+Math.sin(a)*1.72;box(x,y,z,.43,.43,.27,['#a4a69b','#93978f'][i%2])}
+  box(-96,5.94,z,19.8,.70,.38,'#757b75');box(-96,6.59,z,19.8,.14,.44,'#a2a69c');
+ }
+ // Rail bed, wooden sleepers, two polished steel rails over the road.
+ box(-96,5.94,-40,19.8,.13,3.2,'#555954');
+ for(let i=0;i<33;i++)box(-105.55+i*.59,6.07,-40,.20,.13,2.15,'#6e5742');
+ for(const s of [-1,1]){box(-96,6.20,-40+s*.78,19.75,.13,.09,'#343a3c');box(-96,6.32,-40+s*.78,19.75,.045,.12,'#b7bcb9')}
+}
+const bbGresGlyphs={G:[7,4,5,5,7],R:[6,5,6,5,5],I:[7,2,2,2,7],F:[7,4,6,4,4],N:[5,7,7,7,5]};
+function bbGriffinSign(x,y,z,label){
+ const step=.075,width=label.length*4*step;box(x,y-.10,z,width+.34,.66,.10,'#433d2e');box(x,y-.07,z-.058,width+.25,.59,.036,'#273c35');
+ for(let i=0;i<label.length;i++){const g=bbGresGlyphs[label[i]];if(!g)continue;for(let row=0;row<5;row++)for(let col=0;col<3;col++)if(g[row]&(1<<(2-col)))box(x-width/2+i*4*step+col*step+.06,y+.38-row*step,z-.085,step*.88,step*.88,.025,'#e8d6a1')}
+}
+function bbGresVillageExtension(){
+ bbGriffinTerrainMesh();bbGriffinRailway();
+ // The Griffin Inn: an original stone-fronted village inn with slate roof and sign.
+ box(-75,0,-46,11,4.5,8.5,'#d6c9af');cityGabledRoof(-75,4.5,-46,11,8.5,'#454c4c');
+ box(-80.8,0,-41.2,4.3,3.5,4.7,'#b9aa91');cityGabledRoof(-80.8,3.5,-41.2,4.3,4.7,'#454c4c');
+ box(-78.5,4.0,-45.2,.9,2.2,.85,'#8c8171');box(-78.5,6.12,-45.2,1.02,.12,.95,'#77766c');
+ for(const s of [-1,1])for(const d of [-3.5,3.5]){box(-75+d,1.0,-46+s*4.29,1.8,1.37,.12,'#4c4234');box(-75+d,1.13,-46+s*4.37,1.56,1.1,.10,'#91a6a8');box(-75+d,1.65,-46+s*4.43,1.55,.08,.04,'#e4d7bf');box(-75+d,1.13,-46+s*4.43,.08,1.1,.04,'#e4d7bf')}
+ box(-75,0,-50.35,1.45,2.30,.17,'#394a3a');box(-75,2.30,-50.42,1.65,.20,.23,'#ad9671');
+ bbGriffinSign(-75,3.02,-50.49,'GRIFFIN INN');
+ box(-76,.02,-36.8,11.2,.075,6.2,'#8c8e88');
+ // Small school frontage and car park, no interior, characters or objectives.
+ box(-55.7,0,10.5,4.7,3,5.5,'#bda98e');cityGabledRoof(-55.7,3,10.5,4.7,5.5,'#52595a');
+ box(-36.5,.021,4.7,9.0,.07,13.3,'#747b7d');
+ for(let i=0;i<5;i++)box(-36.3,.098,-.9+i*2.5,4.5,.018,.075,'#e4e3d0');
+ box(-39.8,.10,4.8,.095,.018,12.5,'#e4e3d0');
+ for(const car of bbGriffinCars){const{x,z,c}=car;box(x,.32,z,3.8,.60,1.70,c);box(x-.15,.92,z,1.95,.44,1.5,'#566c76');box(x-.15,1.35,z,2.05,.08,1.53,c);for(const s of [-1,1])for(const t of [-1,1])box(x+s*1.13,.05,z+t*.83,.64,.61,.27,'#272e31')}
+ for(const t of bbGriffinOaks){
+  const {x,z,oak}=t,y=bbGriffinGrade(x,z),h=oak?5.6:3.5;
+  box(x,y,z,oak?1.1:.7,h,oak?1.1:.7,'#6d503a');
+  if(oak){for(let i=0;i<5;i++){const a=i*2.39996,xx=x+Math.sin(a)*2.4,zz=z+Math.cos(a)*2.4;roundSegment(V(x,y+3.4,z),V(xx,y+5.2,zz),.29,.15,'#6b4d36',6);box(xx,y+4.8+i%2*.7,zz,4.1,2.2,4.0,['#345c35','#496c3b','#53783f'][i%3])}box(x,y+6.7,z,4.6,2.2,4.6,'#49723c')}
+  else{box(x,y+2.5,z,3.5,2.4,3.5,'#477344');box(x,y+4.55,z,2.8,1.5,2.8,'#61934b')}
+ }
+ // Low-detail woodland and fields around the enlarged arena.
+ for(const [x,z] of [[-98,-77],[-86,-78],[-74,-80],[-64,-86],[-94,-12],[-83,-10],[-87,16],[-76,32],[-78,56],[-8,-85],[15,-85],[44,-85],[78,-45],[80,15],[73,55],[40,79],[-24,79],[-61,76]])bbGresTreeMesh(x,z);
+}
 function bbGresLandscape(){
  for(const r of bbGresRoads)bbGresRoadMesh(r);
  box(-39,.015,-33,41,.025,37,'#8cab67');box(-45.8,.06,-25.5,3.1,.035,7.3,'#c9c1ac');
@@ -1961,6 +2097,7 @@ function bbGresLandscape(){
  for(const p of bbGresPlants)bbGresTreeMesh(p.x,p.z);
  bbGresChurchMesh();
  bbGresYardMesh();
+ bbGresVillageExtension();
  for(let i=0;i<16;i++){const x=-48+i*.75,z=-17+(i%2)*.32;box(x,.02,z,.21,.27,.21,'#437c3a');box(x,.28,z,.20,.14,.20,['#e7ba62','#e6d8d3','#b85b66'][i%3])}
  // Benches and wooden rail by the water.
  for(const [x,z] of [[32,41],[29,55],[5,39]]){box(x,.47,z,1.9,.14,.61,'#8b6d48');box(x,.63,z-.31,1.9,.46,.12,'#906c49');for(const s of [-1,1])box(x+s*.7,0,z,.16,.47,.54,'#424e46')}
@@ -1970,7 +2107,7 @@ function bbGresLandscape(){
 const bbGresBuildBase=buildMap;
 buildMap=function(force=false){
  if(map!==bbGresMap)return bbGresBuildBase(force);
- navCache.clear();LIMIT=bbGresLimit;GRID=131;GRIDZ=131;loGrid=-65;loGridZ=-65;
+ navCache.clear();LIMIT=bbGresLimit;GRID=2*LIMIT-1;GRIDZ=GRID;loGrid=1-LIMIT;loGridZ=1-LIMIT;
  if(!force&&mode!=='play'){menuMeshPending=true;return}
  menuMeshPending=false;vertices=[];wallCaptureRanges=[];wallMeshSpans=new Map();const m=arenas[map],span=LIMIT*2+.3;
  box(0,-.2,0,span,.2,span,m.floor);
@@ -2127,7 +2264,7 @@ firstPersonStrikeGeometry=function(...args){
  }finally{vertices=prev}
 };
 const bbGresMapBase=tacticalMap;
-tacticalMap=function(px,pz){bbGresMapBase(px,pz);if(map===bbGresMap){mapPin(px,pz,bbGresTree,'#9ee68c','YEW',true);mapPin(px,pz,bbGresBells,'#f5ca64','BELLS',true);mapPin(px,pz,bbGresStart,'#72c8eb','LAKE',false)}};
+tacticalMap=function(px,pz){bbGresMapBase(px,pz);if(map===bbGresMap){mapPin(px,pz,bbGresTree,'#9ee68c','YEW',true);mapPin(px,pz,bbGresBells,'#f5ca64','BELLS',true);mapPin(px,pz,bbGresStart,'#72c8eb','LAKE',false);mapPin(px,pz,{x:-75,z:-46},'#e3b27c','INN',false);mapPin(px,pz,{x:-88,z:-59.5},'#b8d8a6','HILL',false)}};
 const bbGresHUD=document.createElement('div');bbGresHUD.id='bbGresDefence';bbGresHUD.hidden=true;bbGresHUD.innerHTML='<div id="bbGresPhase"></div><div class="bbGresMeter"><span>ANCIENT YEW</span><b id="bbGresTreeHP"></b><i><em id="bbGresTreeBar"></em></i></div><div class="bbGresMeter"><span>CHURCH BELLS</span><b id="bbGresBellHP"></b><i><em id="bbGresBellBar"></em></i></div>';
 $('hud').appendChild(bbGresHUD);
 const bbGresCSS=document.createElement('style');bbGresCSS.textContent='#bbGresDefence[hidden]{display:none!important}#bbGresDefence{position:absolute;z-index:8;top:100px;right:12px;width:190px;max-width:37%;background:#102630e8;color:#f7f5e8;border:1px solid #9eb88d;border-radius:9px;padding:8px;pointer-events:none;font:800 11px system-ui;box-shadow:0 4px 14px #0004}#bbGresPhase{color:#f2cf76;margin-bottom:6px;font-size:11px}.bbGresMeter{display:grid;grid-template-columns:1fr auto;gap:3px;margin-top:5px}.bbGresMeter i{display:block;grid-column:1/-1;height:6px;border-radius:5px;background:#293d40;overflow:hidden}.bbGresMeter em{display:block;height:100%;background:#8bda8a;transition:width .2s}.bbGresMeter:last-child em{background:#e2b957}@media(max-width:650px){#bbGresDefence{top:100px;right:6px;padding:5px;font-size:9px;width:130px}#bbGresPhase{font-size:9px}}';document.head.appendChild(bbGresCSS);
