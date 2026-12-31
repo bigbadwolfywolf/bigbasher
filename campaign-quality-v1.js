@@ -1568,7 +1568,7 @@ tribeFlightControl=function(key){
  }
 };
 window.addEventListener('keydown',ev=>{
- if(!tribeModal?.bbChinook)return;
+ if(!tribeModal?.bbChinook||tribeModal.bbFps)return;
  const key={w:'faster',s:'slower',q:'descend',e:'climb'}[ev.key.toLowerCase()];
  if(!key)return;ev.preventDefault();ev.stopImmediatePropagation();if(!ev.repeat)tribeFlightControl(key);
 },true);
@@ -1587,15 +1587,15 @@ const bbPilotFire18=pilotFire;
 pilotFire=function(m){
  if(!m?.bbChinook)return bbPilotFire18(m);
  if(m.stage!=='combat'||(m.shotCooldown||0)>0)return;
- if(m.missiles<=0){bbPilotFire18(m);m.shotCooldown=.13;return}
+ if(m.missiles<=0){bbPilotFire18(m);m.shotCooldown=.13;gunSound(item(guns,'academy_rotary'));return}
  const target=m.enemies.filter(e=>e.hp>0&&e!==m.bbMissile?.target).map(e=>({e,p:pilotEnemyPose(m,e)})).sort((a,b)=>Math.hypot(a.p.x-480,a.p.y-177)-Math.hypot(b.p.x-480,b.p.y-177))[0];
  if(!target)return;
  m.missiles--;m.shotCooldown=.85;m.bbMissile={target:target.e,t:0};m.targetNotice=m.missiles?'HEAT-SEEKER LAUNCHED':'LAST HEAT-SEEKER · MINIGUN READY';
- sound(190,'sawtooth',.22,.035);
+ gunSound(item(guns,'academy_bazooka'));
 };
 const bbPilotCombat18=pilotCombatTick;
 pilotCombatTick=function(m,dt){
- if(m.bbMissile){const a=m.bbMissile;a.t+=dt;if(a.t>=.60){if(a.target.hp>0){a.target.hp=0;a.target.hitT=.24;a.target.downT=1.8;creditCoins(250,'mission');sound(170,'triangle',.15,.04)}m.bbMissile=null;m.targetNotice=m.missiles?'INTERCEPTOR DOWN · HEAT-SEEKER READY':'INTERCEPTOR DOWN · MINIGUN ACTIVE'}}
+ if(m.bbMissile){const a=m.bbMissile;a.t+=dt;if(a.t>=.60){if(a.target.hp>0){a.target.hp=0;a.target.hitT=.24;a.target.downT=1.8;creditCoins(250,'mission');if(!sampleSound('explosion',.30,1.02))sound(63,'triangle',.35,.04)}m.bbMissile=null;m.targetNotice=m.missiles?'INTERCEPTOR DOWN · HEAT-SEEKER READY':'INTERCEPTOR DOWN · MINIGUN ACTIVE'}}
  return bbPilotCombat18(m,dt);
 };
 const bbAirframe18=pilotAirframe;
@@ -2047,6 +2047,245 @@ tribeGeometry=function(r){
   roundSegment(base,tip,a.kind==='spear'?.085:.047,.005,'#d6d5c6',5);
   if(a.kind==='bow'){const f=add(tail,mul(d,.14));roundSegment(tail,f,.047,.018,'#d5c6a3',4)}
  }
+};
+
+
+/* v21: use the native first-person renderer for Forest Guardians' Chinook finale. */
+const bbFpsStage=$('stage'),bbFpsUI=document.createElement('div');
+bbFpsUI.id='bbChinookFPS';bbFpsUI.hidden=true;
+bbFpsUI.innerHTML='<div class="bb-flight-top"><div class="bb-flight-instruments"><strong>CHINOOK GUNSHIP</strong><div id="bbFlightPhase"></div><div class="bb-flight-values"><span>ALT <b id="bbAlt"></b></span><span>SPEED <b id="bbSpeed"></b></span><span>DIST <b id="bbDist"></b></span></div><div id="bbFlightWeapon"></div></div><div class="bb-flight-options"><button type="button" id="bbFlightFull" aria-label="Full screen">⛶ FULL SCREEN</button><button type="button" id="bbFlightAuto" hidden>AUTO LAND</button></div></div><div id="bbFlightNotice" role="status"></div><div class="bb-flight-bottom"><div class="bb-flight-direction"><button type="button" data-fly="left" aria-label="Steer left">◀</button><button type="button" data-fly="climb">▲ CLIMB</button><button type="button" data-fly="right" aria-label="Steer right">▶</button><button type="button" data-fly="faster">+ SPEED</button></div><div class="bb-flight-action"><div class="bb-flight-land"><button type="button" data-fly="descend">▼ DESCEND</button><button type="button" data-fly="slower">− SLOW DOWN</button></div><button type="button" id="bbFlightFire" aria-label="Fire helicopter weapon">FIRE</button></div></div><div class="bb-flight-hint">W/S speed · A/D steer · Q descend · E climb · mouse / X fire</div>';
+bbFpsStage.appendChild(bbFpsUI);
+const bbFpsCSS=document.createElement('style');
+bbFpsCSS.textContent='#stage.bb-chinook-view #tribePanel,#stage.bb-chinook-view #hud,#stage.bb-chinook-view #touch,#stage.bb-chinook-view #fullHint,#stage.bb-chinook-view #mobileControlsToggle,#stage.bb-chinook-view #pauseOpen{display:none!important}#bbChinookFPS[hidden],#bbChinookFPS [hidden]{display:none!important}#bbChinookFPS{position:absolute;inset:0;z-index:70;pointer-events:none;color:#eafff9;font:800 14px system-ui;touch-action:none}.bb-flight-top{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.bb-flight-instruments{background:#0c2632dc;border:1px solid #9fd3c6;border-radius:9px;box-shadow:0 4px 12px #0004;padding:10px 12px;min-width:200px;max-width:72%}.bb-flight-instruments strong{font-size:16px;letter-spacing:.04em;color:#9ff4d1}.bb-flight-values{display:flex;gap:13px;margin:4px 0;white-space:nowrap;font-size:12px}.bb-flight-values b{color:#fff4b4}.bb-flight-options{display:grid;gap:7px;justify-items:end}.bb-flight-options button,.bb-flight-bottom button{pointer-events:auto;touch-action:none;border:1px solid #8abac3;background:#173c4cdd;color:#effff8;font:900 13px system-ui;border-radius:11px;min-height:44px;padding:7px 12px;box-shadow:0 3px 10px #0005}.bb-flight-bottom button:active,.bb-flight-bottom button.bb-held{background:#9ee9d8;color:#15353b}.bb-flight-bottom{position:absolute;bottom:28px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:flex-end;gap:10px}.bb-flight-direction{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.bb-flight-direction button:last-child{grid-column:1/-1}.bb-flight-action{display:flex;align-items:flex-end;gap:8px}.bb-flight-land{display:grid;gap:6px}.bb-flight-bottom #bbFlightFire{width:90px;height:90px;border-radius:50%;background:#bd6235ed;border:2px solid #ffe2a1;font-size:20px;color:#fff8e6}.bb-flight-bottom #bbFlightFire:active,.bb-flight-bottom #bbFlightFire.bb-held{background:#ffbd66;color:#482712}.bb-flight-bottom #bbFlightFire:disabled{opacity:.42}.bb-flight-hint{position:absolute;bottom:5px;left:0;right:0;text-align:center;color:#e1f3ed;text-shadow:0 1px 5px #000;font-size:11px}#bbFlightNotice{position:absolute;left:50%;top:18%;transform:translateX(-50%);max-width:72%;text-align:center;white-space:normal;background:#102b39cf;padding:6px 10px;border-radius:6px;color:#fff0bc;font-size:13px}#bbFlightNotice:empty{display:none}@media(max-width:750px),(max-height:520px){.bb-flight-top{top:6px;left:6px;right:6px}.bb-flight-instruments{padding:6px 7px;min-width:150px;font-size:10px}.bb-flight-instruments strong{font-size:12px}.bb-flight-values{gap:7px;font-size:10px}.bb-flight-options button,.bb-flight-bottom button{min-height:40px;padding:5px 6px;font-size:10px}.bb-flight-bottom{bottom:10px;left:7px;right:7px;gap:4px}.bb-flight-bottom #bbFlightFire{width:71px;height:71px;font-size:16px}.bb-flight-direction,.bb-flight-land{gap:4px}.bb-flight-action{gap:4px}.bb-flight-hint{display:none}#bbFlightNotice{top:22%;font-size:10px;max-width:66%}}';
+document.head.appendChild(bbFpsCSS);
+const bbFpsActive=()=>tribeModal?.kind==='flight'&&tribeModal.bbFps;
+let bbFpsTerrain=null,bbFpsTerrainGL=null,bbFpsKeys=new Set(),bbFpsPointer=null,bbFpsHeld=new Set();
+function bbFpsClearInput(){bbFpsKeys.clear();bbFpsHeld.clear();bbFpsPointer=null;const m=tribeModal;if(m?.bbFps){m.fireHeld=m.fireKey=m.firePad=false;m.bbPadX=m.bbPadY=m.bbPadRX=m.bbPadRY=0}bbFpsUI.querySelectorAll('.bb-held').forEach(b=>b.classList.remove('bb-held'))}
+function bbFpsClose(){
+ bbFpsClearInput();bbFpsUI.hidden=true;bbFpsStage.classList.remove('bb-chinook-view');
+ if(document.pointerLockElement===canvas)try{document.exitPointerLock()}catch{}
+ if(bbFpsTerrain)for(const tile of bbFpsTerrain)if(tile.buffer&&tile.ctx===gl)try{gl.deleteBuffer(tile.buffer)}catch{}
+ bbFpsTerrain=null;bbFpsTerrainGL=null;
+ layoutDirty=true;skyPaintAt=-Infinity;
+}
+const bbFpsResetBase=tribeModalReset;
+tribeModalReset=function(...args){if(bbFpsActive()||!bbFpsUI.hidden)bbFpsClose();return bbFpsResetBase(...args)};
+const bbFpsOpenBase=tribeFlightOpen;
+tribeFlightOpen=function(r){
+ if(tribeModal)return;
+ bbFpsOpenBase(r);const m=tribeModal;if(!m?.bbChinook)return;
+ m.bbFps=true;m.bbPitch=0;m.bbNextInput=0;
+ bbFpsStage.classList.add('bb-chinook-view');bbFpsUI.hidden=false;bbFpsClearInput();layoutDirty=true;skyPaintAt=-Infinity;
+ $('bbFlightFire').disabled=true;
+};
+$('bbFlightFull').onclick=()=>tribeCinemaToggle();
+$('bbFlightAuto').onclick=()=>{if(bbFpsActive())tribeFlightControl('autoland')};
+function bbFpsButton(btn,action){
+ btn.addEventListener('pointerdown',ev=>{
+  if(!bbFpsActive()||btn.disabled)return;ev.preventDefault();ev.stopPropagation();try{btn.setPointerCapture(ev.pointerId)}catch{}
+  btn.classList.add('bb-held');bbFpsHeld.add(action);
+  if(action==='fire'){tribeModal.fireHeld=true;pilotFire(tribeModal)}else{tribeFlightControl(action);tribeModal.bbNextInput=tribeModal.t+.24}
+ });
+ const release=ev=>{if(ev)ev.stopPropagation();btn.classList.remove('bb-held');bbFpsHeld.delete(action);if(action==='fire'&&bbFpsActive())tribeModal.fireHeld=false};
+ for(const name of ['pointerup','pointercancel','lostpointercapture'])btn.addEventListener(name,release);
+ btn.addEventListener('click',ev=>{ev.preventDefault();if(ev.detail===0&&bbFpsActive()&&!btn.disabled){if(action==='fire')pilotFire(tribeModal);else tribeFlightControl(action)}});
+}
+bbFpsUI.querySelectorAll('[data-fly]').forEach(b=>bbFpsButton(b,b.dataset.fly));bbFpsButton($('bbFlightFire'),'fire');
+const bbKeyActions={w:'faster',s:'slower',a:'left',d:'right',q:'descend',e:'climb',arrowup:'climb',arrowdown:'descend',arrowleft:'left',arrowright:'right'};
+window.addEventListener('keydown',ev=>{
+ if(!bbFpsActive())return;const k=ev.key.toLowerCase(),action=bbKeyActions[k];
+ if(!action&&k!==' '&&k!=='f')return;ev.preventDefault();ev.stopImmediatePropagation();
+ if(k===' '||k==='f'){tribeModal.fireKey=true;if(!ev.repeat)pilotFire(tribeModal);return}
+ if(!bbFpsKeys.has(k)){bbFpsKeys.add(k);tribeFlightControl(action);tribeModal.bbNextInput=tribeModal.t+.23}
+},true);
+window.addEventListener('keyup',ev=>{if(!bbFpsActive())return;const k=ev.key.toLowerCase();if(!bbKeyActions[k]&&k!==' '&&k!=='f')return;ev.preventDefault();ev.stopImmediatePropagation();bbFpsKeys.delete(k);if(k===' '||k==='f')tribeModal.fireKey=false},true);
+function bbFpsAim(dx,dy){const m=tribeModal;if(!m?.bbFps||['boarding','takeoff'].includes(m.stage))return;m.autoLand=false;m.heading=clamp(m.heading+dx*.145,-48,48);m.bbPitch=clamp(m.bbPitch-dy*.0026,-.64,.55)}
+bbFpsStage.addEventListener('pointerdown',ev=>{
+ if(!bbFpsActive()||!['world','effects','skyCanvas'].includes(ev.target.id))return;
+ if(ev.pointerType==='mouse'&&ev.button!==0)return;
+ ev.preventDefault();ev.stopImmediatePropagation();bbFpsPointer={id:ev.pointerId,x:ev.clientX,y:ev.clientY,type:ev.pointerType};
+ if(ev.pointerType==='mouse'){tribeModal.fireHeld=true;pilotFire(tribeModal);if(document.pointerLockElement!==canvas)try{canvas.requestPointerLock?.()?.catch?.(()=>{})}catch{}}
+ try{ev.target.setPointerCapture(ev.pointerId)}catch{}
+},true);
+window.addEventListener('pointermove',ev=>{
+ if(!bbFpsActive())return;
+ if(document.pointerLockElement===canvas&&ev.pointerType==='mouse'){bbFpsAim(ev.movementX||0,ev.movementY||0);return}
+ if(bbFpsPointer?.id===ev.pointerId){bbFpsAim(ev.clientX-bbFpsPointer.x,ev.clientY-bbFpsPointer.y);bbFpsPointer.x=ev.clientX;bbFpsPointer.y=ev.clientY}
+},true);
+function bbFpsReleasePointer(ev){if(!bbFpsActive()||bbFpsPointer?.id!==ev.pointerId)return;if(bbFpsPointer.type==='mouse')tribeModal.fireHeld=false;bbFpsPointer=null}
+window.addEventListener('pointerup',bbFpsReleasePointer,true);window.addEventListener('pointercancel',bbFpsReleasePointer,true);window.addEventListener('mouseup',ev=>{if(bbFpsActive()&&ev.button===0&&bbFpsPointer?.type==='mouse'){tribeModal.fireHeld=false;bbFpsPointer=null}},true);
+window.addEventListener('blur',()=>{if(bbFpsActive())bbFpsClearInput()});
+document.addEventListener('pointerlockchange',()=>{if(bbFpsActive()&&document.pointerLockElement!==canvas&&bbFpsPointer?.type==='mouse'){tribeModal.fireHeld=false;bbFpsPointer=null}});
+const bbFpsPadBase=readPad;
+readPad=function(g){
+ if(!bbFpsActive())return bbFpsPadBase(g);
+ const s=bbReadPad18(g);if(!s)return s;
+ const b=s.buttons,m=tribeModal;
+ b[13]=b[13]||b[1];b[4]=b[4]||b[3];b[1]=b[3]=false;
+ m.bbPadX=padArmed?s.x:0;m.bbPadY=padArmed?s.y:0;m.bbPadRX=padArmed?s.rx:0;m.bbPadRY=padArmed?s.ry:0;m.bbPadAt=performance.now();
+ s.x=s.y=s.rx=s.ry=0;return s;
+};
+function bbFpsControls(m,dt){
+ const actions=new Set([...bbFpsHeld,...Array.from(bbFpsKeys,k=>bbKeyActions[k])]);
+ const padFresh=performance.now()-(m.bbPadAt||0)<250,px=padFresh?m.bbPadX||0:0,py=padFresh?m.bbPadY||0:0,rx=padFresh?m.bbPadRX||0:0,ry=padFresh?m.bbPadRY||0:0;
+ let steer=(actions.has('right')?1:0)-(actions.has('left')?1:0)+px+rx;
+ if(!['boarding','takeoff'].includes(m.stage)){
+  if(Math.abs(steer)>.1){m.autoLand=false;m.heading=clamp(m.heading+clamp(steer,-1,1)*54*dt,-48,48)}
+  if(Math.abs(ry)>.1)m.bbPitch=clamp(m.bbPitch-ry*dt*.85,-.64,.55);
+  if(m.t>=(m.bbNextInput||0)){
+   if(py<-.35)actions.add('faster');if(py>.35)actions.add('slower');
+   for(const a of ['faster','slower','climb','descend'])if(actions.has(a))tribeFlightControl(a);
+   m.bbNextInput=m.t+.23;
+  }
+ }
+}
+const bbFpsDrawBase=tribeFlightDraw;
+tribeFlightDraw=function(dt){
+ const m=tribeModal;if(!m?.bbFps)return bbFpsDrawBase(dt);
+ bbFpsControls(m,dt);bbFpsDrawBase(dt);
+ if(!bbFpsActive())return;
+ $('bbFlightPhase').textContent=$('tribeTime').textContent;
+ $('bbAlt').textContent=Math.round(m.alt);$('bbSpeed').textContent=Math.round(m.speed);$('bbDist').textContent=Math.max(0,Math.round(m.remaining))+'m';
+ $('bbFlightWeapon').textContent=(m.missiles?'HEAT-SEEKERS '+m.missiles+'/2':'MINIGUN READY')+' · HULL '+Math.round(m.hull)+'%';
+ $('bbFlightNotice').textContent=$('tribeFeedback').textContent;
+ const a=$('bbFlightAuto');a.hidden=m.stage!=='approach'||!m.combatCleared;a.textContent=m.autoLand?'CANCEL AUTO LAND':'AUTO LAND';
+ $('bbFlightFire').disabled=m.stage!=='combat';
+};
+function bbFpsCamera(m){
+ const c=makeCamera(V(m.x*.35,m.alt*.26+1.65,-m.remaining*.35),m.heading*Math.PI/180,m.bbPitch||0);
+ c.farClip=gl?(lite()?125:170):85;c.fogNear=16;c.fogFar=gl?115:72;c.jungleFlight=true;
+ return gameCameraScale(c);
+}
+function bbFpsEnemyWorld(m,e){
+ const a=(e.bearing+Math.sin(m.combatT*.72+e.phase)*8)*Math.PI/180,d=37+5*Math.sin(m.combatT*.5+e.phase),alt=e.alt+Math.sin(m.combatT*.9+e.phase)*10;
+ return {x:m.x*.35+Math.sin(a)*d,y:alt*.26+1.65,z:-m.remaining*.35+Math.cos(a)*d,yaw:Math.PI+a*.25,tandem:false,hits:Math.max(0,3-e.hp)*7,damageFlash:e.hitT||0};
+}
+const bbFpsEnemyPoseBase=pilotEnemyPose;
+pilotEnemyPose=function(m,e){
+ if(!m?.bbFps)return bbFpsEnemyPoseBase(m,e);
+ const a=bbFpsEnemyWorld(m,e),c=bbFpsCamera(m),p=project(V(a.x,a.y+1.2,a.z),c);
+ return {az:e.bearing,alt:e.alt,x:p?p.x/W*960:-4000,y:p?(p.y/H-.5)*480+177:-4000};
+};
+function bbFpsTerrainBuild(){
+ if(bbFpsTerrain)return bbFpsTerrain;
+ const saveVertices=vertices;bbFpsTerrain=[];
+ try{
+  for(let z=-500;z<100;z+=50){
+   vertices=[];box(0,-.18,z+25,260,.18,50.1,'#73a354');
+   const streamZ=z+25,riverX=57+Math.sin(z*.033)*13;
+   box(riverX,.015,streamZ,7,.04,50.2,'#238caa');box(riverX-4,.01,streamZ,1,.04,50.2,'#91ad69');box(riverX+4,.01,streamZ,1,.04,50.2,'#91ad69');
+   for(let xx=-105;xx<=105;xx+=13)for(let zz=z+6;zz<z+50;zz+=11){
+    const x=xx+(pilotRand(xx*11+zz)-.5)*7,Z=zz+(pilotRand(zz*13+xx)-.5)*5,seed=Math.abs(Math.floor(xx*9+zz*3));
+    if(Math.abs(x-riverX)<7||Z>-54&&Z<22&&Math.abs(x)<22||Z< -415&&Math.abs(x)<12)continue;
+    const h=6+pilotRand(seed+7)*7,w=4.4+pilotRand(seed+29)*2.0;
+    box(x,0,Z,.8,h,.8,seed%3?'#805334':'#94653e');
+    if(seed%5===0)richTreeCrown(x,Z,h,1,seed);
+    else{box(x,h-2.5,Z,w,2.3,w*.94,'#368537',seed*.13);box(x,h-.55,Z,w*.74,1.5,w*.78,'#65ac4b',seed*.17);for(let j=0;j<3;j++){const a=j*2.094+seed;box(x+Math.cos(a)*w*.3,h-2.2, Z+Math.sin(a)*w*.28,w*.44,1.25,w*.44,['#2d7938','#4d9c3d','#68b548'][j],a*.18)}}
+   }
+   // Landing strip in the actual 3D terrain; size matches the scoring area.
+   if(z===-50){
+    box(0,.04,-14,32,.09,28,'#515b5a');box(0,.14,-14,.27,.035,28,'#e8e6ce');
+    for(const k of [-1,1]){box(k*15.5,.14,-14,.18,.04,28,'#e6e7d6');for(let n=0;n<7;n++)box(k*16.1,.05,-27+n*4.3,.22,.22,.22,'#f5d77f')}
+    for(let i=-5;i<=5;i++)box(i*2.3,.14,-26.7,1.08,.04,1.8,'#f0eedb');
+    box(-21,0,-10,6,3.0,8,'#858e79');box(-21,3,-10,6.4,.17,8.3,'#3e5153');
+   }
+   if(z===-450){box(0,.03,-437,15,.07,18,'#485855');box(0,.11,-437,9,.03,.27,'#f1e4be');for(const k of [-1,1])box(k*4.35,.11,-437,.26,.03,8,'#f1e4be')}
+   bbFpsTerrain.push({z:z+25,data:new Float32Array(vertices),ctx:null,buffer:null});
+  }
+ }finally{vertices=saveVertices}
+ return bbFpsTerrain;
+}
+function bbFpsCockpit(){
+ // Call the normal stealable helicopter cockpit model; do not mount a second vehicle.
+ const oldFn=capturedHeli,oldWeapon=weaponSlot,oldVerts=vertices;
+ try{capturedHeli=()=>({phase:'airborne'});weaponSlot='gun';return firstPersonGeometry()}
+ finally{capturedHeli=oldFn;weaponSlot=oldWeapon;vertices=oldVerts}
+}
+function bbFpsAirMesh(m){
+ const old=vertices;vertices=[];
+ try{
+  if(m.stage==='combat')for(const e of m.enemies||[]){
+   if(e.hp<=0&&!e.downT)continue;
+   const a=bbFpsEnemyWorld(m,e);
+   if(e.hp<=0){a.y-=(1.8-e.downT)*14;a.x+=(1.8-e.downT)*4}
+   heliModel(a,m.t);
+   if(e.hp<=0){box(a.x,a.y+1.1,a.z,.65,.65,.65,'#e8a24a');box(a.x-.4,a.y+1.8,a.z-.3,.65,.65,.65,'#514d42')}
+  }
+  if(m.bbMissile){const a=m.bbMissile,b=bbFpsEnemyWorld(m,a.target),u=clamp(a.t/.60,0,1),start=V(m.x*.35,m.alt*.26+1.4,-m.remaining*.35+1.4),to=V(b.x,b.y+1.1,b.z);const q=add(start,mul(sub(to,start),u));const d=unit(sub(to,start)),tail=add(q,mul(d,-1.6));roundSegment(tail,q,.12,.065,'#e7e4ce',7);roundSegment(add(tail,mul(d,-.9)),tail,.17,.07,'#ffbc64',6)}
+  return new Float32Array(vertices);
+ }finally{vertices=old}
+}
+function bbFpsCrosshair(c,m){
+ const ww=effects.width||W,hh=effects.height||H;
+ fx.setTransform?.(ww/W,0,0,hh/H,0,0);fx.clearRect(0,0,W,H);
+ const x=W*.5,y=H*.5,r=Math.max(9,Math.min(W,H)*.022);fx.save();
+ fx.strokeStyle='#ffeeb4';fx.lineWidth=2;fx.beginPath();fx.arc(x,y,r,0,Math.PI*2);fx.moveTo(x-r-9,y);fx.lineTo(x-r+2,y);fx.moveTo(x+r-2,y);fx.lineTo(x+r+9,y);fx.moveTo(x,y-r-9);fx.lineTo(x,y-r+2);fx.moveTo(x,y+r-2);fx.lineTo(x,y+r+9);fx.stroke();
+ if(m.stage==='combat')for(const e of m.enemies||[]){if(e.hp<=0)continue;const a=bbFpsEnemyWorld(m,e),p=project(V(a.x,a.y+3.0,a.z),c);if(!p||p.x<12||p.x>W-12||p.y<12||p.y>H-12)continue;
+  const w=Math.max(21,Math.min(54,p.scale*2));fx.fillStyle='#183239';fx.fillRect(p.x-w/2,p.y-7,w,5);fx.fillStyle='#ef876c';fx.fillRect(p.x-w/2,p.y-7,w*e.hp/3,5);
+  fx.fillStyle='#eafff4';fx.font='bold 11px system-ui';fx.textAlign='center';fx.fillText(m.missiles?'LOCK':'INTERCEPTOR',p.x,p.y-11)}
+ if(m.shotFlash>0){const p=m.shotEnd||{x:480,y:177},px=p.x/960*W,py=(p.y-177)/480*H+H/2;fx.strokeStyle='#fff3a9';fx.lineWidth=2;for(const k of [-1,1]){fx.beginPath();fx.moveTo(x+k*W*.14,H*.86);fx.lineTo(px,py);fx.stroke()}}
+ if(m.stage==='approach'){const p=project(V(0,.3,-14),c);if(p&&p.x>10&&p.x<W-10&&p.y>10&&p.y<H-10){fx.fillStyle='#eff4bf';fx.font='bold 13px system-ui';fx.textAlign='center';fx.fillText('LANDING STRIP',p.x,p.y-12)}}
+ if(m.hitFlash>0){fx.lineWidth=6;fx.strokeStyle='#ff6b5180';fx.strokeRect(3,3,W-6,H-6)}
+ fx.restore();
+}
+const bbFpsPilotSceneBase=pilotScene;
+pilotScene=function(g,m,w,h){
+ if(!m.bbFps)return bbFpsPilotSceneBase(g,m,w,h);
+ if((rendererBlocked&&!rendererWaitingFrame)||contextLost(gl||soft))return;
+ setSize();const c=bbFpsCamera(m),fog='#9bbcb1',state={phase:.88,top:'#527fa3',horizon:'#b7d6d1',fog,night:0,day:.90,name:'JUNGLE DAYLIGHT'};
+ const skyOK=drawSky(c,state),terrain=bbFpsTerrainBuild().filter(t=>Math.abs(t.z-c.o.z)<c.farClip+35),dy=bbFpsAirMesh(m),cockpit=bbFpsCockpit(),view=gameCameraScale(makeCamera(V(0,0,0),0,0,false));
+ worldDaylight=1;worldLightDirection=unit(V(-.46,.84,.28));
+ if(gl){
+  if(skyOK)gl.clearColor(0,0,0,0);else gl.clearColor(...rgb(state.top),1);
+  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  for(const t of terrain){if(t.ctx!==gl||!t.buffer){t.ctx=gl;t.buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,t.buffer);gl.bufferData(gl.ARRAY_BUFFER,t.data,gl.STATIC_DRAW)}glDraw(t.data,t.buffer,c,fog,true,true)}
+  glDraw(dy,bufDynamic,c,fog,true);gl.clear(gl.DEPTH_BUFFER_BIT);glDraw(cockpit,bufDynamic,view,fog,false);
+ }else if(soft){
+  if(skyOK)soft.clearRect(0,0,W,H);else{soft.fillStyle=state.top;soft.fillRect(0,0,W,H)}
+  softDraw([...terrain.map(t=>t.data),dy],c,fog,true);softDraw([cockpit],view,fog,false);
+ }
+ bbFpsCrosshair(c,m);
+ if(rendererWaitingFrame&&!rendererNeedsRepair&&!contextLost(gl||soft)){rendererWaitingFrame=false;rendererBlocked=false;rendererAttempts=0;rendererMessage('Graphics restored · performance mode',false,performance.now()+6500)}
+};
+/* The riverside gunship is transport, not the campaign extraction vehicle. */
+riverGunshipSite=function(){
+ const mid=(worldMinZ()+LIMIT)/2,r=match==='extraction'?extractionRun:null;
+ const first=captureAssets[0]||missionPoints[0]||r?.bosses?.[0]||JUNGLE_SUPPLY;
+ const desired=clamp(mid+((first?.z??mid)-mid)*.20,worldMinZ()+12,LIMIT-12);
+ const pad=r?evacPad(r):null;
+ for(const off of [0,4,-4,8,-8,12,-12,18,-18,25,-25,35,-35,45,-45,55,-55]){
+  const z=desired+off;if(z<worldMinZ()+9||z>LIMIT-9)continue;
+  for(const side of [1,-1]){
+   const x=riverX(z)+side*(3.6+5),yaw=Math.atan2(riverX(z+3)-riverX(z-3),6);
+   if(pad&&Math.hypot(x-pad.x,z-pad.z)<24||r?.pad&&Math.hypot(x-r.pad.x,z-r.pad.z)<20||Math.hypot(x-TRIBE_PLANE_ORIGIN.x,z-TRIBE_PLANE_ORIGIN.z)<18)continue;
+   if(!flightGroundClear(x,z,4.2)||playerTreeOverlap(x,z,0,3.1,3.5)||hqVehicles.some(v=>Math.hypot(v.x-x,v.z-z)<10))continue;
+   if([-3.35,0,3.35].every(along=>[-1.6,0,1.6].every(across=>{const px=x+Math.sin(yaw)*along+Math.cos(yaw)*across,pz=z+Math.cos(yaw)*along-Math.sin(yaw)*across;return !inRiver(px,pz)&&!blocked(px,pz,0,.38,2.45)})))return{x,z,y:0,yaw};
+  }
+ }
+ return null;
+};
+function bbCancelTransportEvac(r){if(!r)return;r.evacRequested=false;r.evacWaiting=false;r.evacT=0;r.evacWaitLeft=0}
+const bbRiverMountBase=hqMountVehicle;
+hqMountVehicle=function(v){
+ const result=bbRiverMountBase(v);
+ if(result&&v?.bbAssetAircraft&&campaign()&&map===JUNGLE_MAP){if(match==='extraction')bbCancelTransportEvac(extractionRun);refreshMissionGuide();objectiveNavHUD();announce(v.name.toUpperCase()+' CAPTURED · CAMPAIGN CONTINUES')}
+ return result;
+};
+const bbRiverEvacBase=evacArrivalTick;
+evacArrivalTick=function(dt){
+ const r=extractionRun,v=nearHQVehicle();
+ if(match==='extraction'&&r&&map===JUNGLE_MAP&&(hqRide?.vehicle?.bbAssetAircraft||v?.bbAssetAircraft)){
+  bbCancelTransportEvac(r);return false;
+ }
+ return bbRiverEvacBase(dt);
+};
+const bbRiverMovieBase=beginExtractionMovie;
+beginExtractionMovie=function(...args){
+ if(match==='extraction'&&map===JUNGLE_MAP&&(hqRide?.vehicle?.bbAssetAircraft||nearHQVehicle()?.bbAssetAircraft)){
+  if(extractionRun){bbCancelTransportEvac(extractionRun);extractionRun.extractionAuthorised=false;extractionRun.evacReport=null}
+  return;
+ }
+ return bbRiverMovieBase(...args);
 };
 
 })();
