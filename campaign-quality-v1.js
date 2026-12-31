@@ -3815,21 +3815,72 @@ function bbRCEligible(){return mode==='play'&&map===JUNGLE_MAP&&campaign()&&!fin
 function bbRCRobot(b){return b&&!b.humanEnemy&&!b.hunter&&!b.boss&&!b.objectiveBoss&&!b.tribeBoss&&!b.tribeGoldGuard&&!b.fortGunner&&!b.finaleStage&&!b.morfiaBoss&&!b.operator&&!b.cityCombatVehicle&&!b.bbRCScientist&&!b.bbRCGuard&&!b.friendly&&!b.ally}
 function bbRCPowerOff(b){if(!bbRCRobot(b)||b.hp<=0)return false;b.hp=0;b.bbRCOffline=true;b.respawn=0;b.walk=0;b.moving=false;b.dogHolding=false;if(dist(player,b)<24)sparkAt(V(b.x,b.y+1,b.z),'#83dbe9',7);return true}
 function bbRCDisable(){if(!bbRC?.off||!bbRCEligible())return 0;let n=0;for(const b of bots)if(bbRCPowerOff(b))n++;return n}
-function bbRCRemove(){if(bbRC?.blocks){const list=arenas[JUNGLE_MAP].blocks;for(const o of bbRC.blocks){const i=list.indexOf(o);if(i>=0)list.splice(i,1)}navCache.clear()}if(bbRCModal){modal.hidden=true;bbRCModal=false}bbRC=null;bbRCNextTry=0}
+function bbRCRemove(){if(bbRC?.gates)fortGates=fortGates.filter(g=>!bbRC.gates.includes(g));if(bbRC?.blocks){const list=arenas[JUNGLE_MAP].blocks;for(const o of bbRC.blocks){const i=list.indexOf(o);if(i>=0)list.splice(i,1)}navCache.clear()}if(bbRCModal){modal.hidden=true;bbRCModal=false}bbRC=null;bbRCNextTry=0}
 const bbRCResetPrior=resetWorld;resetWorld=function(...args){bbRCRemove();return bbRCResetPrior(...args)};
 const bbRCLobbyPrior=lobby;lobby=function(...args){const result=bbRCLobbyPrior(...args);if(mode!=='play')bbRCRemove();return result};
+// Fortified woodland research lodge: one distinct campaign objective.
+const bbRCY=1.26,bbRCWidth=12,bbRCDepth=12,bbRCTowerY=2.88;
+function bbRCLayout(){
+ const p=[],add=(x,z,w,h,d,y=0,c='#866640',kind='hqBBRC')=>p.push({x,z,w,h,d,y,c,kind});
+ // Raised timber lodge: large unobstructed laboratory, front porch and broad stairs.
+ add(0,-1,10.4,bbRCY,9.6,0,'#77756a','hqDeck');
+ add(0,4.6,10.4,bbRCY,2.5,0,'#98683f','hqDeck');
+ for(let i=0;i<7;i++)add(0,8.25-i*.49,2.8,(i+1)*.18,.49,0,'#ad7b47','hqStair');
+ add(-5.05,-1,.30,3.55,9.5,bbRCY,'#8f633d');
+ add(5.05,-1,.30,3.55,9.5,bbRCY,'#8f633d');
+ add(0,-5.70,10.4,3.55,.30,bbRCY,'#906440');
+ add(-3.25,3.70,3.90,3.55,.30,bbRCY,'#a17446');
+ add(3.25,3.70,3.90,3.55,.30,bbRCY,'#a17446');
+ add(0,3.70,2.4,.85,.30,bbRCY+2.70,'#795438');
+ add(0,-1,10.8,.24,9.8,bbRCY+3.55,'#76716a','hqDeck');
+ // Laboratory equipment: side racks leave a broad central aisle; console at the far end.
+ for(const side of [-1,1])for(let i=0;i<4;i++)add(side*4.36,1.8-i*1.8,.72,2.85,1.48,bbRCY,'#39454c');
+ add(0,-4.38,3.7,1.12,.83,bbRCY,'#445158');
+ add(-3.5,-4.35,1.4,1.05,.90,bbRCY,'#536068');
+ add(3.5,-4.35,1.4,1.05,.90,bbRCY,'#536068');
+ // Guard railings and perimeter walls, with two functioning gate openings.
+ for(const side of [-1,1]){
+  add(side*3.34,5.80,3.45,.90,.12,bbRCY,'#725031');
+  add(side*5.12,4.70,.12,.90,2.5,bbRCY,'#725031');
+  add(side*12,0,.16,2.25,24,0,'#39464b','hqBBRCFence');
+  for(const end of [-1,1])add(side*7.25,end*12,9.5,2.25,.16,0,'#39464b','hqBBRCFence');
+ }
+ // Two lookout towers. 16 shallow treads are tagged for the engine's automatic step-up.
+ for(const side of [-1,1]){
+  const tx=side*8.7,tz=-3.4;
+  for(const dx of [-1.48,1.48])for(const dz of [-1.48,1.48])add(tx+dx,tz+dz,.22,2.65,.22,0,'#685137');
+  add(tx,tz,3.15,.23,3.15,bbRCTowerY-.23,'#b08251','hqDeck');
+  for(const k of [-1,1]){
+   add(tx+k*1.51,tz,.13,1.0,3.14,bbRCTowerY,'#4b5556');
+   add(tx+k*1.48,tz-1.48,.14,2.24,.14,bbRCTowerY,'#806344');
+   add(tx+k*1.48,tz+1.48,.14,2.24,.14,bbRCTowerY,'#806344');
+   add(tx+k*1.18,tz+1.52,.67,.90,.12,bbRCTowerY,'#4b5556');
+  }
+  add(tx,tz-1.5,3.16,1,.13,bbRCTowerY,'#4b5556');
+  add(tx,tz,3.55,.30,3.55,bbRCTowerY+2.24,'#584a3b');
+  for(let i=0;i<16;i++)add(tx,4.17-i*.393,1.58,(i+1)*.18,.393,0,'#aa794b','hqStair');
+ }
+ return p
+}
 function bbRCFind(){
  if(player.y>.65||player.y<-.25)return null;
  const min=worldMinZ(),side=player.z<CANYON.north?1:player.z>CANYON.south?2:0;if(!side)return null;
- const others=[...captureAssets,...missionPoints];
- for(const r of [14,20,27,36,45])for(let i=0;i<20;i++){
-  const a=player.yaw+i*Math.PI/10,x=Math.round(player.x+Math.sin(a)*r),z=Math.round(player.z+Math.cos(a)*r);
-  if(Math.abs(x)>LIMIT-8||z<min+8||z>LIMIT-8||side===1&&z>CANYON.north-9||side===2&&z<CANYON.south+9)continue;
-  if(others.some(p=>p&&dist(p,{x,z})<10)||Math.abs(x-riverX(z))<11)continue;
-  if(arenas[JUNGLE_MAP].blocks.some(b=>Math.abs(x-b[0])<b[2]/2+4.5&&Math.abs(z-b[1])<b[4]/2+5.5))continue;
-  let ok=true;for(const dx of [-4,0,4])for(const dz of [-4,0,5])if(inRiver(x+dx,z+dz)||jungleGrade(x+dx,z+dz)>.12||blocked(x+dx,z+dz,0,.45,2))ok=false;
-  if(ok)return{x,z,y:0};
- }return null;
+ const others=[...captureAssets,...missionPoints],parts=bbRCLayout(),blocks=arenas[JUNGLE_MAP].blocks;
+ const candidates=[];for(const radius of [22,30,38,46,56,68,82,100,120])for(let i=0;i<32;i++){
+  const a=player.yaw+i*Math.PI/16,x=Math.round(player.x+Math.sin(a)*radius),z=Math.round(player.z+Math.cos(a)*radius);
+  if(Math.abs(x)>LIMIT-15||z<min+15||z>LIMIT-15||side===1&&z>CANYON.north-15||side===2&&z<CANYON.south+15)continue;
+  if(others.some(p=>p&&Math.abs(p.x-x)<17&&Math.abs(p.z-z)<17))continue;
+  if([-12,-6,0,6,12].some(dx=>[-12,-6,0,6,12].some(dz=>inRiver(x+dx,z+dz)||Math.abs(x+dx-riverX(z+dz))<5||jungleGrade(x+dx,z+dz)>.12)))continue;
+  const near=blocks.filter(b=>Math.abs(x-b[0])<b[2]/2+14&&Math.abs(z-b[1])<b[4]/2+14);
+  // Permit existing vegetation only in unused strips of the yard, never in stairs, gates or lab.
+  if(near.some(b=>{const bx=b[0]-x,bz=b[1]-z,k=b[6]||'',isNature=['tree','branch','shrub','rock'].includes(k);
+   if(!isNature)return true;
+   if(Math.abs(bx)<5.9+b[2]/2&&bz>-6.3-b[4]/2&&bz<6.3+b[4]/2)return true;
+   if(Math.abs(bx)<2.1+b[2]/2&&(bz>4||bz<-9))return true;
+   return parts.some(p=>Math.abs(bx-p.x)<b[2]/2+p.w/2+.24&&Math.abs(bz-p.z)<b[4]/2+p.d/2+.24&&(b[5]||0)<p.y+p.h+.2&&(b[5]||0)+b[3]>p.y-.2);
+  }))continue;
+  const score=radius+near.length*2.5;candidates.push({x,z,y:0,score});if(near.length===0)return{x,z,y:0};
+ }candidates.sort((a,b)=>a.score-b.score);return candidates[0]||null
 }
 function bbRCReady(){
  if(!bbRCEligible()||insertionActive()||extractionMovie()||bridgeStandActive()||vehicleOn||capturedAirborne()||playerChute||paused||!modal.hidden)return false;
@@ -3839,16 +3890,19 @@ function bbRCReady(){
  return captureAssets.some(p=>p.done)||jobRun?.step>=1||jobRun?.wave>=2||matchElapsed>=55;
 }
 function bbRCSpawn(r){
- const {x,z}=r.site;r.blocks=[];
- const add=(dx,dz,w,h,d,y=0)=>{const o=[x+dx,z+dz,w,h,d,y,'bbRobotLab'];r.blocks.push(o);arenas[JUNGLE_MAP].blocks.push(o)};
- add(-3.25,0,.25,2.9,6.5);add(3.25,0,.25,2.9,6.5);add(0,-3.25,6.5,2.9,.25);
- add(-2.35,3.25,1.8,2.9,.25);add(2.35,3.25,1.8,2.9,.25);add(0,3.25,2.9,.65,.25,2.25);add(0,0,6.75,.23,6.75,2.9);
- add(0,-2.10,2.4,.85,.72);navCache.clear();
- const sci=makeBot(21000);Object.assign(sci,{id:21000,x,z:z-.65,y:0,yaw:0,hp:165,maxHp:165,humanEnemy:true,hunter:false,boss:false,objectiveBoss:false,bbRCScientist:true,name:'DR CIRCUIT · CONTROL CENTRE SCIENTIST',scale:1,armor:'#e9e9e1',enemyWeapon:'sidearm',cooldown:1.4,respawn:0});
+ const {x,z}=r.site;r.blocks=[];r.parts=bbRCLayout();r.floorY=bbRCY;
+ for(const p of r.parts){const o=[x+p.x,z+p.z,p.w,p.h,p.d,p.y,p.kind];r.blocks.push(o);arenas[JUNGLE_MAP].blocks.push(o)}
+ r.gates=[-1,1].map(side=>({id:'bb-robot-'+side,x,z:z+side*12,y:0,half:2.5,leaves:[-1,1].map(side=>({side,hits:0,angle:0,target:0,broken:false,lastSerial:null}))}));fortGates.push(...r.gates);
+ r.asset={id:'RC',x,z:z+10,y:0,done:false};r.console={x,z:z-3.25,y:bbRCY};navCache.clear();
+ const sci=makeBot(21000);Object.assign(sci,{id:21000,x,z:z-2.0,y:bbRCY,yaw:0,hp:165,maxHp:165,humanEnemy:true,hunter:false,boss:false,objectiveBoss:false,bbRCScientist:true,name:'DR CIRCUIT · CONTROL CENTRE SCIENTIST',scale:1,armor:'#e9e9e1',enemyWeapon:'sidearm',cooldown:1.4,respawn:0});
  r.scientist=sci;r.guards=[];bots.push(sci);
- for(let i=0;i<3;i++){const b=makeBot(21001+i),g=[[-2.2,4.4],[2.2,4.4],[1.9,-.8]][i];Object.assign(b,{x:x+g[0],z:z+g[1],y:0,yaw:0,hp:Math.round(105*diffSpec().hp),maxHp:Math.round(105*diffSpec().hp),humanEnemy:true,hunter:false,boss:false,objectiveBoss:false,bbRCGuard:true,name:'CONTROL CENTRE · HUMAN GUARD',enemyWeapon:['rifle','uzi','sidearm'][i],cooldown:1.5+i*.25,respawn:0});r.guards.push(b);bots.push(b)}
- r.phase='raid';announce('ROBOT CONTROL CENTRE · CAPTURE THE SCIENTIST');refreshMissionGuide();objectiveNavHUD();
+ const spots=[[-8.7,-3.4,bbRCTowerY],[8.7,-3.4,bbRCTowerY],[-3.8,8.8,0],[3.8,8.8,0],[2.4,-.4,bbRCY]];
+ for(let i=0;i<spots.length;i++){const b=makeBot(21001+i),g=spots[i];Object.assign(b,{x:x+g[0],z:z+g[1],y:g[2],yaw:0,hp:Math.round(105*diffSpec().hp),maxHp:Math.round(105*diffSpec().hp),humanEnemy:true,hunter:false,boss:false,objectiveBoss:false,bbRCGuard:true,name:'CONTROL CENTRE · HUMAN GUARD',enemyWeapon:['rifle','rifle','uzi','rifle','sidearm'][i],cooldown:1.5+i*.25,respawn:0});r.guards.push(b);bots.push(b)}
+ r.phase='raid';announce('NEW ASSET · ROBOT CONTROL CENTRE · CAPTURE THE SCIENTIST');refreshMissionGuide();objectiveNavHUD();
 }
+const bbRCFortSyncPrior=fortSync;fortSync=function(...args){bbRCFortSyncPrior(...args);if(bbRC?.gates)for(const g of bbRC.gates)if(!fortGates.includes(g))fortGates.push(g)};
+const bbRCFortActivePrior=fortActive;fortActive=function(g){return g.id.startsWith('bb-robot-')?map===JUNGLE_MAP&&!!bbRC?.gates?.includes(g):bbRCFortActivePrior(g)};
+
 let bbRCPadFrame=0,bbRCPadIndex=0,bbRCPadPrev=[];
 function bbRCPadTick(){
  if(!bbRCModal||modal.hidden){bbRCPadFrame=0;bbRCPadPrev=[];return}
@@ -3859,17 +3913,14 @@ function bbRCPadTick(){
 function bbRCScreen(title,sub,copy){bbRCModal=true;bbRCPadIndex=0;screen(title,sub,copy);if(!bbRCPadFrame)bbRCPadFrame=requestAnimationFrame(bbRCPadTick)}
 function bbRCDismiss(){bbRCModal=false;dismiss()}
 function bbRCOffer(site){
- const r=bbRC={site,phase:'offer',off:false,learned:false,focused:false};
- bbRCScreen('ROBOT CONTROL CENTRE','OPTIONAL TACTICAL OBJECTIVE','Intel has located a nearby robot control centre. Capture the scientist and solve the computer challenge to shut down the ordinary robot forces. Human guards and special bosses will remain.');
- button('RAID THE CONTROL CENTRE',()=>{if(bbRC!==r)return;bbRCDismiss();bbRCSpawn(r)});
- button('CONTINUE MAIN MISSION',()=>{r.phase='skipped';bbRCDismiss()});
+ const r=bbRC={site,phase:'raid',off:false,learned:false,focused:false};bbRCSpawn(r)
 }
 function bbRCBonus(r){
  if(bbRC!==r)return;
  bbRCScreen('CONTROL CENTRE SECURED','ROBOT NETWORK OFFLINE','Robot reinforcements are disabled. Continue the jungle mission or use the safe room for optional field learning and a focus break.'+(r.heavyReward?' '+r.heavyReward:''));
  if(!r.learned)button('FIELD GUIDE COURSE · +£500',()=>bbRCStudy(r));
  if(!r.focused)button('30-SECOND MEDITATION · UNLOCK HEAVY OPERATOR',()=>bbRCFocus(r));
- button('RETURN TO THE MISSION',()=>{r.phase='done';bbRCDismiss();announce('CONTROL CENTRE COMPLETE · CONTINUE MISSION');refreshMissionGuide();objectiveNavHUD()});
+ button('RETURN TO THE MISSION',()=>{r.phase='done';bbRCDismiss();announce('CONTROL CENTRE COMPLETE · CONTINUE MISSION');refreshMissionGuide();objectiveNavHUD();if(r.pendingWin){const a=r.pendingWin;r.pendingWin=null;finishMission(...a)}});
 }
 function bbRCStudy(r){
  const l=pick(bbRCLessons);
@@ -3891,7 +3942,7 @@ function bbRCQuiz(r){
   for(const a of shuffle([q[1],q[2]]))button(a,()=>{
    if(a!==q[1]){feedback.textContent='Not quite. Try again. '+q[3];return}
    options.replaceChildren();feedback.textContent='Correct! '+q[3];
-   setTimeout(()=>{if(bbRC!==r||modal.hidden||r.phase!=='quiz')return;r.index++;if(r.index<r.questions.length){render();return}r.off=true;r.phase='bonus';const n=bbRCDisable();creditCoins(1500,'mission');save();announce('ROBOT NETWORK OFFLINE · '+n+' ROBOTS DISABLED · +£1,500');bbRCBonus(r)},700)
+   setTimeout(()=>{if(bbRC!==r||modal.hidden||r.phase!=='quiz')return;r.index++;if(r.index<r.questions.length){render();return}r.off=true;r.asset.done=true;r.phase='bonus';const n=bbRCDisable();creditCoins(1500,'mission');save();announce('ROBOT NETWORK OFFLINE · '+n+' ROBOTS DISABLED · +£1,500');bbRCBonus(r)},700)
   })
  };render()
 }
@@ -3912,24 +3963,30 @@ const bbRCBotPrior=updateBot;updateBot=function(b,dt){
  }return bbRCBotPrior(b,dt)
 };
 const bbRCObjectivePrior=objectiveTarget;objectiveTarget=function(...args){
- const r=bbRC;if(bbRCEligible()&&r?.phase==='raid'){const s=r.scientist,goal=s.bbRCCaptured?{x:r.site.x,z:r.site.z-1,y:0}:s;const outside=dist(player,r.site)>4.8;return{p:outside?{x:r.site.x,z:r.site.z+4,y:0}:goal,name:s.bbRCCaptured?'ROBOT CONTROL · COMPUTER':s.bbRCSurrender?'CAPTURE THE SCIENTIST':'ROBOT CONTROL CENTRE'}}
- return bbRCObjectivePrior(...args)
+ const r=bbRC;if(bbRCEligible()&&r?.phase==='raid'){const s=r.scientist,goal=s.bbRCCaptured?r.console:s,dx=player.x-r.site.x,dz=player.z-r.site.z;
+  let p=goal;if(Math.abs(dx)>11.65||Math.abs(dz)>11.65)p={x:r.site.x,z:r.site.z+(dz<0?-12:12),y:0};else if(dz<-5.9&&Math.abs(dx)<5.85)p={x:r.site.x+(dx<0?-6.1:6.1),z:r.site.z-7.0,y:0};else if(dz<3.9&&Math.abs(dx)>5.0)p={x:r.site.x+Math.sign(dx)*6.1,z:r.site.z+7.5,y:0};else if(dz>3.9&&player.y<bbRCY-.10)p={x:r.site.x,z:r.site.z+5.65,y:bbRCY};else if(dz>4&&player.y>=bbRCY-.10)p={x:r.site.x,z:r.site.z+2.8,y:bbRCY};
+  return{p,name:s.bbRCCaptured?'ROBOT CONTROL · COMPUTER':s.bbRCSurrender?'CAPTURE THE SCIENTIST':'ROBOT CONTROL CENTRE'}
+ }return bbRCObjectivePrior(...args)
 };
+const bbRCGuidePrior=missionGuide;missionGuide=function(...args){const r=bbRC;if(bbRCEligible()&&r?.phase==='raid')return ['bb-robot:'+!!r.scientist.bbRCCaptured+':'+!!r.scientist.bbRCSurrender,'ROBOT CONTROL CENTRE',r.scientist.bbRCCaptured?'Approach the main computer and crack the code.':r.scientist.bbRCSurrender?'Clear the human guards, then approach the surrendered scientist.':'Enter the fortified lodge, clear its guards and capture the scientist.'];return bbRCGuidePrior(...args)};
+const bbRCAssetsPrior=updateAssets;updateAssets=function(dt){if(bbRCEligible()&&bbRC?.phase==='raid')return;return bbRCAssetsPrior(dt)};
+const bbRCFinishPrior=finishMission;finishMission=function(win,...args){if(win&&bbRCEligible()&&bbRC?.phase==='raid'&&!bbRC.off){bbRC.pendingWin=[win,...args];announce('SECURE THE ROBOT CONTROL CENTRE FIRST');return}return bbRCFinishPrior(win,...args)};
 const bbRCUpdatePrior=updateMission;updateMission=function(dt){
  if(bbRCEligible())bbRCDisable();
- const result=bbRCUpdatePrior(dt);
- if(result||!bbRCEligible()||paused)return result;
- if(bbRC?.blocks){for(const o of bbRC.blocks)if(!arenas[JUNGLE_MAP].blocks.includes(o))arenas[JUNGLE_MAP].blocks.push(o)}
- if(!bbRC&&matchElapsed>=bbRCNextTry&&bbRCReady()){bbRCNextTry=matchElapsed+8;const site=bbRCFind();if(site){bbRCOffer(site);return true}}
+ const result=bbRC?.pendingWin&&!bbRC.off?(matchElapsed+=dt,false):bbRCUpdatePrior(dt);
+ if((result&&!bbRC?.pendingWin)||!bbRCEligible()||paused)return result;
+ if(bbRC?.blocks){for(const o of bbRC.blocks)if(!arenas[JUNGLE_MAP].blocks.includes(o))arenas[JUNGLE_MAP].blocks.push(o);for(const g of bbRC.gates)if(!fortGates.includes(g))fortGates.push(g)}
+ if(!bbRC&&matchElapsed>=bbRCNextTry&&bbRCReady()){bbRCNextTry=matchElapsed+8;const site=bbRCFind();if(site){bbRCOffer(site);return false}}
  const r=bbRC;if(r?.phase==='raid'){
   const s=r.scientist;if(!bots.includes(s)&&!s.bbRCCaptured)bots.push(s);
   for(const b of r.guards)if(b.hp>0&&!bots.includes(b))bots.push(b);
   if(s.hp<=0&&!s.bbRCCaptured){s.hp=1;s.bbRCSurrender=true}
   if(s.bbRCSurrender&&!s.bbRCCaptured&&r.guards.every(b=>b.hp<=0)&&dist(player,s)<2.2&&Math.abs(player.y-s.y)<1.5){s.bbRCCaptured=true;s.hp=0;announce('SCIENTIST CAPTURED · APPROACH COMPUTER');refreshMissionGuide()}
-  if(s.bbRCCaptured&&dist(player,{x:r.site.x,z:r.site.z-1})<1.65&&Math.abs(player.y)<1.3&&modal.hidden){bbRCQuiz(r);return true}
+  if(s.bbRCCaptured&&dist(player,r.console)<1.65&&Math.abs(player.y-r.floorY)<.85&&modal.hidden){bbRCQuiz(r);return true}
  }
- bbRCDisable();return result
+ bbRCDisable();return r?.pendingWin&&!r.off?false:result
 };
+
 const bbRCModelPrior=robotModel;robotModel=function(b,...args){
  if(b.bbRCScientist&&bbRCEligible()){
   if(b.hp<=0)return;
@@ -3940,18 +3997,91 @@ const bbRCModelPrior=robotModel;robotModel=function(b,...args){
   local(a,0,1.71,.19,.06,.025,.025,'#26313a');return
  }return bbRCModelPrior(b,...args)
 };
-const bbRCDynamicPrior=dynamicGeometry;dynamicGeometry=function(...args){
- const base=bbRCDynamicPrior(...args),r=bbRC;if(!bbRCEligible()||!r?.blocks||dist(player,r.site)>85||insertionActive()||extractionMovie())return base;
+function bbRCBuildMesh(r){
  const old=vertices;vertices=[];try{
-  const {x,z}=r.site;
-  for(const o of r.blocks)box(o[0],o[5],o[1],o[2],o[3],o[4],o[5]>2.8?'#4d636a':'#647d79');
-  box(x,.018,z,6.25,.055,6.25,'#3e5053');box(x,2.45,z+3.41,3.9,.32,.08,'#164645');
-  for(let j=0;j<7;j++)box(x-1.45+j*.48,2.53,z+3.48,.23,.13,.065,r.off?'#63e5ae':'#f1c150');
-  for(const dx of [-2.6,2.6]){box(x+dx,.2,z+3.42,.47,1.85,.12,'#243b40');box(x+dx,2.03,z+3.44,.49,.16,.14,'#e6b64b')}
-  for(const dx of [-1,0,1]){box(x+dx,.86,z-2.2,.82,.48,.18,'#222e38');box(x+dx,.92,z-2.09,.68,.34,.055,r.off?'#65dfab':'#4fd3e8');for(let j=0;j<3;j++)box(x+dx-.22+j*.20,.99,z-2.055,.12,.035,.02,'#223d4a')}
-  for(const dx of [-2.65,2.65]){box(x+dx,0,z-2.3,.7,2.1,.8,'#2b4149');for(let i=0;i<5;i++)box(x+dx-.2,.3+i*.33,z-1.87,.12,.08,.04,r.off?'#3f7b62':'#ed9e4f')}
+ const {x,z}=r.site,Y=r.floorY,wood='#986a3d',trim='#62452e',stone='#77776e',metal='#4a555b',lamp=r.off?'#7ae7b1':'#63d8f4';
+ const B=(dx,y,dz,w,h,d,c)=>box(x+dx,y,z+dz,w,h,d,c);
+ // Collision geometry is also drawn here, except open railings which get individual bars.
+ for(const p of r.parts){if(p.kind==='hqBBRCFence'||p.h===.90&&p.d===.12||p.h===.90&&p.w===.12||p.y===bbRCTowerY&&p.h>=.9&&p.h<=1)continue;B(p.x,p.y,p.z,p.w,p.h,p.d,p.c)}
+ // Rough-cut stone foundation and timber planking.
+ const stones=['#96938a','#72756e','#85857a','#666961','#a39a86'];
+ for(let row=0;row<4;row++)for(let k=0;k<12;k++){
+  const dx=-4.76+k*.86+(row%2?.14:0),c=stones[(k+row*3)%stones.length];
+  B(dx,.06+row*.28,3.82,.80,.25,.13,c);B(dx,.06+row*.28,-5.83,.80,.25,.13,c);
+ }
+ for(const side of [-1,1]){
+  for(let row=0;row<4;row++)for(let k=0;k<10;k++)B(side*5.24,.06+row*.28,-5.1+k*.91,.13,.25,.86,stones[(k+row*2)%5]);
+  for(let j=0;j<10;j++){const yy=Y+.15+j*.33;B(side*5.23,yy,-1,.11,.065,9.64,trim);B(0,yy,-5.88,10.55,.065,.10,trim);B(side*3.28,yy,3.88,3.75,.065,.10,trim)}
+  for(const dz of [-5.55,-1.0,3.50])B(side*5.18,Y,dz,.36,3.6,.36,'#60432b');
+  B(side*1.35,Y,3.89,.22,2.78,.22,trim);B(side*5.12,Y,3.9,.32,3.6,.34,trim);
+  // Golden lodge windows recessed into timber frames.
+  for(const dz of [-3.7,.35]){B(side*5.30,Y+1.0,dz,.12,1.45,1.65,trim);B(side*5.37,Y+1.15,dz,.08,1.15,1.35,'#cdb579');B(side*5.44,Y+1.14,dz,.08,1.18,.08,trim);B(side*5.44,Y+1.70,dz,.08,.085,1.37,trim)}
+  B(side*3.30,Y+1.02,3.96,1.70,1.55,.12,trim);B(side*3.30,Y+1.17,4.035,1.38,1.22,.07,'#d5b477');B(side*3.30,Y+1.12,4.11,.08,1.31,.06,trim);B(side*3.30,Y+1.73,4.11,1.4,.08,.06,trim);
+  // Porch railing, planters and amber lanterns.
+  for(let j=0;j<7;j++)B(side*(1.65+j*.55),Y,5.82,.12,.92,.12,trim);
+  B(side*3.34,Y+.78,5.82,3.45,.13,.16,wood);B(side*3.34,Y+.25,5.82,3.45,.09,.13,wood);
+  for(let j=0;j<5;j++)B(side*5.12,Y,3.7+j*.52,.12,.91,.12,trim);
+  B(side*5.12,Y+.78,4.70,.17,.14,2.5,wood);
+  B(side*4.3,Y+.03,5.0,1.1,.42,.65,'#765134');B(side*4.3,Y+.41,5.0,.94,.24,.54,'#4b7840');
+  B(side*1.48,Y+2.12,4.02,.26,.45,.26,'#4a3b2b');B(side*1.48,Y+2.21,4.16,.18,.25,.12,'#ffcf78');
+ }
+ B(0,Y+2.73,3.98,2.78,.22,.25,trim);
+ // Broad shallow timber roof: progressively stepped dark shingles with an offset stone chimney.
+ for(let i=0;i<10;i++){const d=10.8-i*.98,yy=Y+3.78+i*.222;B(0,yy,-1,11.1,.24,d,i%2?'#735337':'#856143');for(const edge of [-1,1]){B(0,yy+.225,-1+edge*(d/2-.12),11.32,.075,.24,'#ae8456');for(let k=0;k<15;k++)B(-5.05+k*.72,yy+.23,-1+edge*(d/2-.25),.045,.025,.34,'#533e2f')}}
+ B(0,Y+5.99,-1,11.5,.19,1.1,'#76533a');B(2.8,Y+4.0,-2.3,.82,2.75,.82,stone);for(let n=0;n<8;n++)B(2.8,Y+4.18+n*.30,-2.3,.87,.045,.87,stones[n%5]);B(2.8,Y+6.75,-2.3,1.03,.18,1.03,'#ac957b');
+ // Metallic inner shell, raised access floor, ceiling conduits and white lighting panels.
+ B(0,Y+.006,-1,9.76,.04,9.05,'#62696d');
+ for(let j=0;j<17;j++){const zz=-5.24+j*.52;B(0,Y+.055,zz,5.4,.025,.44,j%2?'#69777b':'#4b5459');for(const side of [-1,1])B(side*2.55,Y+.084,zz,.18,.018,.43,'#d1dcdf')}
+ for(const side of [-1,1]){
+  B(side*4.885,Y+.05,-1,.08,3.45,9.15,'#b0b6b4');
+  B(side*4.80,Y+2.93,-1,.15,.26,9.15,'#e0e4dd');
+  for(let i=0;i<4;i++){const zz=1.8-i*1.8,face=side*3.973;
+   B(face,Y+.13,zz,.105,2.61,1.31,'#212c34');
+   for(let k=0;k<8;k++){const yy=Y+.30+k*.29;B(face-side*.065,yy,zz,.08,.15,1.08,'#46565e');
+    for(let h=0;h<3;h++)B(face-side*.12,yy+.04,zz-.38+h*.27,.035,.065,.18,r.off?'#497465':['#56c6ec','#73d47e','#e1ac56','#d67468'][(i+k+h)%4]);}
+   B(face-side*.04,Y+2.55,zz,.10,.14,1.13,'#7f939b');
+  }
+  // Upper wall screens with original data-display patterns.
+  for(let i=0;i<4;i++){const zz=2.58-i*2.12;B(side*4.62,Y+2.95,zz,.23,.45,1.58,'#25333d');B(side*4.49,Y+3.01,zz,.04,.32,1.34,'#152d39');for(let k=0;k<5;k++)B(side*4.45,Y+3.04,zz-.51+k*.23,.025,.08+((k+i)%3)*.055,.12,lamp)}
+ }
+ B(0,Y+.09,-5.52,9.54,3.35,.08,'#c1c8c7');
+ // Main computer terminal and big status screens; no obstruction to the interaction point.
+ for(let i=0;i<3;i++){const dx=-1.26+i*1.26;B(dx,Y+1.12,-4.43,1.13,.80,.20,'#232e38');B(dx,Y+1.22,-4.31,.95,.58,.05,'#173340');for(let k=0;k<5;k++)B(dx-.35+k*.17,Y+1.29,-4.275,.10,.06+(k%3)*.085,.026,lamp);B(dx,Y+1.75,-4.19,.88,.11,.06,'#d3e0dc');}
+ B(0,Y+2.05,-5.43,4.65,1.12,.14,'#25343e');B(0,Y+2.20,-5.33,4.32,.82,.05,'#153c49');
+ for(let i=0;i<12;i++){B(-1.96+i*.35,Y+2.28,-5.29,.24,.14+(i*7%5)*.105,.025,lamp);B(-1.96+i*.35,Y+2.86,-5.29,.21,.045,.025,'#d7e4dc')}
+ for(const side of [-1,1])for(let j=0;j<4;j++)B(side*(.84+j*.24),Y+1.13,-4.09,.12,.025,.22,'#96a5ac');
+ for(let i=0;i<5;i++){const zz=2.65-i*1.76;B(0,Y+3.40,zz,2.25,.13,.73,'#54646c');B(0,Y+3.385,zz,1.78,.065,.51,'#f0f5ed');for(const side of [-1,1]){B(side*2.78,Y+3.41,zz,2.05,.10,1.28,'#8a9599');for(let k=0;k<5;k++)B(side*2.78,Y+3.39,zz-.48+k*.24,1.88,.04,.10,'#49575e')}}
+ for(const side of [-1,1])B(side*1.48,Y+3.32,-1,.18,.22,9.20,'#404b53');
+ // Gate path marker, metal perimeter railings on stone/wood posts.
+ for(let i=0;i<9;i++)B(0,.025,11-i*.40,2.90,.035,.32,'#a29a81');
+ for(const side of [-1,1]){
+  for(let j=0;j<=48;j++)B(side*12,0,-12+j*.50,.09,2.25,.09,metal);
+  for(const y of [.24,1.16,2.16])B(side*12,y,0,.12,.095,24,metal);
+  for(const end of [-1,1]){
+   for(let j=0;j<=19;j++)B(side*(2.65+j*.49),0,end*12,.09,2.25,.09,metal);
+   for(const y of [.24,1.16,2.16])B(side*7.25,y,end*12,9.5,.095,.12,metal);
+   B(side*2.5,0,end*12,.31,2.50,.31,'#777f7b');B(side*2.5,2.50,end*12,.43,.15,.43,'#a5a99d');
+  }
+  for(let j=0;j<7;j++)B(side*12,0,-12+j*4,.24,2.43,.24,'#59615f');
+  const tx=side*8.7,tz=-3.4;
+  // Lookout tower balustrades and step-side handrails, with a clear stair entrance.
+  for(let j=0;j<7;j++){B(tx-1.51,bbRCTowerY,tz-1.5+j*.50,.10,1,.10,metal);B(tx+1.51,bbRCTowerY,tz-1.5+j*.50,.10,1,.10,metal);B(tx-1.5+j*.50,bbRCTowerY,tz-1.5,.10,1,.10,metal)}
+  for(const l of [-1,1]){B(tx+l*1.51,bbRCTowerY+.91,tz,.15,.12,3.14,metal);B(tx+l*1.18,bbRCTowerY+.91,tz+1.52,.67,.12,.15,metal);for(let k=0;k<16;k+=2)B(tx+l*.86,(k+1)*.18,4.17-k*.393,.11,.84,.11,'#725a3e')}
+  B(tx,bbRCTowerY+.91,tz-1.5,3.14,.12,.15,metal);
+  for(let i=0;i<4;i++)B(tx,bbRCTowerY+2.54+i*.09,tz,3.65-i*.42,.12,3.65-i*.42,'#6e583f')
+ }
+ const mark=r.off?'#6ae4a1':'#f5ce58';B(0,.071,10,2.6,.045,2,mark);B(0,.12,10,2.26,.025,1.62,'#686447');
+ // Small exterior identification panel and status light.
+ B(0,Y+2.8,4.02,2.25,.35,.12,'#293d38');for(let i=0;i<7;i++)B(-.79+i*.26,Y+2.89,4.11,.16,.11,.04,mark);
+ return new Float32Array(vertices)
+ }finally{vertices=old}
+}
+const bbRCDynamicPrior=dynamicGeometry;dynamicGeometry=function(...args){
+ const base=bbRCDynamicPrior(...args),r=bbRC;if(!bbRCEligible()||!r?.parts||dist(player,r.site)>100||insertionActive()||extractionMovie())return base;
+ if(!r.mesh||r.meshOff!==r.off){r.mesh=bbRCBuildMesh(r);r.meshOff=r.off}
+ const old=vertices;vertices=[];try{
   if(r.scientist?.bbRCCaptured){const s=r.scientist;humanModel({...s,hp:1,bbRCSurrender:true,scale:1,poseHeight:1,posture:'kneel',crouched:true}, {color:'#e9ece5',secondary:'#343d45',body:{fashion:3,build:0},appearance:{skinColor:'#c39979',hair:'#5c5851',hairStyle:2}},0,false)}
-  const out=new Float32Array(base.length+vertices.length);out.set(base);out.set(vertices,base.length);return out
+  const out=new Float32Array(base.length+r.mesh.length+vertices.length);out.set(base);out.set(r.mesh,base.length);out.set(vertices,base.length+r.mesh.length);return out
  }finally{vertices=old}
 };
 window.addEventListener('keydown',e=>{if(!bbRCModal||modal.hidden)return;if(e.code==='Digit1'||e.code==='Digit2'||e.code==='Digit3'||e.code==='Enter'){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)options.querySelectorAll('button')[e.code==='Digit3'?2:e.code==='Digit2'?1:0]?.click()}},true);
