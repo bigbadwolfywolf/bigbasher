@@ -4289,12 +4289,137 @@ cityCarMove=bbCarDrive37;
 
 // V38 — walk-in fictional village homes and final cricket-club mayor rescue.
 const bbHomeResidents=[];
+// V40 village façades: original door and window variants, tiled roofs, and dormer bungalows.
+const bbHouseDoorStyles=[
+ {c:'#986a43',trim:'#62472f',accent:'#cba16a',mode:0},
+ {c:'#49392f',trim:'#302b28',accent:'#806855',mode:1},
+ {c:'#e3dbca',trim:'#c5baa5',accent:'#f2eadc',mode:2},
+ {c:'#536b5f',trim:'#344c43',accent:'#91a49a',mode:3},
+ {c:'#813f38',trim:'#5c302c',accent:'#af6659',mode:4},
+ {c:'#354553',trim:'#243640',accent:'#85939a',mode:5},
+ {c:'#b18b56',trim:'#846039',accent:'#d1b181',mode:6},
+ {c:'#5e483a',trim:'#403129',accent:'#aa9173',mode:7}
+];
+function bbHomeDoorSetup(h){
+ const d=h.bbDoor;d.angle=0;d.open=false;d.style=bbHouseDoorStyles[h.seed%bbHouseDoorStyles.length];
+ d.block=bbGresCollider(d.x,d.z,1.51,2.24,.14,0,'gresHomeDoor')
+}
+bbGresDamageKinds.add('gresHomeDoor');
+function bbHomeDoorBlock(d,wantClosed){
+ const ix=bbGresBlocks.indexOf(d.block);
+ if(wantClosed&&ix<0){bbGresBlocks.push(d.block);return true}
+ if(!wantClosed&&ix>=0){bbGresBlocks.splice(ix,1);return true}return false
+}
+function bbHomeDoorTick(dt){
+ if(!bbGresActive())return;let changed=false;const operators=activeOperators();
+ for(const h of bbGresHouses){const d=h.bbDoor,broken=wallIsBroken(d.block),near=Math.abs(player.x-d.x)<1.9&&Math.abs(player.z-d.z)<2.7&&Math.abs(player.y)<2.25&&!cityRide&&!vehicleOn;
+  const hold=d.open&&Math.abs(player.x-d.x)<2.35&&Math.abs(player.z-d.z)<3.4&&!cityRide&&!vehicleOn;
+  const npcNear=bots.some(b=>b.hp>0&&Math.abs(b.x-d.x)<.9&&Math.abs(b.z-d.z)<1.65);
+  const companionNear=operators.some(b=>b.hp>0&&Math.abs(b.x-d.x)<1.0&&Math.abs(b.z-d.z)<1.8);
+  const want=near||hold||npcNear||companionNear;
+  if(want&&!d.open){d.open=true;if(!broken)changed=bbHomeDoorBlock(d,false)||changed;if(near&&dist(player,d)<2.2)sound(190,'triangle',.11,.023)}
+  if(!want)d.open=false;
+  const target=d.open?Math.PI*.5:0;d.angle+=Math.sign(target-d.angle)*Math.min(Math.abs(target-d.angle),dt*6.5);
+  if(!broken&&!d.open&&d.angle<.04)changed=bbHomeDoorBlock(d,true)||changed;
+  if(broken)changed=bbHomeDoorBlock(d,false)||changed
+ }
+ if(changed)bbGresCarInvalidate()
+}
+function bbHomeDoorReset(){
+ let changed=false;for(const h of bbGresHouses){const d=h.bbDoor;d.angle=0;d.open=false;changed=bbHomeDoorBlock(d,true)||changed}if(changed)bbGresCarInvalidate()
+}
+function bbHomeDoorMesh(h){
+ const d=h.bbDoor;if(wallIsBroken(d.block))return;
+ const angle=d.sg*d.angle,ca=Math.cos(angle),sa=Math.sin(angle),hx=d.x-.755,hz=d.z,style=d.style;
+ const B=(u,y,n,w,hh,dep,c)=>box(hx+u*ca+n*sa,y,hz-u*sa+n*ca,w,hh,dep,c,angle);
+ B(.755,.015,0,1.51,2.22,.125,style.c);
+ // Distinct wooden / painted / ironwork styles; modelled stiles, panels and glazing on both faces.
+ for(const face of [-1,1]){
+  const n=face*.075,F=(u,y,w,hh,c,dep=.035)=>B(u,y,n,w,hh,dep,c);
+  for(const u of [.105,1.405])F(u,.045,.13,2.14,style.trim);
+  F(.755,.045,1.3,.12,style.trim);F(.755,2.08,1.30,.12,style.trim);
+  const m=style.mode;
+  if(m===0||m===4||m===7){
+   for(const y of [.19,1.10])for(const u of [.44,1.07]){
+    F(u,y,.48,.80,style.trim);F(u,y+.073,.35,.66,style.accent);F(u,y+.12,.28,.56,style.c)
+   }
+   if(m===7)for(const y of [.35,.68,1.32,1.65])F(.755,y,1.15,.045,style.accent);
+  }else if(m===1||m===2||m===5){
+   const glass=m===2?'#b5cfcb':m===5?'#355363':'#45636b';
+   F(.755,1.13,1.07,.83,style.trim);F(.755,1.20,.91,.67,glass);
+   for(const u of [.46,.755,1.05])F(u,1.19,.045,.68,style.accent);
+   F(.755,1.52,.94,.045,style.accent);
+   for(const u of [.47,.86]){F(u+.09,1.61,.09,.08,'#c5dddb',.041);F(u+.18,1.53,.07,.07,'#86a6a7',.041)}
+   for(const u of [.46,1.04]){F(u,.22,.47,.77,style.trim);F(u,.29,.35,.63,style.c)}
+  }else if(m===3||m===6){
+   F(.755,1.13,.98,.79,style.trim);F(.755,1.21,.82,.63,'#73949e');
+   for(const u of [.52,.75,.98])F(u,1.20,.05,.66,style.accent);
+   F(.755,1.52,.85,.055,style.accent);
+   for(let k=0;k<5;k++)F(.27+k*.24,.18,.028,.88,style.trim);
+   F(.755,.97,1.20,.09,style.accent)
+  }
+  F(1.30,.99,.11,.21,'#3e413d',.047);B(1.26,1.065,face*.13,.17,.055,.10,m===5?'#bec7c5':'#d1ac59');
+  F(.755,.77,.27,.065,m%2?'#b8b9aa':'#a48957',.045)
+ }
+ for(const y of [.22,1.84])B(.045,y,0,.095,.16,.19,'#41494b');
+}
+function bbHomeWindow(h,X,yy,front,style,ww=1.26,hh=1.0){
+ const sg=h.face===0?1:-1,frame=['#e1ded3','#654936','#d9c2a1','#43584f','#c5b2a0','#66747c'][style%6],pane=['#698d9a','#52747c','#8a9ca0','#627f86','#73949d','#607987'][style%6],trim=['#b9b6a7','#8d6543','#b38d57','#758c6d','#8d4e39','#d4d4c7'][style%6];
+ const B=(x,y,w,he,depth,c,n=.10)=>box(x,y,front+sg*n,w,he,depth,c);
+ const wide=style===5?ww*1.18:ww;
+ B(X,yy,wide+.17,hh+.14,.16,trim,.025);B(X,yy+.07,wide,hh,.14,frame,.09);B(X,yy+.14,wide-.15,hh-.15,.07,pane,.18);
+ for(const x of [X-wide*.45,X+wide*.45])B(x,yy+.12,.07,hh-.11,.055,frame,.235);
+ B(X,yy+.12,wide-.10,.07,.055,frame,.235);B(X,yy+hh-.02,wide-.10,.07,.055,frame,.235);
+ if(style!==2)B(X,yy+.13,.06,hh-.14,.055,frame,.24);
+ B(X,yy+(style===1?.67:.49)*hh,wide-.13,.055,.055,frame,.24);
+ if(style===5){for(const side of [-1,1])B(X+side*wide*.28,yy+.14,.045,hh-.16,.06,frame,.24)}
+ for(const side of [-1,1]){B(X+side*wide*.27,yy+hh*.70,.10,.10,.022,'#c3dadd',.238);B(X+side*wide*.27+.085,yy+hh*.62,.07,.07,.021,'#94b2b9',.238)}
+ B(X,yy-.09,wide+.26,.11,.34,trim,.12);
+ if(style===1||style===3){for(const side of [-1,1]){B(X+side*(wide*.5+.18),yy+.07,.32,hh,.10,style===1?'#745339':'#4a7461',.15);for(let k=0;k<6;k++)B(X+side*(wide*.5+.18),yy+.13+k*hh*.14,.29,.025,.045,frame,.22)}}
+ if(style===2||style===4){B(X,yy+hh+.10,wide+.38,.17,.30,trim,.11);for(const side of [-1,1])B(X+side*(wide/2+.05),yy+hh-.13,.10,.25,.25,trim,.105)}
+ if(yy<2&&(style===1||style===3||style===4)){B(X,yy-.31,wide+.10,.22,.37,'#806143',.19);for(let k=0;k<5;k++){const u=X-wide*.43+k*wide*.215;B(u,yy-.08,.25,.20+(k%3)*.09,.25,['#537842','#779957','#8d494a'][k%3],.23)}}
+}
+function bbHomeRoof(h,col,body){
+ const {x,z,w,d}=h,y=h.h,sg=h.face===0?1:-1,rh=Math.min(1.65,d*.25),half=d/2+.24,wide=w+.42;
+ // Ridge runs along the street-facing side, with shingle rows descending towards front/back.
+ const palette=['#414c53','#62544b','#575d5e','#414951','#78594e'],base=palette[h.seed%palette.length],dark=['#344047','#4e403a','#454b4c','#343d42','#63493f'][h.seed%5],light=['#59656a','#77675a','#707575','#596269','#946c5c'][h.seed%5];
+ for(const side of [-1,1]){
+  const pt=(xx,u,offset=0)=>V(x+xx,y+rh*(1-u)+offset,z+side*half*u);
+  cityFaceQuad(pt(-wide/2,0),pt(wide/2,0),pt(wide/2,1),pt(-wide/2,1),base);
+  const rows=8,cols=Math.ceil(wide/.59);
+  for(let row=0;row<rows;row++){
+   const a=row/rows,b=(row+1)/rows;
+   for(let k=0;k<cols+(row%2);k++){
+    const l=Math.max(-wide/2,-wide/2+(k-(row%2)*.5)*wide/cols+.018),r=Math.min(wide/2,-wide/2+(k+1-(row%2)*.5)*wide/cols-.018);if(r<=l)continue;
+    const tint=(k+row*3+h.seed)%7===0?light:(k*3+row+h.seed)%5===0?dark:base;
+    cityFaceQuad(pt(l,a+.012,.036),pt(r,a+.012,.036),pt(r,b-.012,.042),pt(l,b-.012,.042),tint);
+    cityFaceQuad(pt(l,b-.028,.052),pt(r,b-.028,.052),pt(r,b-.010,.053),pt(l,b-.010,.053),dark);
+   }
+  }
+  box(x,y-.025,z+side*half,wide+.10,.14,.15,'#4b514e');
+ }
+ for(const side of [-1,1]){const X=x+side*w/2;triangle(V(X,y,z-half),V(X,y+rh,z),V(X,y,z+half),rgb(body))}
+ for(let i=0;i<Math.ceil(wide/.52);i++)box(x-wide/2+.25+i*.52,y+rh-.025,z,.50,.13,.33,dark);
+ box(x+w*.32,y+rh*.45,z-.53,.47,1.05,.52,'#946f54');box(x+w*.32,y+rh*.45+1.02,z-.53,.62,.10,.63,'#4a4640');
+ if(h.bbDormer){
+  const dw=w*.59,dp=d*.30,dz=z+sg*(half*.48),bottom=y+rh*.42,top=y+rh+1.03,front=dz+sg*dp/2;
+  box(x,bottom,dz,dw,top-bottom,dp,'#cfcec3');
+  for(let i=0;i<7;i++)box(x,bottom+.11+i*(top-bottom-.20)/7,front+sg*.035,dw,.036,.075,'#9da6a3');
+  box(x,top,dz,dw+.34,.19,dp+.38,dark);
+  box(x,top-.04,front+sg*.12,dw+.42,.11,.15,'#7d8580');
+  for(const k of [-1,1]){
+   const X=x+k*dw*.24,ww=dw*.40,yy=bottom+.28,hh=top-bottom-.51;
+   bbHomeWindow(h,X,yy,front,5,ww,hh)
+  }
+ }
+}
 function bbHomeOpen(h,i){
+ if(h.seed%6===2||h.seed%9===4){h.bbDormer=true;const old=h.h;h.h=2.85;for(const b of h.sides)b[3]=h.h;const roof=bbGresBlocks.find(b=>b[6]==='gresRoof'&&b[0]===h.x&&b[1]===h.z&&Math.abs(b[5]-(old-.04))<.01);if(roof)roof[5]=h.h-.04}
  const sg=h.face===0?1:-1,f=h.z+sg*h.d/2,front=h.sides[sg===1?1:0],ix=bbGresBlocks.indexOf(front);
  if(ix>=0)bbGresBlocks.splice(ix,1);
  const half=0.82,sideW=h.w/2-half,mid=(h.w/2+half)/2;
  const walls=[bbGresCollider(h.x-mid,f,sideW,h.h,.32,0,'gresHouseWall'),bbGresCollider(h.x+mid,f,sideW,h.h,.32,0,'gresHouseWall'),bbGresCollider(h.x,f,half*2,h.h-2.30,.32,2.30,'gresHouseWall')];
- h.sides.splice(h.sides.indexOf(front),1,...walls);h.bbFront=walls;h.bbDoor={x:h.x,z:f,sg,half};
+ h.sides.splice(h.sides.indexOf(front),1,...walls);h.bbFront=walls;h.bbDoor={x:h.x,z:f,sg,half};bbHomeDoorSetup(h);
  h.bbFurniture=[];
  // Keep a clear route through the open 1.64 m doorway and central room.
  const couchX=h.x-h.w/2+.70,tableX=h.x+h.w/2-.85,back=h.z-sg*(h.d/2-1.45);
@@ -4311,17 +4436,15 @@ bbGresHouseMesh=function(h){
  const {x,z,w,d,face,seed}=h,sg=face===0?1:-1,front=z+sg*(d/2+.035);
  const body=['#b16c53','#b08b70','#d9d3c2','#a16d57','#d5c4ad','#b26151','#a99b86'][seed%7],roof=['#424850','#66534a','#5b5e60','#39444b','#786151'][seed%5];
  for(const b of h.sides){const start=vertices.length;box(b[0],b[5]||0,b[1],b[2],b[3],b[4],body);wallCaptureKey(b,start)}
- cityGabledRoof(x,h.h,z,w,d,roof);
+ bbHomeRoof(h,roof,body);
  box(x,.012,z+sg*(d/2+1.7),w+1,.045,3.4,'#79a353');
  box(x,.060,z+sg*(d/2+1.7),1.40,.045,3.4,'#d0c5aa');
- // Visible frame and swung-open wooden door, not a solid facade.
+ // Doorframe; animated solid door is rendered separately.
  for(const s of [-1,1])box(x+s*.80,.02,front,.13,2.30,.23,'#dfd4bc');
  box(x,2.27,front,1.77,.15,.23,'#dfd4bc');
- box(x-.72,.03,front-sg*.62,.10,2.13,1.25,'#4e4034');
- box(x-.65,1.03,front-sg*1.08,.11,.07,.08,'#c8b078');
  for(const k of [-1,1]){
   const start=vertices.length,X=x+k*w*.29;
-  for(const yy of [1.12,2.85]){box(X,yy,front,1.25,1.02,.17,'#dedbd0');box(X,yy+.09,front+sg*.11,1.03,.82,.08,'#668f9b');box(X,yy+.08,front+sg*.17,.055,.85,.035,'#f4f0dd');box(X,yy+.47,front+sg*.17,1.05,.055,.035,'#f4f0dd');if(yy<2)box(X,yy-.11,front+sg*.12,1.36,.11,.32,'#bdb7a6')}
+  for(const yy of (h.bbDormer?[.98]:[1.12,2.85]))bbHomeWindow(h,X,yy,front,(seed+(k>0?2:0)+(yy>2?1:0))%6,Math.min(1.40,w*.235),h.bbDormer?1.20:1.02);
   wallCaptureKey(h.bbFront[k<0?0:1],start);
  }
  box(x,.012,z,w-.34,.045,d-.34,seed%2?'#a98b67':'#9d8770');
@@ -4505,4 +4628,19 @@ bbJoshTick=function(r,dt){
 const bbMayorJoshWelcomePrior=bbJoshWelcome;
 bbJoshWelcome=function(r){if(!r.mayor?.delivered)return bbMayorJoshWelcomePrior(r);if(r.tour?.phase==='offer'){bbJoshTravel(r,0)}};
 
+
+// Automatic door operation runs only in Gresford; closed doors participate in normal collisions.
+const bbHomeDoorsInitPrior=initMission;initMission=function(...args){if(map===bbGresMap)bbHomeDoorReset();return bbHomeDoorsInitPrior(...args)};
+const bbHomeDoorsTickPrior=updateMission;updateMission=function(dt){if(bbGresActive())bbHomeDoorTick(dt);return bbHomeDoorsTickPrior(dt)};
+const bbHomeDoorsDynPrior=dynamicGeometry;dynamicGeometry=function(...args){
+ const base=bbHomeDoorsDynPrior(...args);if(map!==bbGresMap||!player)return base;
+ const old=vertices;vertices=[];try{
+  const meshes=[];let length=base.length;
+  for(const h of bbGresHouses){const d=h.bbDoor;if(dist(player,d)>112||wallIsBroken(d.block))continue;
+   if(d.angle<.001){if(!d.closedMesh){vertices=[];bbHomeDoorMesh(h);d.closedMesh=new Float32Array(vertices)}meshes.push(d.closedMesh);length+=d.closedMesh.length}
+   else{vertices=[];bbHomeDoorMesh(h);const v=new Float32Array(vertices);meshes.push(v);length+=v.length}
+  }
+  if(!meshes.length)return base;const out=new Float32Array(length);out.set(base);let pos=base.length;for(const m of meshes){out.set(m,pos);pos+=m.length}return out
+ }finally{vertices=old}
+};
 })();
