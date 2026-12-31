@@ -1739,7 +1739,10 @@ bbGresCollider(-49,4,16,4,12);
 const bbGresChurch={x:-37,z:-40,w:27,d:13,h:7};
 const bbGresStone='#b69b78',bbGresTrim='#dbc7a6';
 function bbGresWall(x,z,w,h,d,y=0){return bbGresCollider(x,z,w,h,d,y,'gresChurch')}
-bbGresWall(-37,-46.5,27,7,.45);
+// Original second arch entrance on the far side of the stylised church.
+bbGresWall(-49.825,-46.5,1.35,7,.45);
+bbGresWall(-35.475,-46.5,23.95,7,.45);
+bbGresWall(-48.3,-46.5,1.7,4.25,.45,2.75);
 bbGresWall(-49,-33.5,3,7,.45);
 bbGresWall(-33.5,-33.5,21,7,.45);
 bbGresWall(-50.5,-40,.45,7,13);
@@ -1758,6 +1761,74 @@ for(const X of [-46,-39.5,-33,-27.5])for(const s of [-1,1])bbGresCollider(X,-40+
 for(let i=0;i<11;i++){const z=35+i*2.6,x=17+(i-5)*.38,w=24*Math.sqrt(Math.max(.08,1-((i-5)/5.6)**2));bbGresCollider(x,z,w,.8,2.65,0,'gresLake')}
 for(const [x,z] of [[-61,-10],[-63,-22],[-61,-47],[-24,-59],[-17,-56],[0,50],[-7,57],[5,30],[32,60],[41,51],[44,36],[-37,16],[-26,39],[-55,44],[61,-4],[61,24],[40,-17],[3,-24],[27,-55],[-16,-12],[-11,-4],[-18,2],[-58,-28],[-32,-55],[-24,-21],[-52,-18]]){
  bbGresPlants.push({x,z});bbGresCollider(x,z,.62,2.4,.65);
+}
+// A fictional churchyard perimeter, inspired by the sandstone and ironwork reference.
+const bbGresYard={L:-60.5,R:-20.5,F:-12.5,B:-54.5,front:-45.8,side:-50.0};
+const bbGresYardEdges=[];
+function bbGresYardEdge(x,z,X,Z){
+ const dx=X-x,dz=Z-z,len=Math.hypot(dx,dz);if(len<.02)return;
+ bbGresYardEdges.push({x,z,X,Z,len});
+ bbGresCollider((x+X)/2,(z+Z)/2,Math.abs(dx)||.44,2.08,Math.abs(dz)||.44,0,'gresBoundary');
+}
+const bbGY=bbGresYard,bbGateHalf=1.65;
+bbGresYardEdge(bbGY.L,bbGY.F,bbGY.front-bbGateHalf,bbGY.F);
+bbGresYardEdge(bbGY.front+bbGateHalf,bbGY.F,bbGY.R,bbGY.F);
+bbGresYardEdge(bbGY.L,bbGY.B,bbGY.R,bbGY.B);
+bbGresYardEdge(bbGY.L,bbGY.B,bbGY.L,bbGY.F);
+bbGresYardEdge(bbGY.R,bbGY.B,bbGY.R,bbGY.side-bbGateHalf);
+bbGresYardEdge(bbGY.R,bbGY.side+bbGateHalf,bbGY.R,bbGY.F);
+const bbGresYardTrees=[[-58.1,-50.6],[-54.8,-52.2],[-42.0,-52.2],[-31.4,-52.3],[-21.8,-43.3],[-22.7,-33],[-22.9,-15.2],[-55,-16.9],[-58.1,-23.5],[-26.8,-29.3],[-51.8,-34.6],[-43.5,-15.5]];
+for(const [x,z] of bbGresYardTrees)bbGresCollider(x,z,.76,3,.76,0,'gresYardTree');
+// Decorative grave markers in the fictional churchyard, kept away from paths and objectives.
+const bbGresGraves=[];
+for(let i=0;i<4;i++)for(let j=0;j<3;j++)bbGresGraves.push({x:-57.5+i*2.65,z:-31.3+j*2.55,kind:(i+j)%4});
+for(let i=0;i<5;i++)for(let j=0;j<2;j++)bbGresGraves.push({x:-41.5+i*2.75,z:-29.5+j*2.55,kind:(i+2*j)%4});
+for(let i=0;i<4;i++)bbGresGraves.push({x:-41.2+i*3.6,z:-47.95,kind:i%4});
+for(let i=0;i<3;i++)bbGresGraves.push({x:-29.5+i*2.7,z:-16.8,kind:i%4});
+for(const g of bbGresGraves)bbGresCollider(g.x,g.z,.66,.85,.23,0,'gresGrave');
+function bbGresYardPath(x,z,X,Z,w=2.2){
+ const len=Math.hypot(X-x,Z-z),a=Math.atan2(X-x,Z-z);
+ box((x+X)/2,.09,(z+Z)/2,w+.12,.028,len+.18,'#b2aa95',a);
+ box((x+X)/2,.12,(z+Z)/2,w,.023,len+.15,'#cfc4ad',a);
+}
+function bbGresRailLine(x,z,X,Z,base=true){
+ const len=Math.hypot(X-x,Z-z),a=Math.atan2(X-x,Z-z),px=t=>x+(X-x)*t,pz=t=>z+(Z-z)*t;
+ if(base){box(px(.5),0,pz(.5),.46,.63,len,'#77776c',a);box(px(.5),.61,pz(.5),.57,.13,len,'#a19b8d',a);
+  const n=Math.ceil(len/.72);for(let i=0;i<n;i++){const t=(i+.5)/n;box(px(t),.08+(i%2)*.19,pz(t),.48,.19,len/n-.025,['#8f8a7d','#6f7067','#a39c8c','#807d70'][i%4],a)}
+ }
+ const y=base?.72:0, n=Math.ceil(len/.29);
+ for(let i=0;i<=n;i++){const t=i/n,u=px(t),v=pz(t),post=i===0||i===n||i%12===0;
+  box(u,y,v,post?.12:.050,post?1.42:1.27,post?.12:.05,'#22282a',a);
+  box(u,y+(post?1.40:1.25),v,post?.15:.095,.10,post?.15:.095,'#31383a',a);
+  box(u,y+(post?1.50:1.35),v,post?.085:.046,.10,post?.085:.046,'#1c2124',a);
+ }
+ for(const h of [.20,1.06])box(px(.5),y+h,pz(.5),.08,.07,len,'#303639',a);
+}
+function bbGresYardMesh(){
+ for(const e of bbGresYardEdges)bbGresRailLine(e.x,e.z,e.X,e.Z);
+ // Fixed-open double-leaf gates: ornamental iron leaves do not obstruct the player.
+ const g=bbGresYard;
+ for(const s of [-1,1]){
+  const x=g.front+s*bbGateHalf,z=g.side+s*bbGateHalf;
+  box(x,0,g.F,.40,2.24,.48,'#8f8776');box(x,2.24,g.F,.54,.13,.58,'#b5a78f');
+  box(g.R,0,z,.48,2.24,.40,'#8f8776');box(g.R,2.24,z,.58,.13,.54,'#b5a78f');
+  bbGresRailLine(x,g.F+.02,x,g.F-1.37,false);
+  bbGresRailLine(g.R-.02,z,g.R-1.37,z,false);
+ }
+ bbGresYardPath(g.front,g.F+2,g.front,-28.25,2.7);
+ bbGresYardPath(g.R+2,g.side,-48.3,g.side,2.25);
+ bbGresYardPath(-48.3,g.side,-48.3,-46.5,2.25);
+ for(let i=0;i<bbGresYardTrees.length;i++){
+  const [x,z]=bbGresYardTrees[i];if(i%3===0){
+   box(x,0,z,.74,4.3,.74,'#68553d');
+   for(let k=0;k<4;k++){let w=4.8-k*.89;box(x,1.65+k*1.17,z,w,1.5,w*.83,['#294b34','#345d3b','#436944','#567b4c'][k])}
+  }else bbGresTreeMesh(x,z)
+ }
+ for(const {x,z,kind} of bbGresGraves){
+  const c=['#a4a499','#81877f','#b6b0a1','#9e988a'][kind];box(x,.02,z,.83,.09,1.35,'#898b80');
+  if(kind===1){box(x,.1,z,.19,1.15,.23,c);box(x,.8,z,.63,.18,.23,c)}
+  else{box(x,.08,z,.66,.84,.23,c);box(x,.91,z,.49,.14,.24,c);box(x,1.05,z,.28,.10,.23,c);for(let i=0;i<3;i++)box(x,.40+i*.12,z+.125,.31,.026,.02,'#797b72')}
+ }
 }
 function bbGresBox(x,y,z,w,h,d,c,a=0){box(x,y,z,w,h,d,c,a)}
 function bbGresRoadMesh(r){
@@ -1814,7 +1885,7 @@ function bbGresChurchDetail(){
  for(const s of [-1,1]){
   box(-37,7.05,-40+s*6.64,27.3,.28,.52,'#c1aa84');
   for(let i=0;i<14;i++)box(-50+i*2,7.33,-40+s*6.64,.95,.58,.53,bbGresTrim);
-  for(let i=0;i<11;i++)for(let j=0;j<6;j++){const X=-49+i*2.36+(j%2)*.18;box(X,.37+j*1.12,-40+s*6.76,.85,.32,.055,['#b4a088','#c0a581','#aa9474'][(i+j)%3])}
+  for(let i=0;i<11;i++)for(let j=0;j<6;j++){const X=-49+i*2.36+(j%2)*.18;if(s===-1&&Math.abs(X+48.3)<1.4&&j<3)continue;box(X,.37+j*1.12,-40+s*6.76,.85,.32,.055,['#b4a088','#c0a581','#aa9474'][(i+j)%3])}
   // Blue clock face and raised, tiled tower trim.
   const Z=-40+s*3.69;
   roundSegment(V(-54,7.8,Z),V(-54,7.8,Z+s*.18),.83,.83,'#e6d8bd',20);
@@ -1846,7 +1917,7 @@ function bbGresChurchMesh(){
  // Stepped slate roof, stone buttresses, crenellated tower and arched window motifs.
  for(let i=0;i<8;i++)box(-37,7+i*.27,-40,27.6,.29,13.6-i*1.55,i%2?'#555b5b':'#404a4f');
  for(const s of [-1,1]){
-  for(const X of [-48,-40,-32,-25]){box(X,0,-40+s*6.6,.65,4.4,.92,bbGresTrim);box(X,4.1,-40+s*6.6,.92,.27,1.05,'#c3beae')}
+  for(const X of [-48,-40,-32,-25]){if(s===-1&&X===-48)continue;box(X,0,-40+s*6.6,.65,4.4,.92,bbGresTrim);box(X,4.1,-40+s*6.6,.92,.27,1.05,'#c3beae')}
   for(const X of [-40,-33,-26]){bbGresStainedWindow(X,-40+s*6.82,2.25,1.6,3.0,s);bbGresGothic(X,-40+s*6.99,2.1,1.85,3.45,null,s);bbGresStainedWindow(X,-40+s*6.20,2.25,1.5,3.0,-s);bbGresGothic(X,-40+s*6.01,2.1,1.85,3.45,null,-s)}
  }
  for(let i=0;i<4;i++){box(-54+(i%2?3.5:-3.5),0,-40+(i>1?3.7:-3.7),.7,15.9,.75,bbGresTrim)}
@@ -1855,6 +1926,15 @@ function bbGresChurchMesh(){
  // The walk-in entrance is a stylised porch, not a real church floor plan.
  for(let i=0;i<5;i++)box(-45.8,3.6+i*.22,-30.9,5.8-i*1.0,.24,5.3,'#576062');
  box(-45.8,.015,-30.8,4.9,.08,5.2,'#c4bdaa');box(-45.8,3.0,-28.35,4.7,.60,.30,'#b2b09f');
+ // Recessed pointed doorway surrounds and open wooden door leaves.
+ bbGresGothic(-45.8,-28.22,0,2.70,3.05,null,1);
+ bbGresGothic(-45.8,-33.19,0,2.70,3.06,null,1);
+ bbGresGothic(-48.3,-46.80,0,1.84,2.9,null,-1);
+ for(const s of [-1,1]){
+  box(-45.8+s*1.44,0,-28.78,.14,2.48,.91,'#654a35');
+  box(-48.3+s*.89,0,-46.10,.12,2.22,.60,'#654a35');
+  box(-45.8+s*1.36,0,-28.8,.08,2.42,.10,'#a18455');
+ }
  // Nave: timber pews, centre aisle runner, original altar with candle stands, plants and cross.
  box(-36,.13,-40,22,.025,2.15,'#7f3537');
  for(let i=0;i<5;i++)for(const s of [-1,1]){const X=-43+i*3,Z=-40+s*3.65;box(X,.35,Z,.86,.45,2.6,'#795137');box(X-.38,.74,Z,.19,.66,2.6,'#986944');for(const o of [-1,1])box(X,.07,Z+o*1.16,.75,.72,.19,'#6d4935');box(X-.43,.85,Z,.12,.12,2.6,'#bd8b50')}
@@ -1880,9 +1960,7 @@ function bbGresLandscape(){
  box(-45,.035,15,22,.04,7,'#699957');
  for(const p of bbGresPlants)bbGresTreeMesh(p.x,p.z);
  bbGresChurchMesh();
- // Quiet churchyard stones, flowers and low boundary walls. Never use gravestones as targets.
- for(let i=0;i<9;i++){const x=-58+(i%3)*3.5,z=-31+Math.floor(i/3)*2.7;box(x,0,z,.75,.92,.20,'#a5a79a');box(x,.91,z,.54,.15,.21,'#b4b6a8');box(x,.01,z+.7,.85,.10,1.4,'#96998e')}
- for(let i=0;i<13;i++){const x=-57+i*2.2;if(i===5||i===6)continue;box(x,0,-14,2.16,.63,.38,'#9e9d89');box(x,.63,-14,2.2,.12,.48,'#c3bcaa')}
+ bbGresYardMesh();
  for(let i=0;i<16;i++){const x=-48+i*.75,z=-17+(i%2)*.32;box(x,.02,z,.21,.27,.21,'#437c3a');box(x,.28,z,.20,.14,.20,['#e7ba62','#e6d8d3','#b85b66'][i%3])}
  // Benches and wooden rail by the water.
  for(const [x,z] of [[32,41],[29,55],[5,39]]){box(x,.47,z,1.9,.14,.61,'#8b6d48');box(x,.63,z-.31,1.9,.46,.12,'#906c49');for(const s of [-1,1])box(x+s*.7,0,z,.16,.47,.54,'#424e46')}
@@ -1999,10 +2077,11 @@ const bbGresObjectiveBase=objectiveTarget;
 objectiveTarget=function(...args){
  if(!bbGresActive()||!bbGresRun)return bbGresObjectiveBase(...args);
  if(finishResult)return null;const r=bbGresRun,targets=[];
+ const g=bbGresYard;if(player.x<g.L||player.x>g.R||player.z<g.B||player.z>g.F){const gates=[{p:{x:g.front,z:g.F-.7,y:0},name:'CHURCHYARD FRONT GATE'},{p:{x:g.R-.7,z:g.side,y:0},name:'CHURCHYARD SIDE GATE'}];return gates.sort((a,b)=>dist(player,a.p)-dist(player,b.p))[0]}
  if(!r.restored)targets.push({p:bbGresTree,name:r.praying?'PRAYER':'PROTECT THE ANCIENT YEW'});
  if(!r.collected||bots.some(b=>b.gresKind==='church'&&b.hp>0)){
   const inside=player.x>-50.3&&player.x<-23.8&&player.z>-46.3&&player.z<-33.5;
-  if(!inside)targets.push({p:{x:-45.8,z:-33.6,y:0},name:'CHURCH · RECOVER THE BELLS'});
+  if(!inside){const door=player.z<-46.3?{x:-48.3,z:-46.3,y:0}:{x:-45.8,z:-33.6,y:0};targets.push({p:door,name:'CHURCH · RECOVER THE BELLS'})}
   else{if(!r.collected)targets.push({p:bbGresBells,name:'COLLECT BELLS FROM ALTAR'});for(const b of bots)if(b.gresKind==='church'&&b.hp>0)targets.push({p:b,name:b.name})}
  }
  return targets.sort((a,b)=>dist(player,a.p)-dist(player,b.p))[0]||null;
@@ -2405,4 +2484,14 @@ beginExtractionMovie=function(...args){
  return bbRiverMovieBase(...args);
 };
 
+/* v23 — retain an armoured enemy's actual living model when defeated. */
+const bbLivingDefeatPrior=queueDefeatScene;
+queueDefeatScene=function(b,source,location=null,outfit=null,force=null){
+ const armouredHuman=b?.humanEnemy&&b.objectiveBoss&&!b.morfiaBoss&&!b.tribeBoss&&!b.tribeGoldGuard&&!b.cityCombatVehicle;
+ const alien=b?.hunter||b?.giantHunter||b?.cityStealthBoss;
+ // With no human outfit, all defeat renderers call robotModel, which draws the same
+ // helmet/armour and (for armoured humans) the original soldier body and minigun.
+ if(armouredHuman||alien){return bbLivingDefeatPrior(b,source,location,null,force||(armouredHuman?'collapse':null))}
+ return bbLivingDefeatPrior(b,source,location,outfit,force);
+};
 })();
