@@ -1870,9 +1870,47 @@ function bbGresStainedWindow(x,z,y,w,h,side=1){
  for(let row=0;row<3;row++)for(let col=0;col<3;col++)box(x+(col-1)*w*.29,y+.23+row*(h-.45)/3,z+side*.20,w*.24,(h-.45)/3-.04,.07,['#7babcc','#e6bb5c','#8b5269','#6d9b75'][(row+col*2)%4]);
  box(x,y+h,z,w*.72,.35,.22,'#b3b3a5');box(x,y+h+.35,z,w*.38,.25,.24,'#cbc7b5');
 }
-function bbGresBell(x,y,z){
- for(let j=0;j<5;j++)box(x,y+j*.22,z,1.05-j*.14,.23,1.05-j*.14,['#bd8c40','#d3a858','#b58436','#d9ad60','#9b7136'][j]);
- box(x,y-.19,z,.25,.24,.25,'#61543c');
+// v26 — a hollow, flared metal church bell with a real clapper and timber mounting frame.
+function bbGresBell(x,y,z,scale=1){
+ const N=20,outer=[[0,.52],[.065,.53],[.13,.48],[.21,.40],[.37,.325],[.60,.286],[.79,.28],[.91,.23],[.99,.155],[1.035,.12]],
+ inner=[[0,.465],[.075,.455],[.15,.405],[.24,.344],[.39,.27],[.60,.23],[.78,.222],[.89,.18],[.93,.10]];
+ const at=(r,t,h)=>V(x+Math.sin(t)*r*scale,y+h*scale,z+Math.cos(t)*r*scale);
+ function surface(profile,inside=false){
+  for(let i=0;i<N;i++){
+   const a=i*Math.PI*2/N,b=(i+1)*Math.PI*2/N;
+   const base=inside?'#363d3e':'#87908f',col=shade(rgb(base),(inside?.72:.88)+Math.cos(a+.7)*.11+Math.sin(i*2.8)*.035);
+   for(let j=0;j<profile.length-1;j++){const [h,r]=profile[j],[H,R]=profile[j+1],p=at(r,a,h),q=at(r,b,h),s=at(R,b,H),t=at(R,a,H);
+    if(inside){triangle(p,s,q,col);triangle(p,t,s,col)}else{triangle(p,q,s,col);triangle(p,s,t,col)}
+   }
+  }
+ }
+ surface(outer);surface(inner,true);
+ // Join the lip to the inner surface, leaving the mouth itself open.
+ for(let i=0;i<N;i++){const a=i*2*Math.PI/N,b=(i+1)*2*Math.PI/N,p=at(.52,a,0),q=at(.52,b,0),r=at(.465,b,0),t=at(.465,a,0);triangle(p,r,q,rgb('#525b5c'));triangle(p,t,r,rgb('#525b5c'))}
+ // Raised moulding bands, forged crown, hanging ironwork and free-hanging clapper.
+ for(const [h,R] of [[.084,.525],[.45,.316],[.76,.291]])for(let i=0;i<N;i++){const a=i*2*Math.PI/N,b=(i+1)*2*Math.PI/N,p=at(R,a,h),q=at(R,b,h),r=at(R,b,h+.026),t=at(R,a,h+.026);triangle(p,q,r,rgb('#a2abaa'));triangle(p,r,t,rgb('#a2abaa'))}
+ roundSegment(V(x,y+1.02*scale,z),V(x,y+1.14*scale,z),.12*scale,.10*scale,'#4a5354',10);
+ box(x,y+1.13*scale,z,.12*scale,.13*scale,.13*scale,'#444c4e');
+ roundSegment(V(x,y+.82*scale,z),V(x,y-.08*scale,z),.031*scale,.048*scale,'#687274',9);
+ roundSegment(V(x,y-.08*scale,z),V(x,y-.16*scale,z),.047*scale,.092*scale,'#5c6667',10);
+ roundSegment(V(x,y-.16*scale,z),V(x,y-.24*scale,z),.092*scale,.038*scale,'#697475',10);
+}
+function bbGresBellRack(){
+ // Open oak frame on the altar: no shelf below the hanging mouths.
+ for(const s of [-1,1]){
+  const z=-40+s*1.96;box(-24.55,1.18,z,.18,1.98,.18,'#665043');
+  box(-24.55,1.18,z,.39,.10,.36,'#826448');
+  box(-24.55,2.97,z,.23,.16,.27,'#514137');
+  for(const y of [1.25,2.87])box(-24.66,y,z,.045,.11,.25,'#4b5251');
+ }
+ box(-24.55,3.03,-40,.25,.22,4.16,'#6d523b');box(-24.55,3.25,-40,.31,.075,4.23,'#8a6b4e');
+}
+let bbGresBellMeshCache=null;
+function bbGresHangingBells(){
+ if(!bbGresBellMeshCache){const prev=vertices;vertices=[];try{for(const [z,s] of [[-41.24,.94],[-40,1.12],[-38.79,.90]]){
+  const y=3.03-1.26*s;bbGresBell(-24.55,y,z,s);box(-24.55,3.00,z,.21,.055,.24,'#50595a');
+ }bbGresBellMeshCache=new Float32Array(vertices)}finally{vertices=prev}}
+ for(const v of bbGresBellMeshCache)vertices.push(v);
 }
 function bbGresGothic(x,z,y,w,h,fill,side=1){
  const rim='#d8c3a1',d=.14,top=y+h,w2=w/2;
@@ -1942,7 +1980,8 @@ function bbGresChurchMesh(){
  box(-24.5,.4,-40,1.1,.65,6.0,'#a28c75');box(-24.5,1.05,-40,1.35,.13,6.45,'#e9e1ce');
  box(-24.78,.78,-40,.11,.76,2.8,'#a06d3f');
  box(-23.76,1.52,-40,.18,2.55,.20,'#d8ad58');box(-23.78,3.03,-40,.19,.19,1.65,'#d8ad58');
- for(const s of [-1,1]){box(-24.5,1.18,-40+s*1.7,.15,.42,.15,'#f1e8cc');box(-24.5,1.60,-40+s*1.7,.085,.14,.085,'#ffce68');box(-24.9,.15,-40+s*4.7,.7,.68,.7,'#a56e4c');box(-24.9,.82,-40+s*4.7,.9,1.1,.9,'#497d42')}
+ bbGresBellRack();
+ for(const s of [-1,1]){box(-24.5,1.18,-40+s*2.48,.15,.42,.15,'#f1e8cc');box(-24.5,1.60,-40+s*2.48,.085,.14,.085,'#ffce68');box(-24.9,.15,-40+s*4.7,.7,.68,.7,'#a56e4c');box(-24.9,.82,-40+s*4.7,.9,1.1,.9,'#497d42')}
  box(-24.45,1.22,-40,.52,.08,.72,'#563e2e');box(-24.45,1.30,-40,.48,.045,.67,'#e9dfc8');
  bbGresChurchDetail();
  bbJoshExhibits();
@@ -2251,7 +2290,7 @@ dynamicGeometry=function(...args){
  const previous=vertices;vertices=[];
  try{const r=bbGresRun;bbGresTreeMesh(bbGresTree.x,bbGresTree.z,true);
   if(r?.restored)bbGresFenceMesh();
-  if(!r?.collected||r?.tour)for(const z of [-41.15,-40,-38.85]){bbGresBell(-24.50,1.21,z);box(-24.5,2.31,z,.27,.17,.27,'#9b7136')}
+  if(!r?.collected||r?.tour)bbGresHangingBells();
   for(const b of bots)if(b.hp>0&&b.gresTool)bbGresLoggerTool(b);
   for(const p of r?.dust||[]){const s=p.size*(1+p.age*1.1);box(p.x+p.vx*p.age,p.y+p.age*.4,p.z+p.vz*p.age,s,s,s,'#c6a677')}
   const out=new Float32Array(base.length+vertices.length);out.set(base);out.set(vertices,base.length);return out;
@@ -2720,13 +2759,23 @@ function bbJoshDefend(r,dt){
  bbJoshStep(a,a.path,dt,2.65);
 }
 function bbJoshBegin(r){
- if(r.tour)return;const a=r.josh|| (bbJoshSpawn(r),r.josh);
- a.brawlPose=false;a.strikeT=0;const goal=bbJoshNearby(player,player.yaw);r.tour={phase:'approach',index:-1,elapsed:0,goal,path:bbJoshPath(a,goal),epoch:matchElapsed};stopInput();announce('MISSION COMPLETE · JOSH HAS SOMETHING TO ASK');
+ if(r.tour)return;const a=r.josh||(bbJoshSpawn(r),r.josh);
+ // Immediate post-rescue establishing shot: Josh is visible inside the open porch.
+ Object.assign(player,{x:-45.8,z:-24.95,y:0,vy:0,crouched:false,pitch:0,yaw:Math.PI});
+ Object.assign(a,{x:-45.8,z:-31.8,y:0,yaw:0,walk:0,moving:false,brawlPose:false,strikeT:0});
+ r.tour={phase:'offer',index:-1,elapsed:0,epoch:matchElapsed};stopInput();bbJoshOffer(r);
 }
 function bbJoshOffer(r){
  const a=r.josh;bbJoshFace(a,player);bbJoshAim(a);player.pitch=0;r.tour.phase='offer';
  bbJoshModal('Would you like a tour?','You’ve saved the yew and bells! I can show you round All Saints’ Church and tell you a little about its history.','MISSION COMPLETE · OPTIONAL TOUR',true);
- bbJoshButton('Yes, show me around',()=>bbJoshTravel(r,0));bbJoshButton('No, finish mission',()=>bbJoshFinish(r));
+ bbJoshButton('Yes, show me around',()=>bbJoshWelcome(r));bbJoshButton('No, finish mission',()=>bbJoshFinish(r));
+}
+function bbJoshWelcome(r){
+ const t=r.tour;if(!t||t.phase!=='offer')return;
+ bbJoshClearPanel();bbJoshSpeechStop();paused=false;stopInput();
+ t.phase='welcome';t.elapsed=0;t.goal={x:-45.8,z:-27.0,y:0};t.path=[t.goal];
+ r.josh.moving=true;r.josh.yaw=0;player.yaw=Math.PI;player.pitch=0;
+ announce('JOSH PAGE · FOLLOW ME!');
 }
 function bbJoshTravel(r,index){
  if(index>=bbJoshStops.length){bbJoshFinish(r);return}
@@ -2744,9 +2793,9 @@ function bbJoshFinish(r){
 }
 function bbJoshTick(r,dt){
  const t=r.tour,a=r.josh;if(!t)return false;stopInput();t.elapsed+=dt;
- if(t.phase==='approach'){
-  const done=bbJoshStep(a,t.path,dt,4.5);
-  if(done||t.elapsed>12){if(!done){Object.assign(a,t.goal)}bbJoshOffer(r)}return true
+ if(t.phase==='welcome'){
+  const done=bbJoshStep(a,t.path,dt,4.8);bbJoshAim({...a,y:1.6});
+  if(done||t.elapsed>1.65){if(!done)Object.assign(a,t.goal);bbJoshFace(a,player);bbJoshTravel(r,0)}return true
  }
  if(t.phase==='travel'){
   const s=bbJoshStops[t.index],gd=bbJoshStep(a,t.guidePath,dt,5.8),pd=bbJoshStep(player,t.path,dt,5.0);
@@ -2776,5 +2825,5 @@ const bbJoshObjPrior=objectiveTarget;
 objectiveTarget=function(...args){const t=bbGresActive()&&bbGresRun?.tour;if(t)return t.phase==='travel'?{p:bbJoshStops[t.index].p,name:bbJoshStops[t.index].title}:null;return bbJoshObjPrior(...args)};
 const bbJoshLobbyPrior=lobby;
 lobby=function(...args){bbJoshClearPanel();bbJoshSpeechStop();bbJoshBadge.hidden=true;return bbJoshLobbyPrior(...args)};
-window.addEventListener('keydown',e=>{const r=bbGresRun,t=bbGresActive()&&r?.tour;if(!t)return;const k=e.key.toLowerCase();if(!['escape','enter','y','n'].includes(k))return;e.preventDefault();e.stopImmediatePropagation();if(e.repeat)return;if(k==='escape'||k==='n'){bbJoshFinish(r);return}if(t.phase==='offer')bbJoshTravel(r,0);else if(t.phase==='stop')bbJoshTravel(r,t.index+1)},true);
+window.addEventListener('keydown',e=>{const r=bbGresRun,t=bbGresActive()&&r?.tour;if(!t)return;const k=e.key.toLowerCase();if(!['escape','enter','y','n'].includes(k))return;e.preventDefault();e.stopImmediatePropagation();if(e.repeat)return;if(k==='escape'||k==='n'){bbJoshFinish(r);return}if(t.phase==='offer')bbJoshWelcome(r);else if(t.phase==='stop')bbJoshTravel(r,t.index+1)},true);
 })();
