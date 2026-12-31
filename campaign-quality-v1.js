@@ -631,8 +631,8 @@ morfiaFactorySet=function(){
 const physicsBeforeDrums=cityPhysicsBounds;
 cityPhysicsBounds=function(x0,z0,x1,z1){
  const source=physicsBeforeDrums(x0,z0,x1,z1);if(map!==JUNGLE_MAP||!morfiaMode())return source;
- const out=[];for(const b of source){if(rearWall(b)){if(!wallIsBroken(b))for(const t of wallTiles(b))if(overlapsBounds(t,x0,z0,x1,z1))out.push(t)}else out.push(b)}
- for(const b of morfiaDrums())if(overlapsBounds(b,x0,z0,x1,z1))out.push(b);return out;
+ const out=[];for(const b of source){if(rearWall(b)){if(!wallIsBroken(b))for(const t of wallTiles(b))if(!wallIsBroken(t)&&overlapsBounds(t,x0,z0,x1,z1))out.push(t)}else out.push(b)}
+ for(const b of morfiaDrums())if(!wallIsBroken(b)&&overlapsBounds(b,x0,z0,x1,z1))out.push(b);return out;
 };
 function nearBlock(p,b,r=.05){const y=b[5]||0;return Math.abs(p.x-b[0])<=b[2]/2+r&&Math.abs(p.z-b[1])<=b[4]/2+r&&p.y>=y-r&&p.y<=y+b[3]+r}
 const surfaceBeforeDrums=surfaceAt;
@@ -655,7 +655,7 @@ function explodeDrum(b){
 const impactBeforeDrums=weaponImpact;
 weaponImpact=function(p,source,hit=false,location=null){
  const b=location?.wallBlock;if(!hit&&b?.bbDrum&&!wallIsBroken(b)){
- const count=(wallDamage.get(b)?.hits||0)+1;if(count>=3)explodeDrum(b);else wallDamage.set(b,{hits:count,visualHits:0,breached:false,arena:map});
+ const count=(wallDamage.get(b)?.hits||0)+1;if(count>=1)explodeDrum(b);else wallDamage.set(b,{hits:count,visualHits:0,breached:false,arena:map});
  }
  return impactBeforeDrums(p,source,hit,location);
 };
@@ -926,5 +926,67 @@ dynamicGeometry=function(){
 };
 const evacHUDbeforeHide=evacHUD;
 evacHUD=function(){evacHUDbeforeHide();if(map===JUNGLE_MAP)$('evacCall').hidden=true};
+
+
+/* Explosive office drums: forest camp barrels and persistent decorative fires. */
+const officeDrums=[],oldOfficeDrumSpots=[];
+for(const camp of TRIBE_CAMPS.slice(0,2)){
+ for(let i=0;i<8;i++){
+  oldOfficeDrumSpots.push({x:camp.x-camp.w*.40+(i%4)*1.25,z:camp.z-camp.d*.31+Math.floor(i/4)*1.5});
+  const x=camp.x+(i<4?-camp.w*.40+i*1.18:3.60+(i-4)*1.14),z=camp.z-camp.d/2+.88;
+  const b=[x,z,.88,1.16,.88,.12,'hqMorfiaDrum'];b.bbDrum=true;b.color=i%2?'#476f7a':'#5a6559';officeDrums.push(b);
+ }
+}
+function ensureOfficeTiles(){
+ if(!tribeMode())return;
+ for(const camp of TRIBE_CAMPS.slice(0,2)){
+  const b=storyBlocks.find(o=>o[6]==='hqWall'&&Math.abs(o[0]-camp.x)<.04&&Math.abs(o[1]-(camp.z-camp.d/2))<.04&&Math.abs(o[2]-camp.w)<.04);
+  if(!b)continue;
+  const n=Math.ceil(b[2]/2.8),w=b[2]/n,tiles=[];
+  for(let k=0;k<n;k++)for(const [y,h] of [[0,2.5],[2.5,b[3]-2.5]]){const t=[b[0]-b[2]/2+(k+.5)*w,b[1],w,h,b[4],y,b[6]];t.bbMorfiaWall=true;tiles.push(t)}
+  for(const list of [storyBlocks,hqBlocks,jungleBlocks]){const i=list.indexOf(b);if(i>=0)list.splice(i,1,...tiles)}
+ }
+}
+const officeGeometryBefore=jungleHQGeometry;
+jungleHQGeometry=function(){ensureOfficeTiles();return officeGeometryBefore()};
+const officeDrawBefore=tribeWorldDetails;
+tribeWorldDetails=function(){
+ const oldTube=roundSegment,oldBox=box;
+ const matches=(x,z)=>oldOfficeDrumSpots.some(p=>Math.abs(x-p.x)<.01&&Math.abs(z-p.z)<.01);
+ roundSegment=function(a,b,ra,rb,...args){if(Math.abs(a.y-.12)<.01&&Math.abs(b.y-1.25)<.01&&Math.abs(ra-.47)<.01&&matches(a.x,a.z))return;return oldTube(a,b,ra,rb,...args)};
+ box=function(x,y,z,w,h,d,...args){if(Math.abs(y-1.2)<.01&&Math.abs(w-.86)<.01&&matches(x,z))return;return oldBox(x,y,z,w,h,d,...args)};
+ try{officeDrawBefore()}finally{roundSegment=oldTube;box=oldBox}
+ for(const b of officeDrums){const [x,z,w,h,d,y]=b,start=vertices.length;roundSegment(V(x,y,z),V(x,y+h,z),.41,.41,b.color,12);for(const v of [.04,.40,1.08])roundSegment(V(x,y+v,z),V(x,y+v+.065,z),.445,.445,'#849391',12);wallCaptureKey(b,start)}
+};
+const officePhysicsBefore=cityPhysicsBounds;
+cityPhysicsBounds=function(x0,z0,x1,z1){
+ const base=officePhysicsBefore(x0,z0,x1,z1);if(map!==JUNGLE_MAP||!tribeMode())return base;
+ return [...base,...officeDrums.filter(b=>!wallIsBroken(b)&&overlapsBounds(b,x0,z0,x1,z1))].filter(b=>!b.bbMorfiaWall||!wallIsBroken(b));
+};
+const officeSurfaceBefore=surfaceAt;
+surfaceAt=function(p,d=null){
+ if(map===JUNGLE_MAP&&tribeMode())for(const b of cityPhysicsNear(p.x,p.z,.15)){if((b.bbDrum||b.bbMorfiaWall)&&!wallIsBroken(b)&&nearBlock(p,b,.075))return {zone:'wall',normal:d?mul(d,-1):V(0,0,1),surfaceKind:b[6],wallBlock:b}}
+ return officeSurfaceBefore(p,d);
+};
+const barrelFires=[];
+const initBeforeBarrelFire=initMission;
+initMission=function(...args){barrelFires.length=0;return initBeforeBarrelFire(...args)};
+const explodeBeforeBarrelFire=explodeDrum;
+explodeDrum=function(b){const was=wallIsBroken(b);const out=explodeBeforeBarrelFire(b);if(!was&&wallIsBroken(b))barrelFires.push({x:b[0],y:b[5]||0,z:b[1],seed:Math.random()*6.28});return out};
+const fireMeshBeforeBarrels=dynamicGeometry;
+dynamicGeometry=function(){
+ const original=fireMeshBeforeBarrels();
+ if(mode!=='play'||map!==JUNGLE_MAP||!barrelFires.length||insertionActive()||extractionMovie())return original;
+ const prior=vertices;vertices=[];
+ try{
+  for(const a of barrelFires){if(dist(a,player)>70)continue;
+   // Arcade flames, darkened base, and rising smoke persist until mission restart.
+   box(a.x,a.y+.015,a.z,1.12,.04,1.12,'#4b3b31');
+   for(let i=0;i<5;i++){const phase=matchElapsed*5+a.seed+i*1.34,x=a.x+Math.sin(i*2.4)*.30,z=a.z+Math.cos(i*2.4)*.30,h=.55+.45*(.5+.5*Math.sin(phase)),col=i%2?'#ff972f':'#e95c25';roundSegment(V(x,a.y+.06,z),V(x+Math.sin(phase)*.12,a.y+h,z+Math.cos(phase)*.10),.18,.012,col,5);roundSegment(V(x,a.y+.06,z),V(x,a.y+h*.58,z),.105,.01,'#ffe18b',5)}
+   for(let i=0;i<5;i++){const u=(matchElapsed*.28+i*.20+a.seed*.05)%1,r=.16+u*.28,x=a.x+Math.sin(a.seed+i)*u*.35,z=a.z+Math.cos(a.seed+i)*u*.30;box(x,a.y+.7+u*2.2,z,r,.18+r*.45,r,['#524c45','#65605a','#78716b'][i%3],u*.8)}
+  }
+  const merged=new Float32Array(original.length+vertices.length);merged.set(original);merged.set(vertices,original.length);return merged;
+ }finally{vertices=prior}
+};
 
 })();
