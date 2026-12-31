@@ -3373,7 +3373,7 @@ const bbGresVehicleDynPrior=dynamicGeometry;
 dynamicGeometry=function(...args){
  const base=bbGresVehicleDynPrior(...args);if(map!==bbGresMap)return base;const prev=vertices;vertices=[];try{
  for(const a of bbGresCarList){const d=dist(a,player);if(d>65||a===cityRide?.car&&cityRide.stage==='drive')continue;cityCarVariant(a,a.destroyed?'#3e4143':a.color,!lite()&&d<35);if(a.destroyed){const q=CITY_CAR_TYPES[a.type];local(a,0,q.h*.58,q.d*.31,q.w*.76,.04,q.d*.27,'#202326')}}
- for(const a of bbGresGardenDogs){if(dist(a,player)>42)continue;const t=matchElapsed*.52+a.phase,p={...a,x:a.home.x+Math.cos(t)*.42,z:a.home.z+Math.sin(t)*.34,yaw:t+Math.PI*.5};cityLittleDog(p,matchElapsed*3)}
+ for(const a of bbGresGardenDogs){if(dist(a,player)>42)continue;const t=matchElapsed*.52+a.phase,down=a.bbDownUntil>matchElapsed,p=down?{...a,...a.bbDownPoint}:{...a,x:a.home.x+Math.cos(t)*.42,z:a.home.z+Math.sin(t)*.34,yaw:t+Math.PI*.5},start=vertices.length;cityLittleDog(p,down?0:matchElapsed*3);if(down)cityFlattenActor(start,p,.4)}
  const out=new Float32Array(base.length+vertices.length);out.set(base);out.set(vertices,base.length);return out
  }finally{vertices=prev}
 };
@@ -3497,7 +3497,7 @@ function bbCarObstacleHeight(a,x,z,yaw,allowPush=false){
  const q=CITY_CAR_TYPES[a.type],ground=bbCarGround(x,z),c=Math.abs(Math.cos(yaw)),s=Math.abs(Math.sin(yaw)),r=Math.max(q.w/2*c+q.d/2*s,q.w/2*s+q.d/2*c)+.15;
  if(Math.abs(x)+r>LIMIT-1||Math.abs(z)+r>LIMIT-1)return null;
  const cars=bbCarActors(),near=cars.filter(b=>b!==a&&Math.abs(b.x-x)<7&&Math.abs(b.z-z)<7);
- for(const b of near)if(bbCarOverlap(a,x,z,yaw,bbCarBounds(b))&&!bbCarPush(a,b,x,z,yaw))return null;
+ for(const b of near)if(bbCarOverlap(a,x,z,yaw,bbCarBounds(b))&&(!allowPush||!bbCarPush(a,b,x,z,yaw)))return null;
  let lift=ground;
  for(const b of cityPhysicsNear(x,z,r)){if(b===a.block||near.some(v=>v.block===b)||wallIsBroken(b)||!bbCarOverlap(a,x,z,yaw,b))continue;const base=b[5]||0,top=base+b[3];
   if(base>=ground+q.h+.12||top<=ground+.08)continue;
@@ -3509,17 +3509,54 @@ function bbCarObstacleHeight(a,x,z,yaw,allowPush=false){
  }
  return lift
 }
+let bbDriveCollision=null;
 cityCarClear=function(a,x,z,yaw){
  if(!bbCarDriveWorld()||!cityRide||cityRide.car!==a||cityRide.stage!=='drive')return bbCarSolidPrior(a,x,z,yaw);
- return bbCarObstacleHeight(a,x,z,yaw,true)!==null
+ const ok=bbCarObstacleHeight(a,x,z,yaw,true)!==null;
+ if(!ok){const dx=x-a.x,dz=z-a.z,len=Math.hypot(dx,dz);if(len>.006)bbDriveCollision={dx:dx/len,dz:dz/len}}
+ return ok
 };
+function bbCarRebound(a,r,hit){
+ const dx=hit?.dx??Math.sin(a.yaw),dz=hit?.dz??Math.cos(a.yaw),x0=a.x,z0=a.z;
+ // Bounce back from contact first; if wedged, try progressively wider angled escapes.
+ let found=null;
+ for(const n of [2,2.35,3,4,5,6,8,10,13]){for(const t of [0,.4,-.4,.8,-.8,1.2,-1.2,1.57,-1.57,2.35,-2.35,Math.PI]){
+  const x=x0+(-dx*Math.cos(t)-dz*Math.sin(t))*n,z=z0+(-dz*Math.cos(t)+dx*Math.sin(t))*n,h=bbCarObstacleHeight(a,x,z,a.yaw,false);
+  if(h!==null){found={x,z,y:h};break}
+ }if(found)break}
+ if(!found&&a.bbDriveSafe){const p=a.bbDriveSafe,h=bbCarObstacleHeight(a,p.x,p.z,a.yaw,false);if(h!==null)found={x:p.x,z:p.z,y:h}}
+ if(!found){const p=map===bbGresMap?bbGresStart:CITY_START;for(let radius=0;radius<=18&&!found;radius+=2)for(let i=0;i<16;i++){const x=p.x+Math.cos(i*Math.PI/8)*radius,z=p.z+Math.sin(i*Math.PI/8)*radius,h=bbCarObstacleHeight(a,x,z,a.yaw,false);if(h!==null){found={x,z,y:h};break}}}
+ if(!found)return false;
+ Object.assign(a,{x:found.x,z:found.z,y:found.y+.025});Object.assign(player,{x:found.x,z:found.z,y:found.y,vy:0});a.bbDriveSafe={x:a.x,z:a.z};r.speed=0;r.bbBounce=.33;shake=Math.max(shake,.15);sound(82,'triangle',.17,.05);return true
+}
+function bbCarImpactActors(a,start,speed){
+ if(!start||Math.abs(speed)<2.5||dist(a,start)<.025)return;
+ const q=CITY_CAR_TYPES[a.type],dx=a.x-start.x,dz=a.z-start.z,len=Math.hypot(dx,dz),ux=dx/len,uz=dz/len;
+ const intersects=p=>{
+  if(Math.abs((p.y||0)-a.y)>1.6)return false;
+  const px=p.x-start.x,pz=p.z-start.z,t=px*ux+pz*uz,side=Math.abs(px*uz-pz*ux);
+  return t>=-q.d*.32&&t<=len+q.d*.49&&side<=q.w/2+.42
+ };
+ for(const b of bots){if(b.hp<=0||b.operator||b.ally||!intersects(b)||matchElapsed-(b.bbCarHitAt??-99)<.8)continue;b.bbCarHitAt=matchElapsed;hitBot(b,Math.min(180,48+Math.abs(speed)*8),false,false,'car-impact');if(b.hp>0){b.freeze=Math.max(b.freeze||0,.5);b.flash=.12}}
+ if(map===CITY_MAP){for(const b of [...(jobRun?.wildlife||[]),...(jobRun?.cityDogs||[])]){if(b.gone||b.downAt!=null)continue;const p=cityActorPose(b);if(intersects(p))hitWildlife(b)}}
+ else for(const b of bbGresGardenDogs){if(b.bbDownUntil>matchElapsed)continue;const t=matchElapsed*.52+b.phase,p={x:b.home.x+Math.cos(t)*.42,z:b.home.z+Math.sin(t)*.34,y:b.y};if(intersects(p)){b.bbDownUntil=matchElapsed+4;b.bbDownPoint={...p,yaw:t+Math.PI*.5}}}
+}
 const bbCarRidePrior=cityCarMove;
 cityCarMove=function(dt,mx,mz){
  if(!bbCarDriveWorld())return bbCarRidePrior(dt,mx,mz);
+ const before=cityRide?.stage==='drive'?{x:cityRide.car.x,z:cityRide.car.z,y:cityRide.car.y}:null,oldSpeed=cityRide?.speed||0;
+ bbDriveCollision=null;
+ if(cityRide?.stage==='drive'){
+  const r=cityRide,a=r.car;r.bbBounce=Math.max(0,(r.bbBounce||0)-dt);
+  // Recover immediately if a car was parked or turned into a collision volume.
+  if(bbCarObstacleHeight(a,a.x,a.z,a.yaw,true)===null){bbCarRebound(a,r,bbDriveCollision);return true}
+ }
  const ret=bbCarRidePrior(dt,mx,mz);
  if(ret&&cityRide?.stage==='drive'){
-  const a=cityRide.car,base=bbCarGround(a.x,a.z),surface=bbCarObstacleHeight(a,a.x,a.z,a.yaw,true),height=surface===null?base:surface;
-  a.y=height+.025;player.y=height;
+  const r=cityRide,a=r.car,base=bbCarGround(a.x,a.z),surface=bbCarObstacleHeight(a,a.x,a.z,a.yaw,false),height=surface===null?base:surface;
+  a.y=height+.025;player.y=height;bbCarImpactActors(a,before,Math.max(Math.abs(oldSpeed),Math.abs(r.speed)));
+  if(surface!==null)a.bbDriveSafe={x:a.x,z:a.z};
+  if((bbDriveCollision||surface===null)&&(!r.bbBounce||surface===null))bbCarRebound(a,r,bbDriveCollision);
  }
  return ret
 };
@@ -3633,4 +3670,96 @@ update=function(dt){
 const bbWCEyePrior=eye;eye=function(){return bbWCUse?.kind==='poo'?V(player.x,player.y+1.05,player.z):bbWCEyePrior()};
 const bbWCViewPrior=firstPersonStrikeGeometry;
 firstPersonStrikeGeometry=function(...args){if(!bbWCUse)return bbWCViewPrior(...args);vertices=[];if(bbWCUse.kind==='poo')for(const k of [-1,1]){box(k*.20,-.72,.50,.25,.24,.49,'#33424b');box(k*.20,-.80,.78,.21,.15,.27,'#242d34')}return new Float32Array(vertices)};
+
+// V34 — post-mission, non-combat Racecourse heritage tour.
+const bbRaceTourStops=[
+ {title:'The Racecourse and the birth of Wrexham AFC',club:true,offset:[0,0],look:[0,-25,3],copy:'Y Cae Ras was used for cricket and horse racing before Wrexham Football Club was founded at the Turf Tavern on 4 October 1864. Its first football match, against the Prince of Wales Fire Brigade on 22 October, ended in a 2–1 defeat. Wales played its first home international here in 1877, making the ground a remarkable part of international football history.'},
+ {title:'The first Welsh Cup · 1878',club:true,photo:'cup1878',alt:'Wrexham’s 1878 Welsh Cup winning team',offset:[-8,-7],look:[-25,0,3],copy:'In the first Welsh Cup final, Wrexham defeated Druids 1–0, with James Davies scoring the winner. The team in this photograph won the inaugural competition in 1878. Wrexham later won the Welsh Cup a record 23 times.'},
+ {title:'The Kop · 2007',photo:'kop2007',alt:'The old Kop as seen from the Macron Stand in 2007',offset:[-12,-16],look:[0,-30,5],copy:'The old Kop was a large standing terrace, also called the Town End or Crispin Lane End. Its 1952 concrete terracing eventually held about 5,000. The Racecourse’s record crowd of 34,445 watched Wrexham play Manchester United in the FA Cup in 1957. The old terrace closed in 2008 and was demolished in 2023.'},
+ {title:'The new Kop · construction in 2026',photo:'kop2026',alt:'New Kop under construction in 2026',offset:[2,-17],look:[0,-30,5],copy:'The replacement Kop is a major redevelopment of the home end. Construction began in December 2025; the 2026 photograph shows the structure taking shape. Revised proposals submitted in July 2025 aimed to increase the new stand’s capacity to 7,750, providing more seating and facilities. The picture records construction, not the finished stand.'},
+ {title:'Wrexham Lager Stand',photo:'lager',alt:'Wrexham Lager Stand overlooking the pitch',offset:[16,-10],look:[30,0,5],copy:'This stand opened in 1972 as Wrexham prepared for European football. It provided dressing rooms, offices and entertainment facilities, and is associated with the Centenary Club. The supplied history lists its capacity as 4,200. It is named after the local Wrexham Lager brewery.'},
+ {title:'Alan Hill and Wrexham in Europe',club:true,photo:'alanHill',alt:'Wrexham defender Alan Hill in his red shirt',offset:[16,2],look:[30,0,4],copy:'Defender Alan Hill made more than 250 appearances for Wrexham between 1973 and 1983. It was a memorable era: under John Neal, the club reached the European Cup Winners’ Cup quarter-finals in 1976, and won promotion to the old Second Division in 1978.'},
+ {title:'STōK Cold Brew Coffee Stand · Tech End',photo:'tech',alt:'View of the Tech End and adjoining stand',offset:[12,16],look:[0,30,5],copy:'The stand behind the other goal has been known by several names, including the Tech End and Marston’s Stand. The supplied account lists 2,800 seats. Its STōK Cold Brew Coffee name dates to the 2023–24 season. The whole ground adopted the STōK Racecourse sponsorship name in July 2023.'},
+ {title:'The Macron Stand · Mold Road',photo:'macron',alt:'Red seating and roof of the Macron Stand',offset:[-12,16],look:[-30,0,5],copy:'The Mold Road stand opened in 1999, originally as the Pryce Griffiths Stand. Its 3,500-seat design included hospitality and conferencing facilities. Also known as the Macron Stand, it has a television studio, private boxes, and restaurant facilities. Wrexham General railway station is beside the ground.'},
+ {title:'The Racecourse beyond football',offset:[-16,2],look:[0,30,4],copy:'The Racecourse’s first concert was the Festival of Entertainment in 1976, featuring soul and disco acts. In 1982 Motörhead headlined, with Twisted Sister making their UK debut. Stereophonics, UB40 and Olly Murs have also appeared; Kings of Leon played twice in May 2023. The stadium featured in the 2014 television film Marvellous.'},
+ {title:'Giant-killers and a new chapter',club:true,offset:[-4,3],look:[0,-25,4],copy:'Wrexham famously defeated reigning league champions Arsenal in the 1992 FA Cup. The club won the Football League Trophy in 2005 and FA Trophy in 2013. After the 2020 takeover and the Welcome to Wrexham documentary, three successive promotions from 2022 to 2025 took the club from the National League to the Championship. That marked a new chapter in the club’s long history.'}
+];
+let bbRaceTour=null;
+const bbRaceGroundLink='https://en.wikipedia.org/wiki/Racecourse_Ground',bbRaceClubLink='https://en.wikipedia.org/wiki/Wrexham_A.F.C.';
+const bbRaceCss=document.createElement('style');bbRaceCss.textContent='#bbJoshTour.bbRaceCourse .bbJoshCard{max-height:88%;overflow:auto;width:min(100%,620px);max-width:620px}#bbJoshTour.bbRaceCourse #bbHistoryPhoto{height:auto;max-height:min(30vh,220px);width:auto;max-width:100%;object-fit:contain;display:block;margin:7px auto 10px;padding:3px;background:#0f1b22}#bbJoshTour.bbRaceCourse #bbHistoryPhoto[hidden]{display:none!important}#bbRacePhotoCredit{font-size:10px;text-align:center;color:#c6d5d6;margin:-4px 0 9px}#bbRacePhotoCredit[hidden]{display:none!important}@media(max-width:650px){#bbJoshTour.bbRaceCourse .bbJoshCard{max-height:88%;padding:10px}#bbJoshTour.bbRaceCourse #bbHistoryPhoto{max-height:24vh}}';document.head.appendChild(bbRaceCss);
+const bbRaceCredit=document.createElement('div');bbRaceCredit.id='bbRacePhotoCredit';bbRaceCredit.hidden=true;bbHistoryPhoto.after(bbRaceCredit);
+function bbRaceTourActive(){return !!bbRaceTour&&mode==='play'&&map===CITY_MAP&&jobRun===bbRaceTour.run}
+function bbRaceTourPanel(title,copy,index,offer=false,stop=null){
+ bbJoshModal(title,copy,offer?'MISSION COMPLETE · OPTIONAL STADIUM TOUR':'STOP '+(index+1)+' OF '+bbRaceTourStops.length+' · Y CAE RAS',offer);
+ bbJoshPanel.classList.add('bbRaceCourse');
+ const link=$('bbJoshSource');link.href=stop?.club?bbRaceClubLink:bbRaceGroundLink;link.textContent=stop?.club?'History: Wrexham A.F.C. (Wikipedia)':'History: Racecourse Ground (Wikipedia)';
+ const photo=stop?.photo&&window.bbRacecourseHistoryPhotos?.[stop.photo];bbHistoryPhoto.hidden=!photo;bbRaceCredit.hidden=!photo;
+ if(photo){bbHistoryPhoto.src=photo;bbHistoryPhoto.alt=stop.alt;bbRaceCredit.textContent=stop.alt+' · supplied reference photograph'}
+}
+function bbRaceClearPanel(){
+ bbJoshClearPanel();bbJoshSpeechStop();bbJoshPanel.classList.remove('bbRaceCourse');bbHistoryPhoto.hidden=true;bbRaceCredit.hidden=true;
+ const link=$('bbJoshSource');link.href='https://en.wikipedia.org/wiki/All_Saints%27_Church,_Gresford';link.textContent='History: All Saints’ Church, Gresford (Wikipedia)';
+}
+function bbRaceActor(p){return {...p,name:'Josh Page - History Buff',scale:1,hp:100,yaw:0,walk:0,moving:false}}
+function bbRacePitchPoint(dx,dz){return safeGround(CITY_PITCH.x+dx,CITY_PITCH.z+dz)}
+function bbRaceGuideNear(p){let g=bbJoshNearby(p,player.yaw+Math.PI/2);return {...g,y:0}}
+function bbRaceTourOffer(message){
+ const g=bbRaceGuideNear(player);bbRaceTour={run:jobRun,message,phase:'offer',index:0,josh:bbRaceActor(g),elapsed:0};
+ bbJoshFace(bbRaceTour.josh,player);bbJoshAim({...g,y:g.y+1.55});stopInput();shots=[];tracers=[];
+ bbRaceTourPanel('Would you like a tour of the Racecourse?','You’ve completed the Wrexham mission! I’m Josh, and I’d love to show you around Y Cae Ras and share the history of the ground and football club.',0,true);
+ bbJoshButton('Yes, show me around',bbRaceTourStart);bbJoshButton('No, finish mission',bbRaceTourFinish)
+}
+function bbRaceTourStart(){
+ if(!bbRaceTourActive())return;bbRaceClearPanel();paused=false;stopInput();
+ if(cityRide){const a=cityRide.car;if(!cityCarExit()){cityRide=null;cityCarPark(a);cityRideLock=1.2}}
+ // The campaign can end elsewhere in the arena, so move to the pitch for the optional educational walk.
+ const p=bbRacePitchPoint(-4,5);Object.assign(player,p,{crouched:false,vy:0,pitch:0,rollT:0});
+ bbRaceTour.josh=bbRaceActor(bbRaceGuideNear(p));announce('JOSH PAGE · WELCOME TO THE RACECOURSE');bbRaceTourTravel(0)
+}
+function bbRaceTourTravel(index){
+ if(!bbRaceTourActive())return;if(index>=bbRaceTourStops.length)return bbRaceTourFinish();
+ bbRaceClearPanel();paused=false;stopInput();const t=bbRaceTour,s=bbRaceTourStops[index],p=bbRacePitchPoint(...s.offset);
+ t.phase='travel';t.index=index;t.elapsed=0;t.goal=p;t.guideGoal=bbRaceGuideNear(p);t.path=bbJoshPath(player,p);t.guidePath=bbJoshPath(t.josh,t.guideGoal);
+ t.look={x:CITY_PITCH.x+s.look[0],z:CITY_PITCH.z+s.look[1],y:s.look[2]};player.crouched=false;player.pitch=0;
+ announce('FOLLOW JOSH · '+s.title.toUpperCase())
+}
+function bbRaceTourStop(){
+ if(!bbRaceTourActive())return;const t=bbRaceTour,s=bbRaceTourStops[t.index];t.phase='stop';t.josh.moving=false;bbJoshFace(t.josh,t.look);bbJoshAim(t.look);
+ bbRaceTourPanel(s.title,s.copy,t.index,false,s);
+ bbJoshButton(t.index===bbRaceTourStops.length-1?'Finish tour':'Next stop',()=>bbRaceTourTravel(t.index+1));
+ bbJoshButton('Read aloud',()=>bbJoshRead(s.copy));bbJoshButton('End tour',bbRaceTourFinish)
+}
+function bbRaceTourTick(dt){
+ const t=bbRaceTour;stopInput();if(t.phase!=='travel'||paused)return;
+ t.elapsed+=dt;const gd=bbJoshStep(t.josh,t.guidePath,dt,6.0),pd=bbJoshStep(player,t.path,dt,5.8);
+ if(!pd)bbJoshAim({...t.josh,y:1.55});if(pd&&gd||t.elapsed>11){if(!pd)Object.assign(player,t.goal,{y:0});if(!gd)Object.assign(t.josh,t.guideGoal);bbRaceTourStop()}
+}
+const bbRaceFinishPrior=finishMission;
+function bbRaceTourFinish(){
+ if(!bbRaceTourActive())return;const t=bbRaceTour;bbRaceTour=null;t.run.bbRaceTourSeen=true;bbRaceClearPanel();paused=false;stopInput();bbRaceFinishPrior(true,t.message)
+}
+finishMission=function(win,message){
+ if(win&&cityRunActive()&&cityObjectivesComplete()&&!finishResult&&!jobRun.bbRaceTourSeen&&!liveDogs().some(q=>q.actor.state==='rescue')){
+  if(!bbRaceTourActive())bbRaceTourOffer(message);return
+ }
+ return bbRaceFinishPrior(win,message)
+};
+const bbRaceUpdatePrior=update;
+update=function(dt){if(bbRaceTourActive()){bbRaceTourTick(dt);return}return bbRaceUpdatePrior(dt)};
+const bbRaceDynPrior=dynamicGeometry;
+dynamicGeometry=function(...args){
+ const base=bbRaceDynPrior(...args);if(!bbRaceTourActive())return base;const prev=vertices;vertices=[];
+ try{const a=bbRaceTour.josh;humanModel(a,bbJoshOutfit,a.walk||0,false);const out=new Float32Array(base.length+vertices.length);out.set(base);out.set(vertices,base.length);return out}finally{vertices=prev}
+};
+const bbRaceViewPrior=firstPersonStrikeGeometry;
+firstPersonStrikeGeometry=function(...args){return bbRaceTourActive()?null:bbRaceViewPrior(...args)};
+const bbRaceEyePrior=eye;eye=function(){return bbRaceTourActive()?V(player.x,player.y+1.6,player.z):bbRaceEyePrior()};
+const bbRaceShootPrior=shoot;shoot=function(...args){if(!bbRaceTourActive())return bbRaceShootPrior(...args)};
+const bbRaceGrenadePrior=throwGrenade;throwGrenade=function(...args){if(!bbRaceTourActive())return bbRaceGrenadePrior(...args)};
+const bbRaceRocketPrior=fireAttachedRocket;fireAttachedRocket=function(...args){if(bbRaceTourActive())return false;return bbRaceRocketPrior(...args)};
+const bbRaceHudPrior=updateHUD;
+updateHUD=function(...args){const out=bbRaceHudPrior(...args);if(bbRaceTourActive())bbJoshBadge.hidden=false;return out};
+const bbRaceInitPrior=initMission;initMission=function(...args){if(bbRaceTour){bbRaceTour=null;bbRaceClearPanel()}return bbRaceInitPrior(...args)};
+const bbRaceLobbyPrior=lobby;lobby=function(result,...args){if(bbRaceTourActive()){bbRaceTour.run.bbRaceTourSeen=true;bbRaceTour=null;bbRaceClearPanel();paused=false;result='win'}return bbRaceLobbyPrior(result,...args)};
+window.addEventListener('keydown',e=>{if(!bbRaceTourActive())return;if(e.code==='Escape'||e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();bbRaceTourFinish()}else if((e.code==='Enter'||e.key==='Enter')&&!bbJoshPanel.hidden&&!e.repeat){e.preventDefault();e.stopImmediatePropagation();$('bbJoshButtons').querySelector('button')?.click()}},true);
 })();
