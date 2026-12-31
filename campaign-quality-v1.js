@@ -255,12 +255,39 @@ function placeAssetAircraft(p){
  const v={...q,name:'Asset extraction gunship',type:'helicopter',loadout:'jet',hp:125,maxHp:125,w:3.2,h:2.45,d:6.7,color:'#546e63',home:{...q},destroyed:false,mounted:false,bbAssetAircraft:true};
  v.block=[q.x,q.z,v.w,v.h,v.d,0,'hqVehicle'];hqBlocks.push(v.block);hqVehicles.push(v);hqVehiclePlace(v);return true;
 }
+
+// Capturable river gunship: dry bank, near the midpoint along the river.
+function riverGunshipSite(){
+ const mid=(worldMinZ()+LIMIT)/2;
+ for(const off of [0,5,-5,10,-10,15,-15,20,-20,25,-25,30,-30,40,-40,50,-50]){
+  const z=mid+off;
+  for(const side of [1,-1]){
+   const x=riverX(z)+side*(3.6+5);
+   // Face along the river; both skids and the tail remain on dry ground.
+   const yaw=Math.atan2(riverX(z+3)-riverX(z-3),6);
+   if(!flightGroundClear(x,z,4.2)||playerTreeOverlap(x,z,0,3.1,3.5)||hqVehicles.some(v=>Math.hypot(v.x-x,v.z-z)<10))continue;
+   const clear=[-3.35,0,3.35].every(along=>[-1.6,0,1.6].every(across=>{
+    const px=x+Math.sin(yaw)*along+Math.cos(yaw)*across,pz=z+Math.cos(yaw)*along-Math.sin(yaw)*across;
+    return !inRiver(px,pz)&&!blocked(px,pz,0,.38,2.45);
+   }));
+   if(clear)return {x,z,y:0,yaw};
+  }
+ }
+ return null;
+}
+function placeRiverGunship(){
+ const q=riverGunshipSite();if(!q)return false;
+ const v={...q,name:'Riverside gunship',type:'helicopter',loadout:'jet',hp:145,maxHp:145,w:3.2,h:2.45,d:6.7,color:'#52635a',home:{...q},destroyed:false,mounted:false,bbAssetAircraft:true};
+ v.block=[q.x,q.z,v.w,v.h,v.d,0,'hqVehicle'];hqBlocks.push(v.block);hqVehicles.push(v);hqVehiclePlace(v);
+ return true;
+}
 const previousAircraftAssets=initAssets;
 initAssets=function(...args){
  const out=previousAircraftAssets(...args);
  if(mode==='play'&&map===JUNGLE_MAP&&campaign()){
   const second=captureAssets[1];
   if(second)placeAssetAircraft(second);
+  placeRiverGunship();
   const main=captureAssets.find(p=>p.id==='B');
   if(main&&main!==second&&!hqVehicles.some(v=>v.type==='helicopter'&&Math.hypot(v.x-main.x,v.z-main.z)<40))placeAssetAircraft(main);
  }
