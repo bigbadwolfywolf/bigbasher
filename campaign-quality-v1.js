@@ -3618,7 +3618,7 @@ function bbClubInit(v){
   const edge=s<0?L:R;
   part(edge-s*.46,z,.57,.48,d-1.0,0,'#93704b','bench');part(room,B+.45,Math.abs(edge-X)-1.05,.48,.55,0,'#93704b','bench');
   part(room,F-.45,Math.abs(edge-X)-1.05,.48,.55,0,'#93704b','bench');
-  part(room,z,.62,.48,2.20,0,'#99754d','bench');
+  if(v.football)part(room,z,.62,.48,2.20,0,'#99754d','bench');
  }
  bbWCBuild(v,x-c+.17,x+c-.17,B+.20,B+2.65,false)
 }
@@ -4219,61 +4219,67 @@ function bbCarResolveOverlap37(a,r,mz){
  if(spot){a.x=spot.x;a.z=spot.z;bbCarSyncPose(a,spot.y);a.bbDriveSafe={x:a.x,z:a.z};old.x=a.x;old.z=a.z;old.travel=0;r.speed=0;return spot.y}
  r.speed=0;return null
 }
+// V40: a collision ends at a clear position and a clear departure heading, not pointing back into the obstacle.
+function bbCarEscape40(a,r,hit,sign,quiet=false){
+ const ox=a.x,oz=a.z,oldYaw=a.yaw,back=Math.atan2(-hit.dx,-hit.dz),dir=sign||1;
+ const angles=[0,.38,-.38,.78,-.78,1.18,-1.18,Math.PI/2,-Math.PI/2,2.35,-2.35,Math.PI];
+ let best=null,fallback=null;
+ const test=(x,z,away,distBack)=>{
+  for(const off of angles){
+   const heading=away+off,yaw=heading+(dir<0?Math.PI:0);
+   const h=bbCarObstacleHeight(a,x,z,yaw,false);if(h===null)continue;
+   const dx=Math.sin(heading),dz=Math.cos(heading);
+   if(!fallback)fallback={x,z,y:h,yaw,heading};
+   if(![.55,1.1,1.8,2.6].every(n=>bbCarObstacleHeight(a,x+dx*n,z+dz*n,yaw,false)!==null))continue;
+   best={x,z,y:h,yaw,heading};return true
+  }return false
+ };
+ // Always prefer the requested two metre rebound, straight back first.
+ outer:for(const n of [2,2.4,3,4,5,6,8,10,13])for(const t of angles){const away=back+t;if(test(ox+Math.sin(away)*n,oz+Math.cos(away)*n,away,n))break outer}
+ if(!best&&a.bbDriveSafe){const p=a.bbDriveSafe;test(p.x,p.z,back,0)}
+ if(!best&&!fallback){const p=map===bbGresMap?bbGresStart:CITY_START;outer:for(let n=0;n<=24;n+=2)for(let k=0;k<16;k++){const t=k*Math.PI/8;if(test(p.x+Math.sin(t)*n,p.z+Math.cos(t)*n,back,n))break outer}}
+ const spot=best||fallback;if(!spot){r.speed=0;return false}
+ a.x=spot.x;a.z=spot.z;a.yaw=spot.yaw;player.yaw+=Math.atan2(Math.sin(a.yaw-oldYaw),Math.cos(a.yaw-oldYaw));bbCarSyncPose(a,spot.y);
+ a.bbDriveSafe={x:a.x,z:a.z,yaw:a.yaw};r.speed=0;r.bbContact={cooldown:.32,travel:0,sign:dir};
+ if(!quiet){shake=Math.max(shake,.15);sound(82,'triangle',.17,.05)}
+ return true
+}
 function bbCarDrive37(dt,mx,mz){
- if(!bbCarDriveWorld()||!cityRide||cityRide.stage!=='drive'||cityRide.car.destroyed||finishResult||dist(player,cityRide.car)>5)return bbCarRidePrior(dt,mx,mz);
+ if(!bbCarDriveWorld()||!cityRide||cityRide.stage!=='drive'||cityRide.car.destroyed||finishResult)return bbCarRidePrior(dt,mx,mz);
  cityRideLock=Math.max(0,cityRideLock-dt);
- const r=cityRide,a=r.car,oldSpeed=r.speed||0;
- const surface=bbCarResolveOverlap37(a,r,mz);
- if(surface===null){jumpRequest=false;return true}
+ const r=cityRide,a=r.car,sign=Math.abs(mz)>.07?Math.sign(mz):0,oldSpeed=r.speed||0;
+ // The vehicle owns its pose. A stale on-foot position cannot throw the driver out or restart entry.
+ if(dist(player,a)>5)bbCarSyncPose(a,bbCarGround(a.x,a.z));
+ if(r.bbContact)r.bbContact.cooldown=Math.max(0,(r.bbContact.cooldown||0)-dt);
+ let height=bbCarObstacleHeight(a,a.x,a.z,a.yaw,false);
+ if(height===null){
+  const q=bbCarContactDirection(a,r,mz);if(!bbCarEscape40(a,r,q,sign||Math.sign(oldSpeed)||1,!!r.bbContact)){jumpRequest=false;return true}
+  height=bbCarObstacleHeight(a,a.x,a.z,a.yaw,false);if(height===null)return true
+ }
  const start={x:a.x,z:a.z,y:a.y};
- const sign=Math.abs(mz)>.07?Math.sign(mz):0,c=r.bbContact;
- // Neutral for a brief moment is a deliberate new attempt. Reversing is available immediately.
- if(c){
-  if(!sign){c.neutral+=dt;if(c.neutral>=.10)r.bbContact=null}
-  else{c.neutral=0;if(sign!==c.sign)r.bbContact=null}
- }
- const contact=r.bbContact;
- // Steering remains available at rest; don't require throttle to generate a turning angle.
- const steerDirection=sign||Math.sign(r.speed)||contact?.sign||1;
- const steerScale=contact?1:Math.max(.35,Math.min(1,Math.abs(r.speed)/3));
- const turn=mx*dt*1.85*steerScale*(steerDirection<0?-1:1);
+ if(r.bbContact&&sign&&sign!==r.bbContact.sign)r.bbContact=null;
+ const steering=sign||Math.sign(r.speed)||1,turn=mx*dt*1.85*(steering<0?-1:1);
+ // Allow rotation at rest and through a safe partial turn rather than freezing the steering.
  if(Math.abs(turn)>.0001){
-  const yaw=a.yaw+turn;
-  if(bbCarObstacleHeight(a,a.x,a.z,yaw,false)!==null){a.yaw=yaw;player.yaw+=turn}
+  for(const fraction of [1,.5,.25]){const yaw=a.yaw+turn*fraction;if(bbCarObstacleHeight(a,a.x,a.z,yaw,false)!==null){a.yaw=yaw;player.yaw+=turn*fraction;break}}
  }
- let throttle=mz;
- if(contact&&sign){
-  const dx=Math.sin(a.yaw)*sign,dz=Math.cos(a.yaw)*sign,dot=dx*contact.dx+dz*contact.dz;
-  // Hold the car stopped if the same pedal would make it drive straight back into the obstacle.
-  // As soon as steering gives a clear path or the movement aims away, acceleration resumes.
-  const clearAhead=dot<.65&&[.8,1.6,2.6].every(n=>bbCarObstacleHeight(a,a.x+dx*n,a.z+dz*n,a.yaw,false)!==null);
-  if(dot>.10&&!clearAhead)throttle=0;
- }
- const target=throttle>=0?throttle*20:throttle*7,rate=Math.abs(throttle)<.05?20:12;
+ const throttle=r.bbContact?.cooldown>0?0:mz,target=throttle>=0?throttle*20:throttle*7,rate=Math.abs(throttle)<.05?20:12;
  r.speed+=clamp(target-r.speed,-rate*dt,rate*dt);
- if(contact&&sign&&!throttle)r.speed=0;
- const distance=r.speed*dt,steps=Math.max(1,Math.ceil(Math.abs(distance)/.28));
- let height=surface,impact=null;
- for(let i=0;i<steps;i++){
+ const distance=r.speed*dt,steps=Math.max(1,Math.ceil(Math.abs(distance)/.22));let impact=null;
+ for(let n=0;n<steps;n++){
   if(Math.abs(distance)<.00001)break;
   const dx=Math.sin(a.yaw)*distance/steps,dz=Math.cos(a.yaw)*distance/steps,x=a.x+dx,z=a.z+dz;
   const h=bbCarObstacleHeight(a,x,z,a.yaw,true);
-  if(h===null){const n=Math.hypot(dx,dz);impact={dx:dx/n,dz:dz/n};break}
+  if(h===null){const l=Math.hypot(dx,dz);impact={dx:dx/l,dz:dz/l};break}
   a.x=x;a.z=z;height=h;
   if(r.bbContact)r.bbContact.travel+=Math.hypot(dx,dz)
  }
- bbCarSyncPose(a,height);
- bbCarImpactActors(a,start,Math.max(Math.abs(oldSpeed),Math.abs(r.speed)));
- a.bbDriveSafe={x:a.x,z:a.z};
- if(r.bbContact&&r.bbContact.travel>=2.5)r.bbContact=null;
+ bbCarSyncPose(a,height);bbCarImpactActors(a,start,Math.max(Math.abs(oldSpeed),Math.abs(r.speed)));a.bbDriveSafe={x:a.x,z:a.z,yaw:a.yaw};
+ if(r.bbContact&&r.bbContact.travel>=3.5)r.bbContact=null;
  if(impact){
-  const moveSign=Math.sign(r.speed)||sign||1;r.speed=0;
-  if(!r.bbContact)bbCarImpact37(a,r,impact,moveSign);
-  else {
-   // A tight corner or grazing a neighbouring object while escaping is just a stop.
-   // No second bounce while the original pedal remains down.
-   r.bbContact.dx=impact.dx;r.bbContact.dz=impact.dz;r.bbContact.sign=moveSign;r.bbContact.travel=0;
-  }
+  const moveSign=Math.sign(r.speed)||sign||1;
+  // A follow-up contact during the same escape is resolved silently, never a bounce loop.
+  bbCarEscape40(a,r,impact,moveSign,!!r.bbContact);
  }
  if(!impact&&Math.abs(r.speed)<.02)r.speed=0;
  return true
@@ -4323,24 +4329,42 @@ bbGresHouseMesh=function(h){
  for(const {b,type} of h.bbFurniture){const [X,Z,W,H,D]=b;if(type==='sofa'){box(X,.02,Z,W,.36,D,'#665749');box(X,.38,Z,W,.18,D,'#8b806b');box(X-W*.36,.53,Z,.17,.48,D,'#78695b');for(const s of [-1,1])box(X,.39,Z+s*(D/2-.13),W,.28,.26,'#776b5e')}else{box(X,.74,Z,W,.09,D,'#88694a');for(const sx of [-1,1])for(const sz of [-1,1])box(X+sx*(W/2-.10),.03,Z+sz*(D/2-.10),.09,.72,.09,'#775b42');box(X,.84,Z,.28,.045,.25,'#ded7c4')}}
  for(const xx of [-1,1]){const start=vertices.length;box(x+xx*(w/2-.75),0,z+sg*(d/2+3),1.45,.68,.28,'#9a9180');box(x+xx*(w/2-.75),.68,z+sg*(d/2+3),1.52,.09,.35,'#bdb49c');wallCaptureKey(h.gardens[xx===-1?0:1],start);box(x+xx*(w/2-.5),.05,z+sg*(d/2+1),.75,.8,.75,'#567f40')}
 };
-const bbMayorClub={x:17,z:125},bbMayorCorner={x:22.22,z:122.05,y:0},bbMayorDoor={x:17,z:129.25,y:0},bbMayorRoomDoor={x:18.45,z:126.8,y:0},bbMayorAltar={x:-26.15,z:-40,y:0};
+const bbMayorClub={x:17,z:125},bbMayorCorner={x:21.6,z:122.65,y:0},bbMayorDoor={x:17,z:129.25,y:0},bbMayorRoomDoor={x:18.45,z:126.8,y:0},bbMayorAltar={x:-26.15,z:-40,y:0};
 function bbMayorInside(p){return p.x>10.45&&p.x<23.55&&p.z>121.1&&p.z<128.98}
 function bbMayorInRoom(p){return bbMayorInside(p)&&p.x>18.56}
 function bbMayorValid(p,r=.32){return !blocked(p.x,p.z,p.y||0,r,1.82)}
-function bbMayorRoomSpot(x,z){
- for(const r of [0,.28,.55,.85,1.2])for(let i=0;i<12;i++){const t=i*Math.PI/6,p={x:x+Math.cos(t)*r,z:z+Math.sin(t)*r,y:0};if(bbMayorInRoom(p)&&bbMayorValid(p))return p}
- return{x,z,y:0}
+function bbMayorRoomSpot(x,z,r=.34,h=1.82,exclude=[]){
+ for(const gap of [0,.25,.50,.85,1.2,1.65,2.0,2.6])for(let i=0;i<20;i++){
+  const t=i*Math.PI/10,p={x:x+Math.cos(t)*gap,z:z+Math.sin(t)*gap,y:0};
+  if(bbMayorInRoom(p)&&!blocked(p.x,p.z,0,r,h)&&exclude.every(a=>dist(a,p)>1.35))return p
+ }
+ return null
+}
+function bbMayorGuardSpot(b,m,x,z){
+ const used=[m.actor,...m.guards.filter(q=>q!==b&&q.hp>0)];
+ return bbMayorRoomSpot(x,z,robotRadius(b)+.04,robotHeight(b),used)||bbMayorRoomSpot(20.9,124.8,robotRadius(b)+.04,robotHeight(b),used)||bbMayorRoomSpot(x,z,robotRadius(b)+.04,robotHeight(b))
 }
 function bbMayorStart(r){
- const p=bbMayorRoomSpot(bbMayorCorner.x,bbMayorCorner.z);
+ const p=bbMayorRoomSpot(bbMayorCorner.x,bbMayorCorner.z)||{x:21.6,z:123.2,y:0};
  const a={...p,id:29100,hp:100,scale:1,yaw:Math.PI*.75,walk:0,moving:false,name:'MAYOR',bound:true,trail:[],navT:0,path:[],stuck:0};
- const m=r.mayor={actor:a,guards:[],released:false,delivered:false,boarded:false,phase:'rescue'};
- for(const [i,[x,z]] of [[19.25,126.7],[22.05,125.15],[19.35,122.45]].entries()){
-  const pos=bbMayorRoomSpot(x,z),b=bbGresEnemy(29101+i,pos,{gresKind:'mayor',name:'HOSTAGE GUARD '+(i+1),humanEnemy:true,hunter:false,boss:false,scale:1,hp:125+15*i,enemyWeapon:['rifle','uzi','shotgun'][i],armor:'#4c5353'});m.guards.push(b);bots.push(b)
+ const m=r.mayor={actor:a,guards:[],released:false,delivered:false,boarded:false,phase:'rescue',navStage:0,escortStage:0};
+ for(const [i,[x,z]] of [[19.8,126.4],[21.8,125.0],[19.9,123.3]].entries()){
+  const b=bbGresEnemy(29101+i,{x,z,y:0},{gresKind:'mayor',name:'HOSTAGE GUARD '+(i+1),humanEnemy:true,hunter:false,boss:false,objectiveBoss:false,scale:1,hp:125+15*i,enemyWeapon:['rifle','uzi','shotgun'][i],armor:'#4c5353'});
+  const pos=bbMayorGuardSpot(b,m,x,z);if(pos)Object.assign(b,pos,{home:{...pos},safePose:{...pos}});else Object.assign(b,{x:20.8,z:124.7,y:0,home:{x:20.8,z:124.7,y:0},safePose:{x:20.8,z:124.7,y:0}});
+  m.guards.push(b);bots.push(b)
  }
- announce('NEW OBJECTIVE · RESCUE THE MAYOR AT THE CRICKET CLUB');
- refreshMissionGuide();objectiveNavHUD()
+ announce('NEW OBJECTIVE · RESCUE THE MAYOR AT THE CRICKET CLUB');refreshMissionGuide();objectiveNavHUD()
 }
+// Never let the generic stuck-bot recovery send a hostage guard to a distant spawn pad.
+const bbMayorEnsurePrior=ensureRobotClear;
+ensureRobotClear=function(b){
+ const m=bbGresRun?.mayor;
+ if(!bbGresActive()||b.gresKind!=='mayor'||!m||!m.guards.includes(b))return bbMayorEnsurePrior(b);
+ if(b.hp<=0)return;
+ if(bbMayorInRoom(b)&&robotIsClear(b)){b.safePose={x:b.x,z:b.z,y:b.y};return}
+ const p=bbMayorGuardSpot(b,m,b.home.x,b.home.z);if(p){Object.assign(b,p,{safePose:{...p}});b.flipAngle=0}
+};
+
 function bbMayorRally(p){
  for(const d of [1.65,2.2,3,4])for(let i=0;i<16;i++){
   const t=player.yaw+Math.PI+i*Math.PI/8,x=p.x+Math.sin(t)*d,z=p.z+Math.cos(t)*d,spot={x,z,y:Math.max(0,bbGriffinGrade(x,z))};
@@ -4372,46 +4396,71 @@ function bbMayorFollow(m,dt){
  if(dist(a,old)<.005)a.stuck+=dt;else a.stuck=Math.max(0,a.stuck-dt*.7);
  if(a.stuck>3.5&&gap>5&&!cityRide){const spot=bbMayorRally(player);if(spot){Object.assign(a,spot,{moving:false});a.trail=[];a.path=[];a.stuck=0}}
 }
+function bbMayorRelease(m){
+ if(m.released||m.guards.some(b=>b.hp>0))return;
+ m.released=true;m.phase='escort';m.escortStage=0;m.actor.bound=false;m.actor.moving=false;m.actor.trail=[];m.actor.path=[];
+ announce('MAYOR RESCUED · ESCORT HIM TO THE BELLS AT THE ALTAR');refreshMissionGuide();objectiveNavHUD()
+}
 function bbMayorTick(r,dt){
  const m=r.mayor,a=m.actor;if(m.delivered)return;
  if(!m.released){
-  if(m.guards.every(b=>b.hp<=0)&&bbMayorInRoom(player)&&dist(a,player)<1.65&&Math.abs(player.y)<1.25&&bbJoshClearPath(a,player,.22)){
-   m.released=true;m.phase='escort';a.bound=false;a.moving=false;announce('MAYOR RESCUED · ESCORT HIM TO THE BELLS AT THE ALTAR');refreshMissionGuide();objectiveNavHUD()
+  // A live guard always remains in the room until defeated, even if a generic bot refresh removed it.
+  for(const b of m.guards)if(b.hp>0&&!bots.includes(b))bots.push(b);
+  if(m.guards.some(b=>b.hp>0))return;
+  if(bbMayorInRoom(player)&&dist(a,player)<2.85&&Math.abs(player.y)<1.25&&!cityRide&&modal.hidden&&!m.releasePrompt){
+   m.releasePrompt=true;bbRCScreen('RESCUE THE MAYOR','HOSTAGE GUARDS DEFEATED','The mayor is tied up. Free him, then escort him to the church bells by the altar.');
+   button('UNTIE THE MAYOR',()=>{if(bbGresRun?.mayor!==m)return;m.releasePrompt=false;bbRCDismiss();bbMayorRelease(m)})
   }return
  }
  bbMayorFollow(m,dt);
- if(!m.boarded&&bbGresChurchInside(player)&&bbGresChurchInside(a)&&dist(player,bbMayorAltar)<2.4&&dist(a,bbMayorAltar)<2.2&&Math.abs(player.y)<1.35){
-  m.delivered=true;m.phase='safe';a.moving=false;a.yaw=Math.PI*.5;announce('MAYOR SAFE AT THE ALTAR · MISSION COMPLETE');refreshMissionGuide();objectiveNavHUD()
+ if(!m.boarded&&bbGresChurchInside(player)&&bbGresChurchInside(a)&&dist(player,bbMayorAltar)<2.5&&dist(a,bbMayorAltar)<2.5&&Math.abs(player.y)<1.35){
+  m.delivered=true;m.phase='safe';a.moving=false;a.yaw=Math.PI*.5;announce('MAYOR SAFE AT THE ALTAR');refreshMissionGuide();objectiveNavHUD()
  }
 }
+
 function bbMayorYard(p){const g=bbGresYard;return p.x>g.L&&p.x<g.R&&p.z>g.B&&p.z<g.F}
 function bbMayorPorch(p){return Math.abs(p.x+45.8)<2.65&&p.z>=-33.8&&p.z<-27.9}
 function bbMayorCricketNav(m){
  const p=player,g=bbGresYard;
- if(bbGresChurchInside(p)){return {p:p.x>-44.6?{x:-45.8,z:-40,y:0}:{x:-45.8,z:-30,y:0},name:'LEAVE THE CHURCH · CRICKET CLUB'}}
- if(bbMayorPorch(p))return{p:{x:-45.8,z:-26.8,y:0},name:'CRICKET CLUB'};
- if(bbMayorYard(p))return{p:{x:g.front,z:g.F+1,y:0},name:'CRICKET CLUB'};
- if(!bbMayorInside(p)){return {p:dist(p,bbMayorDoor)<2.2?{x:17,z:127.45,y:0}:bbMayorDoor,name:'RESCUE MAYOR · CRICKET CLUB'}}
- if(!bbMayorInRoom(p))return{p:p.z<126.05?{x:17,z:126.8,y:0}:{x:19.20,z:126.8,y:0},name:'CHANGING ROOM · MAYOR'};
- const guard=m.guards.filter(b=>b.hp>0).sort((a,b)=>dist(a,p)-dist(b,p))[0];return{p:guard||m.actor,name:guard?'DEFEAT HOSTAGE GUARDS':'APPROACH & UNTIE THE MAYOR'}
+ // Advance through fixed intermediate waypoints; don't switch back when crossing a distance threshold.
+ if(bbMayorInRoom(p))m.navStage=6;
+ else if(bbMayorInside(p))m.navStage=Math.max(m.navStage,5);
+ else if(!bbMayorYard(p)&&!bbGresChurchInside(p)&&!bbMayorPorch(p))m.navStage=Math.max(m.navStage,4);
+ if(m.navStage===0){
+  if(!bbGresChurchInside(p))m.navStage=1;
+  else if(Math.abs(p.x+45.8)<1.6)m.navStage=1;
+  else return{p:{x:-45.8,z:-40,y:0},name:'CRICKET CLUB · LEAVE CHURCH'}
+ }
+ if(m.navStage===1){if(p.z>-28||!bbMayorYard(p))m.navStage=2;else return{p:{x:-45.8,z:-27.0,y:0},name:'CRICKET CLUB · CHURCH EXIT'}}
+ if(m.navStage===2){if(!bbMayorYard(p))m.navStage=4;else return{p:{x:g.front,z:g.F+1.5,y:0},name:'CRICKET CLUB · LEAVE CHURCHYARD'}}
+ if(m.navStage===4){if(bbMayorInside(p))m.navStage=5;else return{p:{x:17,z:127.9,y:0},name:'RESCUE MAYOR · CRICKET CLUB'}}
+ if(m.navStage===5){if(bbMayorInRoom(p))m.navStage=6;else if(Math.abs(p.z-126.8)>.65)return{p:{x:17,z:126.8,y:0},name:'CHANGING ROOM ENTRANCE'};else return{p:{x:20.0,z:126.8,y:0},name:'ENTER CHANGING ROOM'}}
+ if(!bbMayorInRoom(p))return{p:{x:19.9,z:126.8,y:0},name:'RETURN TO THE CHANGING ROOM'};
+ const guard=m.guards.filter(b=>b.hp>0).sort((a,b)=>dist(a,p)-dist(b,p))[0];return{p:guard||m.actor,name:guard?'DEFEAT HOSTAGE GUARDS':'UNTIE THE MAYOR'}
 }
 function bbMayorEscortNav(m){
  const p=player,g=bbGresYard;
- if(bbMayorInRoom(p))return{p:p.z<126.0?{x:19.25,z:126.8,y:0}:{x:17,z:126.8,y:0},name:'ESCORT MAYOR · LEAVE CHANGING ROOM'};
- if(bbMayorInside(p))return{p:{x:17,z:130.1,y:0},name:'ESCORT MAYOR · CHURCH'};
- if(!bbMayorYard(p))return{p:{x:g.front,z:g.F-.6,y:0},name:'ESCORT MAYOR · CHURCH GATE'};
- if(bbGresChurchInside(p)){
-  if(p.x<-44.7&&Math.abs(p.z+40)>1.5)return{p:{x:-45.8,z:-40,y:0},name:'ESCORT MAYOR · CENTRAL AISLE'};
-  if(dist(p,bbMayorAltar)<2.4&&dist(m.actor,bbMayorAltar)>=2.2)return{p:bbMayorAltar,name:'WAIT FOR MAYOR · ALTAR'};
-  return{p:bbMayorAltar,name:'ESCORT MAYOR · BELLS AT ALTAR'}
+ if(bbGresChurchInside(p))m.escortStage=Math.max(m.escortStage,4);
+ else if(bbMayorPorch(p))m.escortStage=Math.max(m.escortStage,3);
+ else if(bbMayorYard(p))m.escortStage=Math.max(m.escortStage,2);
+ else if(!bbMayorInside(p)&&p.z>129.05)m.escortStage=Math.max(m.escortStage,1);
+ if(m.escortStage===0){
+  if(bbMayorInRoom(p)){if(Math.abs(p.z-126.8)>.65)return{p:{x:19.85,z:126.8,y:0},name:'ESCORT MAYOR · CHANGING ROOM EXIT'};return{p:{x:17,z:126.8,y:0},name:'ESCORT MAYOR · LEAVE CHANGING ROOM'}}
+  if(bbMayorInside(p))return{p:{x:17,z:130.5,y:0},name:'ESCORT MAYOR · CLUB EXIT'};
+  m.escortStage=1
  }
- if(bbMayorPorch(p))return{p:{x:-45.8,z:-35.2,y:0},name:'ESCORT MAYOR · ENTER CHURCH'};
- return{p:{x:-45.8,z:-29.5,y:0},name:'ESCORT MAYOR · CHURCH DOOR'}
+ if(m.escortStage===1){if(bbMayorYard(p))m.escortStage=2;else return{p:{x:g.front,z:g.F-.8,y:0},name:'ESCORT MAYOR · CHURCH GATE'}}
+ if(m.escortStage===2){if(bbMayorPorch(p))m.escortStage=3;else return{p:{x:-45.8,z:-30.2,y:0},name:'ESCORT MAYOR · CHURCH DOOR'}}
+ if(m.escortStage===3){if(bbGresChurchInside(p))m.escortStage=4;else return{p:{x:-45.8,z:-35.5,y:0},name:'ESCORT MAYOR · ENTER CHURCH'}}
+ if(m.escortStage===4&&p.x<-44.4&&Math.abs(p.z+40)>1.0)return{p:{x:-45.8,z:-40,y:0},name:'ESCORT MAYOR · CENTRAL AISLE'};
+ m.escortStage=5;
+ return{p:bbMayorAltar,name:dist(p,bbMayorAltar)<2.5&&dist(m.actor,bbMayorAltar)>=2.5?'WAIT FOR MAYOR · ALTAR':'ESCORT MAYOR · BELLS AT ALTAR'}
 }
+
 const bbMayorUpdatePrior=updateMission;
 updateMission=function(dt){
  const ret=bbMayorUpdatePrior(dt),r=bbGresRun;if(!bbGresActive()||!r||finishResult||r.tour||r.tourDone||paused||r.praying||r.roaming||r.roamPrompt)return ret;
- if(!r.mayor&&r.restored&&r.collected&&!bots.some(b=>b.gresKind==='church'&&b.hp>0))bbMayorStart(r);
+ if(!r.mayor&&(dist(player,bbMayorClub)<35||r.restored&&r.collected&&!bots.some(b=>b.gresKind==='church'&&b.hp>0)))bbMayorStart(r);
  if(r.mayor&&!r.mayor.delivered)bbMayorTick(r,dt);
  return ret
 };
@@ -4420,7 +4469,7 @@ objectiveTarget=function(...args){const m=bbGresActive()&&bbGresRun?.mayor;if(m&
 const bbMayorHUDPrior=updateHUD;
 updateHUD=function(...args){
  const v=bbMayorHUDPrior(...args),m=bbGresActive()&&bbGresRun?.mayor;
- if(m&&!m.delivered&&!finishResult)$('bbGresPhase').textContent=m.released?'ESCORT MAYOR · '+(m.boarded?'IN CAR':Math.round(dist(m.actor,player))+'m BEHIND'):'RESCUE MAYOR · '+m.guards.filter(b=>b.hp>0).length+' GUARDS LEFT';
+ if(m&&!m.delivered&&!finishResult)$('bbGresPhase').textContent=m.released?'ESCORT MAYOR · '+(m.boarded?'IN CAR':Math.round(dist(m.actor,player))+'m BEHIND'):m.guards.some(b=>b.hp>0)?'RESCUE MAYOR · '+m.guards.filter(b=>b.hp>0).length+' GUARDS LEFT':'APPROACH MAYOR · UNTIE HIM';
  return v
 };
 const bbMayorMapPrior=tacticalMap;
@@ -4435,9 +4484,7 @@ dynamicGeometry=function(...args){
   const m=bbGresRun?.mayor,a=m?.actor;
   if(a&&!m.boarded&&dist(player,a)<90){
    const pose={...a,posture:a.bound?'kneel':null,crouched:a.bound};
-   humanModel(pose,{color:'#303b4c',secondary:'#d8d9d1',body:{fashion:8,build:1,height:2},appearance:{skinColor:'#c8a183',hair:'#77726e',hairStyle:2},weapon:'#2d393e'},a.walk||0,false);
-   if(a.bound){const b={...a,y:a.y-stanceDrop('kneel'),poseHeight:1,gaitPose:null};for(let i=0;i<3;i++)local(b,0,.91+i*.046,0,.66,.028,.39,'#bca27a');local(b,0,.77,-.17,.49,.065,.10,'#bca27a')}
-   else local(a,0,1.18,.18,.40,.045,.045,'#d0ae64');
+   humanModel({...pose,boundMayor:a.bound},cityMayorOutfit(),a.walk||0,false);
   }
   const out=new Float32Array(base.length+vertices.length);out.set(base);out.set(vertices,base.length);return out
  }finally{vertices=old}
