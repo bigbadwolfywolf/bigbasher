@@ -1708,7 +1708,7 @@ showVictory=function(r){bbVictory18(r);if(r.landingFees){const row=document.crea
 
 /* v19 — Gresford heritage defence: fictionalised village, original church & robot waves. */
 const bbGresMap=arenas.length,bbGresLimit=198;
-const bbGresTree={x:-36,z:-20,y:0},bbGresBells={x:-25.7,z:-40,y:0},bbGresStart={x:37,z:40,y:0};
+const bbGresTree={x:-36,z:-20,y:0},bbGresBells={x:-25.7,z:-40,y:0},bbGresStart={x:0,z:79,y:0};
 const bbGresBlocks=[],bbGresHouses=[],bbGresRoads=[],bbGresPlants=[];
 arenas.push({name:'Gresford · Heritage Defence',sky:'#83bce1',fog:'#b5cfca',floor:'#78a94f',wall:'#78946a',panel:'#b9a58c',accent:'#e9c76e',dark:'#53664e',blocks:bbGresBlocks});
 function bbGresCollider(x,z,w,h,d,y=0,k='gresSolid'){const a=[x,z,w,h,d,y,k];bbGresBlocks.push(a);return a}
@@ -1772,7 +1772,11 @@ bbGresWall(-49.825,-46.5,1.35,7,.45);
 bbGresWall(-35.475,-46.5,23.95,7,.45);
 bbGresWall(-48.3,-46.5,1.7,4.25,.45,2.75);
 bbGresWall(-49,-33.5,3,7,.45);
-bbGresWall(-33.5,-33.5,21,7,.45);
+// Fictional breakaway stained-glass panel: only the scripted boss escape can remove it.
+const bbGresBreakWindow={x:-33,z:-33.5,w:3.0,sill:.62,top:4.45};
+bbGresWall(-39.25,-33.5,9.5,7,.45);bbGresWall(-27.25,-33.5,8.5,7,.45);
+bbGresWall(-33,-33.5,3,.62,.45);bbGresWall(-33,-33.5,3,2.55,.45,4.45);
+const bbGresWindowPanel=bbGresCollider(-33,-33.5,3,3.83,.45,.62,'gresScriptWindow');
 bbGresWall(-50.5,-40,.45,7,13);
 bbGresWall(-23.5,-40,.45,7,13);
 bbGresWall(-45.5,-33.5,4,3.8,.45,3.2);
@@ -1784,7 +1788,7 @@ bbGresWall(-45.8,-30.9,5.5,.3,5,3.6);
 bbGresCollider(-36,-20,2.7,4,2.7);
 bbGresCollider(-24.5,-40,1.35,1.18,6.45); // altar
 bbGresCollider(-29.5,-44.82,.98,1.17,.87,.13,'gresSolid'); // protected freestanding Roman altar replica
-for(let i=0;i<5;i++)for(const side of [-1,1])bbGresCollider(-43+i*3,-40+side*3.65,.75,.8,2.6);
+for(let i=0;i<5;i++)for(const side of [-1,1])bbGresCollider(-43+i*3.25,-40+side*3.65,.79,1.30,2.35,0,'gresPew');
 for(const X of [-46,-39.5,-33,-27.5])for(const s of [-1,1])bbGresCollider(X,-40+s*2.2,.48,5.4,.48);
 // Symbolic lake with an irregular shoreline. Low invisible water collision keeps players on land.
 for(let i=0;i<11;i++){const z=35+i*2.6,x=17+(i-5)*.38,w=24*Math.sqrt(Math.max(.08,1-((i-5)/5.6)**2));bbGresCollider(x,z,w,.8,2.65,0,'gresLake')}
@@ -1953,7 +1957,7 @@ function bbGresChurchDetail(){
  for(const s of [-1,1]){
   box(-37,7.05,-40+s*6.64,27.3,.28,.52,'#c1aa84');
   for(let i=0;i<14;i++)box(-50+i*2,7.33,-40+s*6.64,.95,.58,.53,bbGresTrim);
-  for(let i=0;i<11;i++)for(let j=0;j<6;j++){const X=-49+i*2.36+(j%2)*.18;if(s===-1&&Math.abs(X+48.3)<1.4&&j<3)continue;box(X,.37+j*1.12,-40+s*6.76,.85,.32,.055,['#b4a088','#c0a581','#aa9474'][(i+j)%3])}
+  for(let i=0;i<11;i++)for(let j=0;j<6;j++){const X=-49+i*2.36+(j%2)*.18;if(s===-1&&Math.abs(X+48.3)<1.4&&j<3||s===1&&Math.abs(X+33)<1.72&&j<4)continue;box(X,.37+j*1.12,-40+s*6.76,.85,.32,.055,['#b4a088','#c0a581','#aa9474'][(i+j)%3])}
   // Blue clock face and raised, tiled tower trim.
   const Z=-40+s*3.69;
   roundSegment(V(-54,7.8,Z),V(-54,7.8,Z+s*.18),.83,.83,'#e6d8bd',20);
@@ -1979,14 +1983,26 @@ function bbGresChurchDetail(){
  for(let i=0;i<4;i++)box(-23.84,3.85,-40+(i-1.5)*.53,.10,2.49,.065,'#d6c2a2');
  box(-24.98,1.08,-40,.07,.66,2.3,'#9c2738');box(-25.02,1.08,-40,.08,.06,2.31,'#d8b45d');
 }
+function bbGresScriptWindowMesh(){
+ const p=bbGresBreakWindow,start=vertices.length;
+ // Tall coloured glass mosaic, decorative mullions, all masked together in the scripted event.
+ box(p.x,p.sill,p.z,p.w,3.83,.24,'#384c56');
+ for(const s of [-1,1]){const z=p.z+s*.14;
+  for(let i=0;i<4;i++)for(let j=0;j<7;j++)box(p.x+(i-1.5)*.68,p.sill+.12+j*.50,z,.62,.44,.045,['#7879a1','#e5bc68','#719aac','#8b576d','#92ac7c'][(i+j*2)%5]);
+  for(let i=-1;i<=1;i++)box(p.x+i*.68,p.sill+.06,z+s*.035,.075,3.70,.065,'#b9aa86');
+ }
+ wallCaptureKey(bbGresWindowPanel,start);
+ for(const s of [-1,1])box(p.x+s*1.54,p.sill,p.z,.15,3.85,.60,'#bba784');
+ box(p.x,p.sill-.035,p.z,3.18,.10,.65,'#cdbb9b');box(p.x,p.top,p.z,3.2,.17,.58,'#cdbb9b')
+}
 function bbGresChurchMesh(){
  box(-37,.02,-40,27,.11,13,'#c0b7a2');
  for(const b of bbGresBlocks.filter(b=>b[6]==='gresChurch')){const [x,z,w,h,d,y]=b;box(x,y,z,w,h,d,bbGresStone);if(h>1)for(let k=y+.72;k<y+h-.1;k+=.76)box(x,k,z,w+.025,.032,d+.025,'#8f9187')}
  // Stepped slate roof, stone buttresses, crenellated tower and arched window motifs.
  for(let i=0;i<8;i++)box(-37,7+i*.27,-40,27.6,.29,13.6-i*1.55,i%2?'#555b5b':'#404a4f');
  for(const s of [-1,1]){
-  for(const X of [-48,-40,-32,-25]){if(s===-1&&X===-48)continue;box(X,0,-40+s*6.6,.65,4.4,.92,bbGresTrim);box(X,4.1,-40+s*6.6,.92,.27,1.05,'#c3beae')}
-  for(const X of [-40,-33,-26]){bbGresStainedWindow(X,-40+s*6.82,2.25,1.6,3.0,s);bbGresGothic(X,-40+s*6.99,2.1,1.85,3.45,null,s);bbGresStainedWindow(X,-40+s*6.20,2.25,1.5,3.0,-s);bbGresGothic(X,-40+s*6.01,2.1,1.85,3.45,null,-s)}
+  for(const X of [-48,-40,-32,-25]){if(s===-1&&X===-48||s===1&&X===-32)continue;box(X,0,-40+s*6.6,.65,4.4,.92,bbGresTrim);box(X,4.1,-40+s*6.6,.92,.27,1.05,'#c3beae')}
+  for(const X of [-40,-33,-26]){if(s===1&&X===-33)continue;bbGresStainedWindow(X,-40+s*6.82,2.25,1.6,3.0,s);bbGresGothic(X,-40+s*6.99,2.1,1.85,3.45,null,s);bbGresStainedWindow(X,-40+s*6.20,2.25,1.5,3.0,-s);bbGresGothic(X,-40+s*6.01,2.1,1.85,3.45,null,-s)}
  }
  for(let i=0;i<4;i++){box(-54+(i%2?3.5:-3.5),0,-40+(i>1?3.7:-3.7),.7,15.9,.75,bbGresTrim)}
  for(let i=-3;i<=3;i+=2){box(-54+i,15,-43.6,.85,1.0,.65,bbGresTrim);box(-54+i,15,-36.4,.85,1.0,.65,bbGresTrim);box(-57.5,15,-40+i,.6,1,.8,bbGresTrim);box(-50.5,15,-40+i,.6,1,.8,bbGresTrim)}
@@ -2003,9 +2019,10 @@ function bbGresChurchMesh(){
   box(-48.3+s*.89,0,-46.10,.12,2.22,.60,'#654a35');
   box(-45.8+s*1.36,0,-28.8,.08,2.42,.10,'#a18455');
  }
+ bbGresScriptWindowMesh();
  // Nave: timber pews, centre aisle runner, original altar with candle stands, plants and cross.
  box(-36,.13,-40,22,.025,2.15,'#7f3537');
- for(let i=0;i<5;i++)for(const s of [-1,1]){const X=-43+i*3,Z=-40+s*3.65;box(X,.35,Z,.86,.45,2.6,'#795137');box(X-.38,.74,Z,.19,.66,2.6,'#986944');for(const o of [-1,1])box(X,.07,Z+o*1.16,.75,.72,.19,'#6d4935');box(X-.43,.85,Z,.12,.12,2.6,'#bd8b50')}
+ for(let i=0;i<5;i++)for(const s of [-1,1]){const X=-43+i*3.25,Z=-40+s*3.65;box(X,.35,Z,.79,.45,2.35,'#795137');box(X-.31,.74,Z,.16,.56,2.35,'#986944');for(const o of [-1,1])box(X,.07,Z+o*1.04,.69,.72,.19,'#6d4935');box(X-.35,.85,Z,.12,.12,2.35,'#bd8b50')}
  box(-24.45,.12,-40,1.5,.22,7.9,'#bcb7a9');box(-24.1,.34,-40,1.0,.19,7.4,'#d3cbb7');
  box(-24.5,.4,-40,1.1,.65,6.0,'#a28c75');box(-24.5,1.05,-40,1.35,.13,6.45,'#e9e1ce');
  box(-24.78,.78,-40,.11,.76,2.8,'#a06d3f');
@@ -2104,7 +2121,7 @@ for(let i=0;i<9;i++)bbGriffinOaks.push({x:-65.5-i*3.5,z:-66.7-(i%3)*.7,oak:true}
 for(const [x,z] of [[-72,-53.7],[-83,-53.7],[-92.5,-53.7],[-101,-50],[-102,-28],[-85,-29],[-84,-35]])bbGriffinOaks.push({x,z,oak:false});
 for(const t of bbGriffinOaks){const y=bbGriffinGrade(t.x,t.z);bbGresCollider(t.x,t.z,t.oak?1.1:.7,t.oak?4.8:3.5,t.oak?1.1:.7,y,'gresVillageTree')}
 const bbGriffinCars=[{x:-36.4,z:4.0,c:'#5d7387'},{x:-36.4,z:8.3,c:'#c4c5c4'},{x:-78.5,z:-29.1,c:'#77483d'},{x:-73.5,z:-29.1,c:'#607b6e'}];
-for(const t of bbGriffinCars)bbGresCollider(t.x,t.z,3.8,1.36,1.8,0,'gresParkedCar');
+
 function bbGriffinTerrainMesh(){
  const g=bbGriffin,xs=[g.end,g.lip,g.crest,g.entry],zs=[g.z-10,g.z-4.35,g.z-3.35,g.z-.045,g.z+.045,g.z+3.35,g.z+4.35,g.z+10];
  for(let i=0;i<xs.length-1;i++)for(let j=0;j<zs.length-1;j++){
@@ -2225,7 +2242,7 @@ function bbGresVillageExtension(){
  box(-36.5,.021,4.7,9.0,.07,13.3,'#747b7d');
  for(let i=0;i<5;i++)box(-36.3,.098,-.9+i*2.5,4.5,.018,.075,'#e4e3d0');
  box(-39.8,.10,4.8,.095,.018,12.5,'#e4e3d0');
- for(const car of bbGriffinCars){const{x,z,c}=car;box(x,.32,z,3.8,.60,1.70,c);box(x-.15,.92,z,1.95,.44,1.5,'#566c76');box(x-.15,1.35,z,2.05,.08,1.53,c);for(const s of [-1,1])for(const t of [-1,1])box(x+s*1.13,.05,z+t*.83,.64,.61,.27,'#272e31')}
+
  for(const t of bbGriffinOaks){
   const {x,z,oak}=t,y=bbGriffinGrade(x,z),h=oak?5.6:3.5,start=vertices.length;
   box(x,y,z,oak?1.1:.7,h,oak?1.1:.7,'#6d503a');
@@ -2275,12 +2292,13 @@ buildMap=function(force=false){
  bbGresLandscape();
  for(const s of [-1,1]){box(s*LIMIT,0,0,.35,1.0,span,'#74865b');box(0,0,s*LIMIT,span,1.0,.35,'#74865b')}
  staticMesh=cityChunkMesh(new Float32Array(vertices));vertices=[];battleMeshMap=map;groundMesh=null;worldMesh=null;staticBSP=null;
+ if(wallIsBroken(bbGresWindowPanel))wallMaskGroup(bbGresWindowPanel,false);
  if(gl&&!contextLost(gl)){gl.bindBuffer(gl.ARRAY_BUFFER,bufStatic);gl.bufferData(gl.ARRAY_BUFFER,staticMesh,gl.STATIC_DRAW)}
 };
 let bbGresRun=null;
 const bbGresActive=()=>map===bbGresMap&&match==='gauntlet'&&mode==='play';
 const bbGresPlayerBase=spawnPlayer;
-spawnPlayer=function(...args){const p=bbGresPlayerBase(...args);if(map===bbGresMap)Object.assign(p,bbGresStart,{yaw:Math.atan2(bbGresTree.x-bbGresStart.x,bbGresTree.z-bbGresStart.z),pitch:0});return p};
+spawnPlayer=function(...args){const p=bbGresPlayerBase(...args);if(map===bbGresMap){const spot=safeGround(bbGresStart.x,bbGresStart.z);Object.assign(p,spot,{yaw:Math.atan2(bbGresTree.x-spot.x,bbGresTree.z-spot.z),pitch:0})};return p};
 const bbGresDemoBase=demo;
 demo=function(...args){bbGresDemoBase(...args);if(map===bbGresMap){Object.assign(player,bbGresStart,{y:.7,yaw:Math.atan2(bbGresTree.x-bbGresStart.x,bbGresTree.z-bbGresStart.z)});bots=[]}};
 /* Heritage rescue: objectives are independent and there is no defeat timer. */
@@ -2308,8 +2326,8 @@ initMission=function(...args){
  for(let i=0;i<6;i++){const a=i*Math.PI/3+.18,p=safeGround(bbGresTree.x+Math.sin(a)*3.35,bbGresTree.z+Math.cos(a)*3.35),tool=i<4?(i%2?'axe':'chainsaw'):null;
   const b=bbGresEnemy(2200+i,p,{gresKind:'tree',gresTool:tool,name:tool?(tool==='axe'?'AXE LOGGER BOT':'CHAINSAW LOGGER BOT'):'LOGGER GUARD',humanEnemy:!tool,hunter:false,boss:false,scale:tool?.94:1,hp:tool?100:125,enemyWeapon:tool?null:'rifle',armor:tool?'#ba7644':'#626c52'});bots.push(b)
  }
- bots.push(bbGresEnemy(2210,safeGround(-30,-40),{gresKind:'church',name:'CHURCH HUNTER · BOSS',hunter:true,boss:true,humanEnemy:false,scale:1.55,hp:600,armor:'#8b9673'}));
- bots.push(bbGresEnemy(2211,safeGround(-43,-40),{gresKind:'church',name:'MINIGUN MINI-BOSS',hunter:false,boss:false,objectiveBoss:true,humanEnemy:true,scale:1.12,hp:320,enemyWeapon:'minigun',armor:'#675773'}));
+ bots.push(bbGresEnemy(2210,safeGround(-30,-40),{gresKind:'church',name:'CHURCH HUNTER · BOSS',hunter:true,boss:true,humanEnemy:false,scale:1.55,hp:1200,armor:'#8b9673'}));
+ bots.push(bbGresEnemy(2211,safeGround(-43,-40),{gresKind:'church',name:'MINIGUN MINI-BOSS',hunter:false,boss:false,objectiveBoss:true,humanEnemy:true,scale:1.12,hp:640,enemyWeapon:'minigun',armor:'#675773'}));
  pickups=[[-26,-15],[-18,-27],[-48,-24],[34,39],[-47,-30],[-26,-38]].map(([x,z],i)=>({...safeGround(x,z),kind:i%2?'ammo':'health',color:i%2?'#ffd786':'#74ffc0',cd:0}));
  announce('GRESFORD · RESTORE THE YEW & RECOVER THE BELLS · NO TIME LIMIT');
 };
@@ -2846,7 +2864,7 @@ function bbJoshExhibits(){
  // Side faces have weathered carving lines, not modern lettering.
  for(const s of [-1,1])for(let j=0;j<3;j++)box(a+s*.294,.53+j*.12,b-.04,.021,.027,.31,'#777d75');
  // Carved choir-seat motifs and a colourful interpretive Lady Chapel window.
- for(let i=0;i<6;i++)for(const s of [-1,1]){const X=-43+i*2.4,Z=-40+s*3.65;box(X,.64,Z,.095,.16,.65,'#b38758');for(let j=0;j<3;j++)box(X+.058,.66,Z-.22+j*.22,.03,.10,.10,['#735437','#d2a56d'][j%2])}
+ for(let i=0;i<5;i++)for(const s of [-1,1]){const X=-43+i*3.25,Z=-40+s*3.65;box(X,.64,Z,.095,.16,.65,'#b38758');for(let j=0;j<3;j++)box(X+.058,.66,Z-.22+j*.22,.03,.10,.10,['#735437','#d2a56d'][j%2])}
  for(let i=0;i<3;i++)for(let j=0;j<3;j++){
   const X=-26+(i-1)*.41,Y=2.60+j*.74,Z=-46.00;
   box(X,Y,Z,.10,.40,.035,['#d5bc78','#9ab3c2','#a58eae'][(i+j)%3]);box(X,Y+.42,Z,.15,.15,.044,'#d5b58c');box(X,Y+.58,Z,.22,.06,.042,'#c9ad6a');
@@ -3223,5 +3241,194 @@ function bbGriffinActorMesh(j){
 }
 const bbGriffinDynPrior=dynamicGeometry;
 dynamicGeometry=function(...args){const base=bbGriffinDynPrior(...args);if(!bbGriffinStroll())return base;const previous=vertices;vertices=[];try{for(const j of Object.values(bbGresRun.griffin?.pubs||{}))bbGriffinActorMesh(j);const out=new Float32Array(base.length+vertices.length);out.set(base);out.set(vertices,base.length);return out}finally{vertices=previous}};
+
+
+// V31 — functional village vehicles, random garden dogs and phased church bosses.
+const bbGresCarList=[],bbGresGardenDogs=[];
+function bbGresCarInvalidate(){bbGresPhysIndex=null;bbGresPhysCount=-1;navCache.clear()}
+const bbGresCarParkPrior=cityCarPark;
+cityCarPark=function(a){
+ if(!a?.gresCar)return bbGresCarParkPrior(a);
+ if(a.block)return;const q=CITY_CAR_TYPES[a.type],c=Math.abs(Math.cos(a.yaw)),s=Math.abs(Math.sin(a.yaw));a.block=bbGresCollider(a.x,a.z,q.w*c+q.d*s,q.h,q.w*s+q.d*c,a.y||0,'gresParkedCar');bbGresCarInvalidate()
+};
+const bbGresCarUnblockPrior=cityCarUnblock;
+cityCarUnblock=function(a){if(!a?.gresCar)return bbGresCarUnblockPrior(a);if(a.block){const i=bbGresBlocks.indexOf(a.block);if(i>=0)bbGresBlocks.splice(i,1);a.block=null;bbGresCarInvalidate()}};
+function bbGresCarAdd(x,z,yaw,type,color){
+ const a={x,z,y:.025,yaw,type,color,gresCar:true,cityProp:'parked',hp:180,maxHp:180,claimed:false,destroyed:false};
+ if(!cityCarClear(a,x,z,yaw))return null;bbGresCarList.push(a);cityCarPark(a);return a
+}
+function bbGresVehicleReset(){
+ for(let i=bbGresBlocks.length-1;i>=0;i--)if(bbGresBlocks[i][6]==='gresParkedCar')bbGresBlocks.splice(i,1);
+ bbGresCarList.length=0;bbGresGardenDogs.length=0;bbGresCarInvalidate();
+ for(const [i,t] of bbGriffinCars.entries())bbGresCarAdd(t.x,t.z,Math.PI/2,i%CITY_CAR_TYPES.length,t.c);
+ const colors=['#748fa2','#bd6d44','#d0d3cd','#5b7661','#6a5e83','#96774d','#313e4b'];
+ for(const [i,h] of bbGresHouses.entries()){
+  const side=h.face===0?1:-1;
+  if(i%5===0){const x=h.x+(i%2?1:-1)*(h.w/2+1.5),z=h.z+side*(h.d/2+2.4);if(!bbGresRoads.some(r=>bbGresSegGap(x,z,r)<r.w/2+1.1))bbGresCarAdd(x,z,0,i%CITY_CAR_TYPES.length,colors[i%colors.length])}
+  if(Math.random()<.24){const x=h.x+(Math.random()<.5?-1:1)*h.w*.26,z=h.z+side*(h.d/2+1.15);if(!blocked(x,z,0,.20,.5))bbGresGardenDogs.push({x,z,y:.07,yaw:i*1.7,coat:i%3,home:{x,z},phase:Math.random()*6.28})}
+ }
+ for(const [i,[x,z,yaw]] of [[8,117,Math.PI/2],[14,117,Math.PI/2],[100,120,Math.PI/2],[108,120,Math.PI/2],[45,154,0],[-60,134,Math.PI/2],[24,124,0],[30,73,0]].entries())bbGresCarAdd(x,z,yaw,(i+2)%CITY_CAR_TYPES.length,colors[(i+2)%colors.length])
+}
+const bbGresCarClearPrior=cityCarClear;
+cityCarClear=function(a,x,z,yaw){
+ if(!a?.gresCar)return bbGresCarClearPrior(a,x,z,yaw);
+ const q=CITY_CAR_TYPES[a.type],c=Math.cos(yaw),s=Math.sin(yaw),ac=Math.abs(c),as=Math.abs(s),hw=q.w/2+.025,hl=q.d/2+.035,wx=ac*hw+as*hl,wz=as*hw+ac*hl;
+ if(Math.abs(x)+wx>LIMIT-1||Math.abs(z)+wz>LIMIT-1)return false;
+ for(const b of cityPhysicsNear(x,z,Math.max(wx,wz)+.12)){if(b===a.block||wallIsBroken(b)||(b[5]||0)>=q.h+.09||(b[5]||0)+b[3]<.21)continue;const dx=b[0]-x,dz=b[1]-z,bw=b[2]/2,bd=b[4]/2;if(Math.abs(dx)<wx+bw&&Math.abs(dz)<wz+bd&&Math.abs(dx*c-dz*s)<hw+bw*ac+bd*as&&Math.abs(dx*s+dz*c)<hl+bw*as+bd*ac)return false}
+ return true
+};
+const bbGresCarCandidatePrior=cityCarCandidate;
+cityCarCandidate=function(range=1.1,auto=false,mx=0,mz=0){
+ if(!bbGresActive())return bbGresCarCandidatePrior(range,auto,mx,mz);
+ if(paused||finishResult||!player||cityRide||vehicleOn||cityRideLock>0||player.crouched||player.rollT>0||player.y>.55||bbGriffinInside())return null;
+ if(auto&&Math.hypot(mx,mz)<.15)return null;
+ let best=null,nearest=Infinity;const dx=Math.cos(player.yaw)*mx+Math.sin(player.yaw)*mz,dz=Math.cos(player.yaw)*mz-Math.sin(player.yaw)*mx;
+ for(const a of bbGresCarList){if(a.destroyed||Math.abs(a.x-player.x)>5||Math.abs(a.z-player.z)>5)continue;
+  const q=CITY_CAR_TYPES[a.type],c=Math.cos(a.yaw),s=Math.sin(a.yaw),x=player.x-a.x,z=player.z-a.z,lx=x*c-z*s,lz=x*s+z*c,side=lx>=0?1:-1,edge=Math.abs(lx)-q.w/2;
+  if(edge<-.26||edge>range||Math.abs(lz)>q.d*.40||auto&&side*(dx*c-dz*s)>-.28||!cityCarClear(a,a.x,a.z,a.yaw))continue;
+  const score=Math.abs(edge)+Math.abs(lz)*.24;if(score<nearest){nearest=score;best={a,side}}
+ }return best
+};
+const bbGresCarLandingPrior=cityCarLanding;
+cityCarLanding=function(a,side=1){
+ if(!a?.gresCar)return bbGresCarLandingPrior(a,side);
+ const q=CITY_CAR_TYPES[a.type];for(const k of [side,-side])for(const d of [.65,1.15,1.7,2.5])for(const z of [0,-q.d*.42,q.d*.42]){const p=cityVehiclePoint(a,k*(q.w/2+d),0,z);p.y=bbGriffinGrade(p.x,p.z);if(!blocked(p.x,p.z,p.y,.36,1.82))return p}return null
+};
+const bbGresCarActionPrior=cityCarAction;
+cityCarAction=function(){if(!bbGresActive())return bbGresCarActionPrior();if(paused||finishResult)return false;if(cityRide?.car.gresCar){if(cityRide.stage!=='enter')cityCarExit();return true}return cityCarEnter(cityCarCandidate(1.7))};
+const bbGresCarHUDPrior=cityCarHUD;
+cityCarHUD=function(){if(!bbGresActive())return bbGresCarHUDPrior();const btn=$('cityCarAction'),speed=$('cityCarSpeed');if(!btn||!speed)return;const ride=!paused&&!finishResult?cityRide:null,offer=ride?null:cityCarCandidate(1.7);btn.hidden=!(ride||offer);speed.hidden=!ride;if(offer)btn.textContent='GET IN · Q / L1';if(ride){btn.textContent='EXIT CAR · Q / L1';speed.textContent=Math.round(Math.abs(ride.speed)*3.6)+' km/h · W/S OR LEFT STICK · STEER A/D'}};
+const bbGresCarMovePrior=cityCarMove;
+cityCarMove=function(dt,mx,mz){
+ if(!bbGresActive())return bbGresCarMovePrior(dt,mx,mz);
+ cityRideLock=Math.max(0,cityRideLock-dt);if(finishResult)return false;
+ if(!cityRide&&!cityCarEnter(cityCarCandidate(.68,true,mx,mz)))return false;
+ const r=cityRide,a=r.car;if(!a.gresCar)return false;
+ if(r.stage==='drive'&&dist(player,a)>5){cityRide=null;cityCarPark(a);cityRideLock=1;return false}
+ if(a.destroyed){if(cityCarExit(true))return true;r.speed=0;return true}
+ if(r.stage==='enter'){r.age+=dt;const t=Math.min(1,r.age/.48);Object.assign(player,{x:r.from.x+(a.x-r.from.x)*t,z:r.from.z+(a.z-r.from.z)*t,y:bbGriffinGrade(a.x,a.z),vy:0});if(t>=1){r.stage='drive';player.yaw=a.yaw;player.pitch=0}jumpRequest=false;return true}
+ const target=mz>=0?mz*20:mz*7,rate=Math.abs(mz)<.05?20:12;r.speed+=clamp(target-r.speed,-rate*dt,rate*dt);
+ const turn=mx*dt*1.65*clamp(Math.abs(r.speed)/3,0,1)*(r.speed<0?-1:1),yaw=a.yaw+turn;
+ if(Math.abs(turn)>.0001&&cityCarClear(a,a.x,a.z,yaw)){a.yaw=yaw;player.yaw+=turn}
+ const distance=r.speed*dt,steps=Math.max(1,Math.ceil(Math.abs(distance)/.32));
+ for(let i=0;i<steps;i++){const x=a.x+Math.sin(a.yaw)*distance/steps,z=a.z+Math.cos(a.yaw)*distance/steps;if(!cityCarClear(a,x,z,a.yaw)){r.speed=0;break}a.x=x;a.z=z}
+ a.y=bbGriffinGrade(a.x,a.z)+.025;Object.assign(player,{x:a.x,z:a.z,y:a.y-.025,vy:0});jumpRequest=false;return true
+};
+const bbGresPadPrior=pollGamepad;
+pollGamepad=function(...args){const prior=!!padPrevious?.[4];const result=bbGresPadPrior(...args);if(bbGresActive()&&!prior&&padPrevious?.[4]&&padArmed&&!paused)cityCarAction();return result};
+const bbGresCarRayPrior=hqVehicleRay;
+hqVehicleRay=function(o,d,limit){
+ if(!bbGresActive())return bbGresCarRayPrior(o,d,limit);let best=null,t=limit+.0001;
+ for(const a of bbGresCarList){if(a.destroyed||a===cityRide?.car||!a.block)continue;const [x,z,w,h,l,y=0]=a.block,q=rayBox(o,d,V(x-w/2,y,z-l/2),V(x+w/2,y+h,z+l/2),t);if(q<=limit+.0001&&q<t){best={vehicle:a,distance:q};t=q}}
+ return best
+};
+const bbGresCarDamagePrior=hqVehicleDamage;
+hqVehicleDamage=function(a,damage,source,impact){
+ if(!bbGresActive()||!a?.gresCar)return bbGresCarDamagePrior(a,damage,source,impact);
+ if(a.destroyed)return false;cityPropDamage(a,damage,source,impact);if(a.destroyed){a.blastDone=true;visualBlast(V(a.x,a.y+.75,a.z),3.7,true,'city-car-fireball');announce('CAR DESTROYED')}return true
+};
+const bbGresCarBlastPrior=hqVehiclesBlast;
+hqVehiclesBlast=function(p,r,damage,direct,weapon){if(!bbGresActive())return bbGresCarBlastPrior(p,r,damage,direct,weapon);for(const a of bbGresCarList)if(!a.destroyed&&(a===direct||dist(a,p)<r+1&&Math.abs(p.y-a.y)<r+2))hqVehicleDamage(a,damage*(a===direct?1:.7),weapon,p)};
+const bbGresSpeedPrior=cityJourneySpeed;
+cityJourneySpeed=function(){return bbGresActive()&&!cityRide&&!vehicleOn?1.6:bbGresSpeedPrior()};
+const bbGresVehicleInitPrior=initMission;
+initMission=function(...args){const r=bbGresVehicleInitPrior(...args);if(bbGresActive())bbGresVehicleReset();return r};
+const bbGresVehicleDynPrior=dynamicGeometry;
+dynamicGeometry=function(...args){
+ const base=bbGresVehicleDynPrior(...args);if(map!==bbGresMap)return base;const prev=vertices;vertices=[];try{
+ for(const a of bbGresCarList){const d=dist(a,player);if(d>65||a===cityRide?.car&&cityRide.stage==='drive')continue;cityCarVariant(a,a.destroyed?'#3e4143':a.color,!lite()&&d<35);if(a.destroyed){const q=CITY_CAR_TYPES[a.type];local(a,0,q.h*.58,q.d*.31,q.w*.76,.04,q.d*.27,'#202326')}}
+ for(const a of bbGresGardenDogs){if(dist(a,player)>42)continue;const t=matchElapsed*.52+a.phase,p={...a,x:a.home.x+Math.cos(t)*.42,z:a.home.z+Math.sin(t)*.34,yaw:t+Math.PI*.5};cityLittleDog(p,matchElapsed*3)}
+ const out=new Float32Array(base.length+vertices.length);out.set(base);out.set(vertices,base.length);return out
+ }finally{vertices=prev}
+};
+
+const bbGresSnipersPrior=roamingSnipers;
+roamingSnipers=function(count=4){
+ if(!bbGresActive())return bbGresSnipersPrior(count);
+ const wanted=Math.max(1,Math.floor(count/2));
+ const sorted=bbGresPlants.filter(t=>dist(t,player)>13).sort((a,b)=>dist(a,player)-dist(b,player));
+ let n=0;
+ for(const t of sorted){if(n>=wanted)break;
+  for(let i=0;i<8;i++){const a=i*Math.PI/4,x=t.x+Math.cos(a)*1.65,z=t.z+Math.sin(a)*1.65;
+   if(blocked(x,z,0,.65,1.95)||bots.some(b=>b.hp>0&&dist(b,{x,z})<7))continue;
+   bots.push(bbGresEnemy(1950+n,{x,z,y:0},{gresKind:'treeSniper',humanEnemy:true,enemyWeapon:'sniper',name:'TREE-SIDE SNIPER',sniper:true,routeSniper:true,prone:false,sniperAlert:true,hp:105,armor:'#596c58'}));n++;break
+  }
+ }
+};
+function bbGresStartBossEscape(b){
+ if(b.gresEscaped||b.gresEscape)return;
+ b.gresEscape={t:0,stage:0,from:{x:b.x,z:b.z,y:b.y}};b.gresJump=null;b.gresHide=0;b.poseHeight=1;b.crouched=false;
+ b.freeze=b.dogStun=b.taserT=b.captureT=0;announce('THE CHURCH HUNTER IS ESCAPING!');
+}
+const bbGresHitBossPrior=hitBot;
+hitBot=function(b,dmg,freeze=false,head=false,source=currentGun().id,...rest){
+ if(bbGresActive()&&b?.gresKind==='church'&&b.boss&&!b.gresEscaped&&b.hp>0){
+  if(b.gresEscape)return;
+  const threshold=b.maxHp*.2,m=(ownerEnabled&&powers.mega?5:1)*(boostActive('ampboost')?2:1)*(head?1.35:1)*(studySkill('musashi')&&item(guns,source)?.melee?1.25:1);
+  if(dmg>0)dmg=Math.min(dmg,Math.max(0,(b.hp-threshold)/m));
+  const r=bbGresHitBossPrior(b,dmg,freeze,head,source,...rest);
+  if(b.hp<=threshold+.001){b.hp=threshold;bbGresStartBossEscape(b)}return r
+ }
+ return bbGresHitBossPrior(b,dmg,freeze,head,source,...rest)
+};
+function bbGresShatterWindow(){
+ if(!bbGresRun||bbGresRun.windowBroken)return;
+ bbGresRun.windowBroken=true;wallDamage.set(bbGresWindowPanel,{hits:1,visualHits:1,breached:true,arena:map});wallMaskGroup(bbGresWindowPanel,true);navCache.clear();
+ const w=bbGresBreakWindow,colors=['#9fc8d4','#c2ad68','#797fa3','#a86e76','#8ca77e'];
+ for(let i=0;i<24;i++){let p=V(w.x+rand(-1.24,1.24),rand(1.1,4.2),w.z);debris.push({p,v:V(rand(-3,3),rand(.5,4),rand(1,5)),w:rand(.08,.20),h:rand(.10,.26),d:.035,rot:rand(0,6),spin:rand(-8,8),color:colors[i%5],age:0,life:rand(.7,1.55)})}
+ sparkAt(V(w.x,2.3,w.z),'#cce5ec',16);sound(1050,'sawtooth',.20,.035);sound(530,'triangle',.28,.045);announce('STAINED GLASS SHATTERED · FOLLOW THE HUNTER');
+}
+function bbGresEscapeTick(b,dt){
+ const s=b.gresEscape;s.t+=dt;const goals=[{x:-33,z:-40,d:.85,h:1.2,y:0},{x:-33,z:-35.2,d:.67,h:1.55,y:.8},{x:-33,z:-30.5,d:.75,h:.76,y:0}];
+ const g=goals[s.stage],u=clamp(s.t/g.d,0,1),ease=u*u*(3-2*u);b.x=s.from.x+(g.x-s.from.x)*ease;b.z=s.from.z+(g.z-s.from.z)*ease;b.y=s.from.y+(g.y-s.from.y)*ease+Math.sin(u*Math.PI)*g.h;
+ b.yaw=Math.atan2(g.x-s.from.x,g.z-s.from.z);b.moving=true;b.walk=matchElapsed*9;b.poseHeight=1;
+ if(s.stage===2&&u>.3)bbGresShatterWindow();
+ if(u>=1){if(s.stage===2){bbGresShatterWindow();b.gresEscape=null;b.gresEscaped=true;b.safePose={x:b.x,z:b.z,y:0};b.cooldown=.35;b.gresHopCD=1;b.y=0;announce('CHURCH HUNTER · FINISH THE BATTLE OUTSIDE')}else{s.stage++;s.t=0;s.from={x:b.x,z:b.z,y:b.y}}}
+}
+const bbGresEnsurePrior=ensureRobotClear;
+ensureRobotClear=function(b){if(bbGresActive()&&b?.gresKind==='church'&&(b.gresEscape||b.gresJump))return;return bbGresEnsurePrior(b)};
+const bbGresRadiusPrior=robotRadius;
+robotRadius=function(b){return bbGresActive()&&b?.gresKind==='church' ? .59 :bbGresRadiusPrior(b)};
+function bbGresChurchInside(p){return p.x>-50.2&&p.x<-23.8&&p.z>-46.2&&p.z<-33.8}
+function bbGresBossCombat(b,dt){
+ if(b.hp<=0)return;
+ for(const k of ['flash','freeze','dogStun','taserT','captureT','cooldown','dogGrabCD','dogImmune','gresHopCD','gresHide'])b[k]=Math.max(0,(b[k]||0)-dt);
+ b.moving=false;b.yaw=Math.atan2(player.x-b.x,player.z-b.z);
+ if(b.boss&&!b.gresEscaped&&!b.gresEscape&&b.hp<=b.maxHp*.2){b.hp=b.maxHp*.2;bbGresStartBossEscape(b)}
+ if(b.gresEscape){bbGresEscapeTick(b,dt);return}
+ if(b.gresJump){const j=b.gresJump;j.t+=dt;const u=clamp(j.t/.76,0,1);b.x=j.x+(j.X-j.x)*u;b.z=j.z+(j.Z-j.z)*u;b.y=Math.sin(u*Math.PI)*1.55;b.moving=true;b.walk=matchElapsed*9;b.poseHeight=1;b.crouched=false;if(u>=1){b.gresJump=null;b.y=0;b.gresHide=.95;b.safePose={x:b.x,z:b.z,y:0}}return}
+ if(b.freeze||b.dogStun||b.taserT||b.captureT||b.dogHolding)return;
+ b.poseHeight=b.gresHide>0?.6:1;b.crouched=b.gresHide>0;
+ const d=dist(b,player),active=b.gresEscaped?d<37:bbGresChurchInside(player);
+ if(!active)return;
+ if(!b.gresHide&&b.cooldown<=0&&lineClear(V(b.x,b.y+1.35*(b.scale||1),b.z),eye())){botFire(b);b.cooldown=Math.max(.25,b.cooldown||1.1)}
+ if(b.gresHopCD<=0&&d<20){
+  const candidates=[];
+  if(b.gresEscaped){for(let i=0;i<8;i++){const a=i*Math.PI/4;candidates.push({x:b.x+Math.cos(a)*3.7,z:b.z+Math.sin(a)*3.7})}}
+  else for(const x of [-44.5,-41.4,-38.1,-34.9,-31.6,-28.6])for(const z of [-43,-40,-37])candidates.push({x,z});
+  const viable=candidates.filter(p=>dist(p,b)>1.7&&dist(p,b)<6.5&&dist(p,player)>2&&(!b.gresEscaped||p.z>-32&&p.z<-14&&p.x>-57&&p.x<-22)&&!blocked(p.x,p.z,0,.6,2.9)&&!bots.some(a=>a!==b&&a.hp>0&&dist(a,p)<1.7));
+  viable.sort((a,c)=>Number(lineClear(eye(),V(a.x,.65,a.z)))-Number(lineClear(eye(),V(c.x,.65,c.z)))||dist(a,b)-dist(c,b));
+  if(viable.length){const p=viable[0];b.gresJump={x:b.x,z:b.z,X:p.x,Z:p.z,t:0};b.gresHide=0}b.gresHopCD=2.6+Math.random()*1.7
+ }
+}
+const bbGresBossAIPrior=updateBot;
+updateBot=function(b,dt){
+ if(!bbGresActive())return bbGresBossAIPrior(b,dt);
+ if(b.gresKind==='church')return bbGresBossCombat(b,dt);
+ if(b.gresKind==='treeSniper'){
+  if(b.hp<=0)return;for(const k of ['flash','freeze','dogStun','taserT','captureT','cooldown','dogGrabCD','dogImmune'])b[k]=Math.max(0,(b[k]||0)-dt);
+  b.prone=false;b.poseHeight=1;b.crouched=false;b.moving=false;b.yaw=Math.atan2(player.x-b.x,player.z-b.z);
+  if(!b.freeze&&!b.dogStun&&!b.taserT&&!b.captureT&&!b.dogHolding&&b.cooldown<=0&&dist(b,player)<38&&lineClear(V(b.x,1.5,b.z),eye())){botFire(b);b.cooldown=Math.max(1,b.cooldown||2)}return
+ }
+ return bbGresBossAIPrior(b,dt)
+};
+const bbGresEscapeObjectivePrior=objectiveTarget;
+objectiveTarget=function(...args){
+ if(bbGresActive()&&bbGresRun&&!bbGresRun.roaming&&!bbGresRun.roamPrompt&&!finishResult&&bbGresRun.restored&&bbGresRun.collected){
+  const b=bots.find(b=>b.gresEscaped&&b.hp>0);
+  if(b&&!bots.some(a=>a!==b&&a.gresKind==='church'&&a.hp>0))return {p:bbGresChurchInside(player)?{x:bbGresBreakWindow.x,z:bbGresBreakWindow.z,y:.62}:b,name:'CHURCH HUNTER · OUTSIDE'}
+ }
+ return bbGresEscapeObjectivePrior(...args)
+};
 
 })();
