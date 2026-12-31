@@ -554,4 +554,15 @@ scrollCueClick=function(){
 };
 $('scrollCue').style.pointerEvents='auto';$('scrollCue').style.cursor='pointer';$('scrollCue').onclick=scrollCueClick;
 
+
+// Use the existing supplied jungle main-theme cue in the lobby in 80s Action Movie Mode.
+// Keep music-off preferences, rest/meditation, and mission memorials intact.
+const priorActionLobbyMusicChoice=musicChoice;
+musicChoice=function(){
+ if(mode==='menu'&&actionFilmMode&&!paceMeditating&&!(paceContext&&!paceInAcademy)&&!memorialActive&&!failureReportActive&&musicChoices.battle!=='off'&&musicIds.includes('jungle-theme')){
+  musicRadioSelected=false;return 'jungle-theme';
+ }
+ return priorActionLobbyMusicChoice();
+};
+
 })();
