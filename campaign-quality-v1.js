@@ -5122,10 +5122,29 @@ const bb47Selected=()=>match==='contract'&&!!bb47Jobs[jobSelected?.kind];
 const bb47Active=()=>mode==='play'&&map===JUNGLE_MAP&&match==='contract'&&!!bb47Jobs[jobRun?.kind];
 let bb47Blocks=[];
 function bb47Cleanup(){if(!bb47Blocks.length)return;for(const b of bb47Blocks){const a=arenas[JUNGLE_MAP].blocks,i=a.indexOf(b);if(i>=0)a.splice(i,1)}bb47Blocks=[];navCache.clear();menuMeshPending=true}
+// Launch these contracts immediately, just like the original lobby campaign buttons.
+const bb49CampaignButtons=new Map();
+function bb49LaunchCampaign(id){
+ const j=JOBS[id],b=bb49CampaignButtons.get(id);
+ if(!j||mode!=='menu'||accountLayer?.isOpen()||briefingState)return false;
+ jobSelected=null;selectMatch('contract');jobSelected=j;map=JUNGLE_MAP;lastBattleMap=map;
+ buildMap();syncMapChoices();
+ document.querySelectorAll('[data-match],[data-bb47job]').forEach(x=>{x.classList.toggle('active',x===b);if(x.hasAttribute('data-bb47job'))x.setAttribute('aria-pressed',String(x===b))});
+ $('menuEyebrow').textContent='JUNGLE CAMPAIGN';$('title').textContent=j.name.toUpperCase();$('menuSub').textContent=j.desc;$('play').innerHTML='START CAMPAIGN · EARN CASH ▶';
+ lobbyFoldLabels();
+ // Standard launch path preserves recovery prompts, operator checks and the selected job.
+ startFromUI(true);return mode==='play';
+}
+const bb49FoldLabels=lobbyFoldLabels;
+lobbyFoldLabels=function(...args){const result=bb49FoldLabels(...args);if(match==='contract'&&bb49CampaignButtons.has(jobSelected?.kind))$('foldModeValue').textContent=jobSelected.name;return result};
+const bb49SelectMatch=selectMatch;
+selectMatch=function(...args){const result=bb49SelectMatch(...args);for(const b of bb49CampaignButtons.values()){b.classList.remove('active');b.setAttribute('aria-pressed','false')}return result};
+bridgeButton.dataset.bb47job='bridgebuild';bridgeButton.setAttribute('aria-pressed','false');bb49CampaignButtons.set('bridgebuild',bridgeButton);bridgeButton.onclick=()=>bb49LaunchCampaign('bridgebuild');
 for(const [id,j] of Object.entries(bb47Jobs)){
- const b=document.createElement('button');b.type='button';b.className='choice';b.dataset.bb47job=id;b.textContent='EARN CASH · '+j.name;
+ const b=document.createElement('button');b.type='button';b.className='choice';b.dataset.bb47job=id;b.textContent='EARN CASH · '+j.name;b.setAttribute('aria-pressed','false');
  const small=document.createElement('small');small.textContent=j.desc;b.append(small);
- bridgeButton.parentNode.append(b);b.onclick=()=>{if(mode==='play'||accountLayer?.isOpen())return;selectMatch('contract');jobSelected=JOBS[id];map=JUNGLE_MAP;lastBattleMap=map;buildMap();demo();syncMapChoices();document.querySelectorAll('[data-match],[data-bb47job]').forEach(x=>x.classList.toggle('active',x===b));$('menuEyebrow').textContent='JUNGLE CAMPAIGN';$('title').textContent=j.name.toUpperCase();$('menuSub').textContent=j.desc;$('play').innerHTML='START CAMPAIGN · EARN CASH ▶';};
+ (bridgeButton.parentNode||document.querySelector('.game-campaigns')||document.getElementById('foldModeBody')).append(b);
+ bb49CampaignButtons.set(id,b);b.onclick=()=>bb49LaunchCampaign(id);
 }
 const bb47Brief=briefingGoals;briefingGoals=function(){return bb47Selected()?{title:jobSelected.name,gps:true,steps:[jobSelected.desc,'Follow This Way to each marked objective. The new courses pause the action while you learn.']}:bb47Brief()};
 const bb47Point=(x,z,label,extra={})=>({...safeGround(x,z),label,done:false,...extra});
