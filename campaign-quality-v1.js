@@ -6089,4 +6089,79 @@ const bb55StreetFXPrior=cityStreetLightFX;cityStreetLightFX=function(c){
  fx.restore();return result
 };
 
+
+/* V56 — compact mobile objective updates and reliable airborne collision. */
+(()=>{
+'use strict';
+const bb56Style=document.createElement('style');
+bb56Style.textContent=`
+html.mobile-fps-layout #hud #missionPrompt:not([hidden]),html.mobile-fps-layout #hud.single-wayfinder #missionPrompt:not([hidden]){
+ top:clamp(78px,15vh,112px)!important;left:50%!important;transform:translateX(-50%)!important;
+ width:min(270px,76vw)!important;max-width:76vw!important;min-height:0!important;max-height:none!important;
+ padding:7px 10px!important;gap:0!important;border-radius:10px!important;overflow:hidden!important;text-align:center!important;pointer-events:none!important
+}
+html.mobile-fps-layout #hud #missionPrompt .bb-art,html.mobile-fps-layout #hud #missionPrompt #missionPromptArt,html.mobile-fps-layout #hud #missionPromptDetail,html.mobile-fps-layout #hud #missionPromptBalance{display:none!important}
+html.mobile-fps-layout #hud #missionPrompt .mission-prompt-copy{padding:0!important;margin:0!important}
+html.mobile-fps-layout #hud #missionPrompt .mission-prompt-kicker{font-size:10px!important;line-height:1.15!important;margin:0 0 3px!important}
+html.mobile-fps-layout #hud #missionPromptTitle{font-size:clamp(13px,3.8vw,16px)!important;line-height:1.2!important;margin:0!important}
+html.mobile-fps-layout #assetOrderNotice:not([hidden]){top:26%!important;width:min(280px,80vw)!important;padding:7px 10px!important;border-radius:10px!important}
+html.mobile-fps-layout #assetOrderTitle{font-size:14px!important;line-height:1.15!important}
+html.mobile-fps-layout #assetOrderDetail{font-size:12px!important;line-height:1.25!important;margin-top:3px!important;display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+html.mobile-fps-layout #squadBriefingPanel .squad-brief-card{width:min(310px,88vw)!important;max-height:85dvh!important;overflow:auto!important;padding:10px!important;gap:7px!important}
+html.mobile-fps-layout #squadBriefingPhoto,html.mobile-fps-layout #squadBriefingHint,html.mobile-fps-layout #squadBriefingPanel .squad-brief-controls{display:none!important}
+html.mobile-fps-layout #squadBriefingPanel .squad-brief-head{gap:4px!important}
+html.mobile-fps-layout #squadBriefingPanel .squad-brief-next{padding:7px!important}
+html.mobile-fps-layout #squadBriefingPanel .squad-choices{gap:4px!important}
+html.mobile-fps-layout #squadBriefingPanel button{min-height:40px!important;padding:6px 9px!important;font-size:12px!important}
+@media(max-height:490px){html.mobile-fps-layout #hud #missionPrompt:not([hidden]),html.mobile-fps-layout #hud.single-wayfinder #missionPrompt:not([hidden]){top:clamp(45px,13vh,65px)!important;width:min(270px,76vw)!important;padding:6px 10px!important;gap:0!important;max-height:none!important}}
+`;
+document.head.append(bb56Style);
+const mobile=()=>mobileFpsLayout||mobileFpsWanted();
+const artPrior=missionArt;
+missionArt=function(...a){if(!mobile())return artPrior(...a)};
+const guidePrior=refreshMissionGuide;
+refreshMissionGuide=function(dt=0){const prev=missionGuideKey;const result=guidePrior(dt);if(mobile()&&prev!==missionGuideKey&&missionGuideT>0)missionGuideT=Math.min(5,missionGuideT);return result};
+
+// Outdoor sky is not a roof. Only bypass the old ceiling if it was the nearest collision.
+const rayPrior=worldRay;
+worldRay=function(o,d,limit=60){
+ const base=rayPrior(o,d,limit);
+ if((map!==CITY_MAP&&map!==bbGresMap)||d.y<=.000001)return base;
+ const cap=(ceiling-o.y)/d.y;
+ if(cap<0||cap>=limit||Math.abs(base-cap)>.00001)return base;
+ let end=limit;
+ for(const b of cityPhysicsRay(o,d,end)){
+  if(wallIsBroken(b))continue;
+  const [x,z,w,h,l,y=0,kind]=b;
+  const t=kind==='hqFence'||kind==='ibFence'||kind==='city:stadiumFence'?fenceBarRay(b,o,d,end):rayBox(o,d,V(x-w/2,y,z-l/2),V(x+w/2,y+h,z+l/2),end);
+  if(t<end)end=t;
+ }
+ for(const k of ['x','z']){const v=d[k];if(Math.abs(v)>.000001){const q=((v>0?LIMIT:k==='z'?worldMinZ():-LIMIT)-o[k])/v;if(q>=0&&q<end)end=q}}
+ return end
+};
+
+// Hit the actual hanging human as well as the canopy. Keep all normal wall/roof limits.
+const humanAirPrior=robotRayHit;
+robotRayHit=function(o,d,b,max){
+ const hit=humanAirPrior(o,d,b,max);
+ if(!heliPilots.includes(b)||b.landed||b.hp<=0||b.dropMode==='zipline')return hit;
+ const sc=b.scale||1,sy=Math.sin(b.yaw||0),cy=Math.cos(b.yaw||0),dx=o.x-b.x,dz=o.z-b.z;
+ const O=V((dx*cy-dz*sy)/sc,(o.y-b.y)/sc,(dx*sy+dz*cy)/sc),D=V((d.x*cy-d.z*sy)/sc,d.y/sc,(d.x*sy+d.z*cy)/sc);
+ let best=hit.distance,zone=hit.zone;
+ const parts=[[-.28,1.43,-.32,.28,1.98,.32,'head'],[-.40,.68,-.34,.40,1.43,.34,'body'],[-.57,.71,-.34,-.31,1.40,.39,'body'],[.31,.71,-.34,.57,1.40,.39,'body'],[-.30,-.04,-.31,.30,.79,.34,'leg']];
+ for(const [x,y,z,X,Y,Z,k] of parts){const t=rayBox(O,D,V(x,y,z),V(X,Y,Z),best);if(t<best){best=t;zone=k}}
+ return {distance:best,zone}
+};
+const castPrior=raycast;
+raycast=function(o,d,max=60,targets=bots,includeWildlife=false,includeAllies=false){
+ // Original player shots already include jungle/city paratroopers. Cover the other
+ // target-list paths too, without duplicating them or letting dead pilots shield targets.
+ if((map===JUNGLE_MAP||map===CITY_MAP||map===bbGresMap)&&!(includeWildlife&&(map===JUNGLE_MAP||map===CITY_MAP))&&targets===bots&&heliPilots.length){
+  const airborne=heliPilots.filter(p=>!p.landed&&p.hp>0&&!targets.includes(p));
+  if(airborne.length)targets=[...targets,...airborne]
+ }
+ return castPrior(o,d,max,targets,includeWildlife,includeAllies)
+};
+})();
+
 })();
