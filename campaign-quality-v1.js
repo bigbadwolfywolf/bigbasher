@@ -6306,14 +6306,29 @@ function bb74GenericSides(roof,blocks){
   const side=bb74Side(b,{x,z}),key=wallKey(b);if(!f.has(side))f.set(side,[]);if(!f.get(side).includes(key))f.get(side).push(key)
  }return [...f.values()]
 }
+// V82: roof removal invalidates NPC footing as well as the visual mesh.
+function bb82RoofRiders(roof){
+ if(map!==JUNGLE_MAP)return [];
+ const [x,z,w,h,d,y=0]=roof,top=y+h;
+ return [...new Set([...bots,...academySquad])].filter(a=>a&&a.hp>0&&!a.withdrawn&&!a.treePlatformFall&&!a.vehicleMounted&&!a.cityCombatVehicle&&!a.raceCar&&!a.canyonFall&&Number.isFinite(a.y)&&Math.abs(a.x-x)<=w/2+.24&&Math.abs(a.z-z)<=d/2+.24&&a.y>=top-.7&&a.y<=top+.95)
+}
+function bb82RoofDrop(a){
+ // Do not drop a character who is still standing on intact overlapping geometry.
+ const support=floorAt(a.x,a.z,a.y+.12,.08);if(support>=a.y-.23)return false;
+ if(!treePlatformFallStart(a,null))return false;
+ a.bb82RoofFall=true;a.roofAir=false;a.roofJump=null;a.roofGunner=false;a.airRoute=null;a.crouched=false;
+ if(a.guardHome?.y>1)a.guardHome={...a.treePlatformFall.end};
+ return true
+}
 function bb74Collapse(roof,sides,axis,base){
  if(!roof||bb74Fallen.has(roof)||bb74Broken(roof)||sides.filter(s=>s.some(bb74Broken)).length<3)return;
- const [x,z,w,h,d,y=0]=roof;
+ const [x,z,w,h,d,y=0]=roof,riders=bb82RoofRiders(roof);
  // Capture the original roof geometry before hiding it; rubble is visual-only to avoid trapping occupants.
  bb74Breach(roof);const spans=(wallMeshSpans.get(roof)||[]).filter(s=>s.backup),parts=[[],[]];
  let low=Infinity;for(const span of spans){const a=span.backup;for(let i=0;i+17<a.length;i+=18){const k=axis==='x'?0:2,c=(a[i+k]+a[i+k+6]+a[i+k+12])/3,j=c<(axis==='x'?x:z)?0:1;for(let n=0;n<18;n++)parts[j].push(a[i+n]);for(let n=1;n<18;n+=6)low=Math.min(low,a[i+n])}}
  const landing=Math.max(0,base||0);bb74Fallen.set(roof,{arena:map,x,z,w,d,y,low:Number.isFinite(low)?low:y,base:landing,axis,t:matchElapsed,parts:parts.map(p=>new Float32Array(p))});
  for(const keys of sides)for(const k of keys)bb74Breach(k);
+ for(const a of riders)bb82RoofDrop(a);
  shake=Math.max(shake,.13);wallFragments(V(x,Math.max(landing+.4,y-.5),z),lite()?12:28);announce('BUILDING COLLAPSED · ROOF DOWN')
 }
 let bb74LastCount=-1;
@@ -8341,3 +8356,15 @@ function bb71StreetMesh(){
 
 /* Coop admin mobile hold-to-rise control. */
 (function(){const b=document.createElement('button');b.type='button';b.textContent='↑ FLY';b.className='btn';b.style.cssText='position:absolute;right:13px;top:46%;z-index:99;pointer-events:auto;background:#243955;color:#ffdd87;border:2px solid #e8c86c;padding:9px 14px;touch-action:none';b.hidden=true;($('stage')||document.body).append(b);b.onpointerdown=e=>{e.preventDefault();e.stopPropagation();window.bb73FlyHeld=true;b.setPointerCapture?.(e.pointerId)};b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>{window.bb73FlyHeld=false};const prev=friendHUD;friendHUD=function(...args){const result=prev(...args);b.hidden=!(mode==='play'&&coopRun&&!paused&&!playerChute&&!capturedHeli()&&ownerPowerActive('fly'));if(b.hidden)window.bb73FlyHeld=false;return result};})();
+
+/* V82 — Advance collapse falls even for enemies outside the active AI render budget. */
+const bb82RoofBot=updateBot;updateBot=function(b,dt){if(b.bb82RoofFall&&b.treePlatformFall)return treePlatformFallTick(b,dt);return bb82RoofBot(b,dt)};
+const bb82RoofUpdate=update;update=function(dt){
+ const falling=map===JUNGLE_MAP&&mode==='play'&&!paused?[...new Set([...bots,...academySquad])].filter(a=>a.bb82RoofFall&&a.treePlatformFall).map(a=>[a,a.treePlatformFall,a.treePlatformFall.t]):[];
+ const result=bb82RoofUpdate(dt);
+ if(map===JUNGLE_MAP&&mode==='play'&&!paused)for(const [a,f,t] of falling){
+  if(a.treePlatformFall===f&&f.t===t)treePlatformFallTick(a,dt);
+  if(!a.treePlatformFall)delete a.bb82RoofFall
+ }
+ return result
+};
