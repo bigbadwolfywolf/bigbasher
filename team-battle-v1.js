@@ -3,7 +3,7 @@
 'use strict';
 if(window.BBTeamBattle)return;window.BBTeamBattle=true;
 let team=null,seq=0;
-const chatCodes=['gun','dance','sky','gg','nice','again','ready','teamwork'];
+const chatCodes=["gun","dance","sky","gg","nice","again","ready","teamwork","follow","wait","cover","left","right","heli","help","thanks","asset","safe"];
 const oldPoll=friendPoll,oldClose=friendClose,oldEnd=friendEnd,oldHUD=friendHUD,oldUpdate=friendUpdate,oldShoot=friendShoot;
 const parent=$('friendDuelOpen').parentNode;
 for(const [kind,label,sub] of [['21','ONLINE 2v1','Last player gets 150% health and speed'],['22','ONLINE 2v2','Two teams of two']]){const b=document.createElement('button');b.type='button';b.className='btn cta cta-hot online-choice';b.id='bbTeam'+kind;b.innerHTML='<span class="online-icon" aria-hidden="true">⚔️</span><b>'+label+'</b><small>'+sub+'</small>';b.onclick=()=>begin(kind);parent.appendChild(b)}
