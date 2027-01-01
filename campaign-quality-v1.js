@@ -966,7 +966,7 @@ function readCombatLoadout(){
  return defaults;
 }
 let combatSlot=0,runCombatLoadout=null,combatMag=new Map(),combatLoadoutPlayer=null;
-function useCombatLoadout(){return (!guestStarter||campaign()||map===JUNGLE_MAP||map===CITY_MAP||map===bbGresMap)&&!['friend','clay','race'].includes(match)&&!ringMode()}
+function useCombatLoadout(){return (!guestStarter||campaign()||map===JUNGLE_MAP||map===CITY_MAP||arenas[map]?.name==='Gresford · Heritage Defence')&&!['friend','clay','race'].includes(match)&&!ringMode()}
 function applyCombatSlot(n,initial=false){
  if(!runCombatLoadout||!player)return;
  if(!initial&&weaponSlot==='gun'&&active===runCombatLoadout[combatSlot])combatMag.set(active,player.ammo);
