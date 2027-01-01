@@ -8368,3 +8368,102 @@ const bb82RoofUpdate=update;update=function(dt){
  }
  return result
 };
+
+/* V83 — One-off field supply rewards at asset-free campaign checkpoints. */
+const bb83ID='bb_checkpoint_hybrid',bb83OperatorID='bb_checkpoint_twin';
+const bb83Profile={id:bb83OperatorID,name:'Twin Rotary',role:'Field reinforcement',localOnly:true,fee:0,wage:0,hp:240,damage:168,rate:.23,speed:5.3,range:31,color:'#344e58',skin:'#b58d6f',hair:'#303438',hairStyle:3,build:1,height:3};
+OPERATOR_PROFILES.push(bb83Profile);
+const bb83Weapon={...item(guns,'bb_uzimax'),id:bb83ID,name:'MEGA UZI · TRI-LAUNCHER',visual:'smg',cost:0,dmg:75,rate:item(guns,'bb_uzimax').rate/2,mag:90,rocket:{damage:175,blast:3.0,delay:1.25},desc:'Campaign-only field reward: double-rate SMG, attached rocket, triple-tap grenade.'};
+fxType[bb83ID]='metal';
+const bb83Labels={weapon:'MEGA UZI · 2× FIRE RATE + ROCKET + TRIPLE-TAP GRENADE',shield:'FORCE FIELD GENERATOR · RECHARGING SHIELD',speed:'SPEED BOOST · +50% ON FOOT',operator:'TWIN ROTARY OPERATOR · TWO MINIGUNS'};
+const bb83Colors={weapon:'#e1b05c',shield:'#6ccde9',speed:'#d29bf0',operator:'#80d6a5'};
+let bb83Run=null,bb83Clicks=[],bb83FriendMotion=false;
+function bb83Enabled(){return mode==='play'&&!!player&&!finishResult&&(['contract','extraction'].includes(match)||!!coopRun||map===bbGresMap||hopeOn())}
+function bb83Foot(){return !vehicleOn&&!hqRide&&!capturedHeli()&&!playerChute&&!cityRide&&!cityShortcutTransit}
+function bb83State(){
+ if(!bb83Run){bb83Run={player,seen:new Set(),order:['weapon','shield','speed','operator'].sort(()=>Math.random()-.5),count:0,marker:null,weapon:false,speed:false,shield:false,operator:false,previous:active,pending:false,grenadeAt:0};bb83Clicks=[]}
+ bb83Run.player=player;return bb83Run
+}
+function bb83Key(p){return map+':'+Math.round(p.x/3)+':'+Math.round(p.z/3)+':'+Math.round((p.y||0)/2)}
+function bb83Checkpoint(t){
+ if(!t?.p||t.away)return false;const p=t.p,n=(p.label||t.name||'').toUpperCase();
+ if(!Number.isFinite(p.x)||!Number.isFinite(p.z)||p.done||p.hp!=null||p.vehicle||p.asset||p.advancedMath||p===player)return false;
+ if((captureAssets||[]).some(a=>a===p||Math.hypot(a.x-p.x,a.z-p.z)<3))return false;
+ // Only route / landmark checkpoints, never the required collectible, quiz or rescue target.
+ if(/COLLECT|RECOVER|ACCESS FILE|ASSET|INTEL|KEY|FOOD|WATER|QUIZ|COURSE|BOSS|GOONS|GUARDS|RESCUE|EXTRACTION|SHELTER|SAFE|PAY |REPAIR|DESTROY|CAPTURE|HELI|ROCKET|TECHNICIAN|MAYOR|BELLS/.test(n))return false;
+ return /CHECKPOINT|WAYPOINT|ROUTE WAYPOINT|JUNGLE ENTRANCE|LOG BRIDGE|CHURCHYARD.*GATE|STADIUM.*GATE|FRONT ENTRANCE|EXIT UNI|VISIT THE CHURCH|RECREATION FIELD|CO-OP|PELICAN CROSSING|CROSS SAFELY|RETURN ACROSS THE ROAD|CROSS LOG BRIDGE/.test(n)
+}
+function bb83Kind(s){
+ // Keep the Hope village non-combat; co-op uses local movement rewards without changing host damage authority.
+ if(hopeOn()&&!hopeFight())return 'speed';
+ if(coopRun)return 'speed';
+ const available=s.order.filter(k=>!s[k]&&(k!=='operator'||operatorSupports()));
+ return available[0]||'shield'
+}
+function bb83Marker(){
+ if(!bb83Enabled()||paused||insertionActive()||extractionMovie()||playerChute||!modal.hidden)return null;
+ const s=bb83State(),t=objectiveTarget();if(!bb83Checkpoint(t)){s.marker=null;return null}
+ const p=t.p,key=bb83Key(p);if(s.seen.has(key)){s.marker=null;return null}
+ if(!s.marker||s.marker.key!==key)s.marker={key,x:p.x,z:p.z,y:p.y||0,kind:bb83Kind(s)};
+ return s.marker
+}
+function bb83Deploy(s){
+ if(!s.pending||!bb83Enabled()||!bb83Foot()||paused)return false;
+ const a=operatorSpawn(bb83Profile,academySquad.length,academySquad.length+1);if(!a)return false;
+ const kit=cleanOperatorKit(null);Object.assign(a,{id:Math.max(799,...academySquad.map(o=>Number(o.id)||799))+1,kit:{...kit,armour:'heavy',weapon:'rotary'},hp:7,maxHp:7,vehicleMounted:false,bb83Twin:true,storyLoan:true,scale:1.15,specialUses:{},cooldown:.2});
+ academySquad.push(a);squadLeadCache=null;s.pending=false;s.operator=true;announce(bb83Labels.operator);return true
+}
+let bb83ToastTimer=0;
+function bb83Toast(label,col){let el=document.getElementById('bb83RewardToast');if(!el){el=document.createElement('div');el.id='bb83RewardToast';Object.assign(el.style,{position:'fixed',top:'18%',left:'50%',transform:'translateX(-50%)',zIndex:'9999',pointerEvents:'none',maxWidth:'82vw',padding:'10px 14px',borderRadius:'9px',background:'#102329',font:'bold 14px system-ui',textAlign:'center',boxShadow:'0 4px 16px #0008'});document.body.append(el)}el.textContent='BONUS UNLOCKED · '+label;el.style.color=col;el.style.border='2px solid '+col;el.hidden=false;clearTimeout(bb83ToastTimer);bb83ToastTimer=setTimeout(()=>el.hidden=true,3400);}
+function bb83Grant(s,k){
+ if(k==='weapon'){
+  if(!item(guns,bb83ID))guns.push(bb83Weapon);
+  s.weapon=true;s.previous=active;
+  if(!runCombatLoadout||combatLoadoutPlayer!==player){runCombatLoadout=readCombatLoadout();combatLoadoutPlayer=player;combatMag=new Map()}
+  if(!runCombatLoadout.includes(bb83ID))runCombatLoadout=[...runCombatLoadout,bb83ID];
+  if(bb83Foot())applyCombatSlot(runCombatLoadout.indexOf(bb83ID));else combatMag.set(bb83ID,bb83Weapon.mag);
+ }else if(k==='shield'){s.shield=true;player.maxShield=Math.max(player.maxShield,150);player.shield=player.maxShield}
+ else if(k==='speed'){s.speed=true}
+ else if(k==='operator'){s.pending=true;s.operator=true;bb83Deploy(s)}
+ bb83Toast(k==='operator'&&s.pending?'TWIN ROTARY REINFORCEMENT · JOINING AT NEXT SAFE SPOT':bb83Labels[k],bb83Colors[k]);sound(840,'sine',.16);return true
+}
+function bb83Collect(){
+ const p=bb83Marker();if(!p||!bb83Foot()||!collectionZoneContains(p,Math.max(COLLECTION_HALF,3.5)))return;
+ const s=bb83State();s.seen.add(p.key);s.count++;s.marker=null;bb83Grant(s,p.kind)
+}
+const bb83Mission=updateMission;updateMission=function(dt){
+ if(bb83Enabled()&&!paused)bb83Collect();
+ const out=bb83Mission(dt);
+ if(bb83Enabled()&&!paused){const s=bb83State();if(s.shield){player.maxShield=Math.max(player.maxShield,150);if(matchElapsed-(player.lastHurt||0)>3)player.shield=Math.min(player.maxShield,player.shield+18*dt)}if(s.pending)bb83Deploy(s)}
+ return out
+};
+const bb83Friend=friendUpdate;friendUpdate=function(dt){
+ if(coopRun&&bb83Enabled()&&!paused&&!coopCountdown())bb83Collect();
+ bb83FriendMotion=!!coopRun;try{return bb83Friend(dt)}finally{bb83FriendMotion=false}
+};
+const bb83Move=movementSpeedMultiplier;movementSpeedMultiplier=function(){return bb83Move()*(bb83Enabled()&&bb83Run?.speed&&bb83Foot()?1.5:1)};
+const bb83Translate=translate;translate=function(a,dx,dz,...v){const boost=bb83FriendMotion&&a===player&&bb83Run?.speed&&bb83Foot()&&!ownerPowerActive('fly')?1.5:1;return bb83Translate(a,dx*boost,dz*boost,...v)};
+const bb83Rate=operatorRate;operatorRate=function(p,lvl){return p?.id===bb83OperatorID?.23:bb83Rate(p,lvl)};
+const bb83Power=operatorAttackPower;operatorAttackPower=function(a,p){return bb83Power(a,p)*(a.bb83Twin?2:1)};
+const bb83OperatorModel=operatorHeroModel;operatorHeroModel=function(a,...args){
+ if(!a.bb83Twin)return bb83OperatorModel(a,...args);humanModel(a,operatorOutfit(a),a.walk||0,false);
+ for(const k of [-1,1]){local(a,k*.48,.78,.38,.30,.28,.54,'#35454c');local(a,k*.48,.76,.16,.33,.37,.35,'#58625e');for(let i=0;i<6;i++){const th=i*Math.PI/3;local(a,k*.48+Math.sin(th)*.105,.98+Math.cos(th)*.105,.76,.052,.052,.68,'#9ba9ac')}local(a,k*.48,.91,1.08,.26,.25,.12,'#303d42');if(a.gunFlash>0)local(a,k*.48,.95,1.22,.20,.20,.26,'#ffbd55')}
+};
+const bb83Conventional=conventionalGeometry;conventionalGeometry=function(g,x,y,z,col,sleeve,pointing){
+ const result=bb83Conventional(g,x,y,z,col,sleeve,pointing);if(g.id===bb83ID){roundSegment(V(x,y-.15,z+.15),V(x,y-.15,z+.86),.095,.095,'#54646a',10);box(x,y-.22,z+.37,.22,.12,.38,'#34474f');box(x,y-.11,z+.55,.23,.11,.10,'#d9ae60')}return result
+};
+function bb83GrenadeTap(){
+ if(!bb83Enabled()||paused||hopeOn()&&!hopeFight()||!bb83Foot()||weaponSlot!=='gun'||currentGun()?.id!==bb83ID||!modal.hidden||insertionActive()||extractionMovie()||rendererBlocked)return;
+ const t=performance.now();bb83Clicks=bb83Clicks.filter(v=>t-v<700);bb83Clicks.push(t);if(bb83Clicks.length<3)return;bb83Clicks=[];
+ const s=bb83State();if(matchElapsed<s.grenadeAt)return;s.grenadeAt=matchElapsed+.9;
+ const d=look(player.yaw,player.pitch);grenadeShots.push({p:add(eye(),mul(d,.55)),v:add(mul(d,17),V(0,3.2,0)),fuse:1.0,g:{id:'bb_grenade_launcher',damage:150,radius:2.8,color:'#9eae71'},bounces:0,bbLaunched:true});sound(150,'triangle',.12);announce('MEGA UZI · GRENADE LAUNCHED')
+}
+window.addEventListener('pointerdown',e=>{if(e.button!==0)return;if(e.target===canvas||e.target.closest?.('#fire,#screenFire'))bb83GrenadeTap()},true);
+const bb83Geometry=dynamicGeometry;dynamicGeometry=function(...a){
+ const base=bb83Geometry(...a),p=bb83Run?.marker;if(!bb83Enabled()||!p||dist(player,p)>45)return base;
+ const old=vertices;vertices=[];try{const col=bb83Colors[p.kind];box(p.x,p.y+.05,p.z,.78,.42,.62,'#35464b');box(p.x,p.y+.45,p.z,.84,.13,.68,col);for(const k of [-1,1])box(p.x+k*.27,p.y+.05,p.z,.075,.52,.65,'#ccd5cc');box(p.x,p.y+.63,p.z,.22,.22,.22,col,matchElapsed);const out=new Float32Array(base.length+vertices.length);out.set(base);out.set(vertices,base.length);return out}finally{vertices=old}
+};
+const bb83Save=save;save=function(...a){if(active!==bb83ID)return bb83Save(...a);const tmp=active;active=bb83Run?.previous||'pulse';try{return bb83Save(...a)}finally{active=tmp}};
+function bb83Clear(){if(active===bb83ID)active=bb83Run?.previous||'pulse';if(runCombatLoadout)runCombatLoadout=runCombatLoadout.filter(id=>id!==bb83ID);const i=guns.findIndex(g=>g.id===bb83ID);if(i>=0)guns.splice(i,1);bb83Run=null;bb83Clicks=[];const t=document.getElementById('bb83RewardToast');if(t)t.hidden=true}
+const bb83Reset=resetWorld;resetWorld=function(...a){bb83Clear();return bb83Reset(...a)};
+const bb83Lobby=lobby;lobby=function(...a){bb83Clear();return bb83Lobby(...a)};
