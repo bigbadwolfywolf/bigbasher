@@ -2475,9 +2475,8 @@ const bbGresDynamicBase=dynamicGeometry;
 dynamicGeometry=function(...args){
  const base=bbGresDynamicBase(...args);if(map!==bbGresMap)return base;
  const previous=vertices;vertices=[];
- try{const r=bbGresRun;bbGresTreeMesh(bbGresTree.x,bbGresTree.z,true);
-  if(r?.restored)bbGresFenceMesh();
-  if(!r?.collected||r?.tour||r?.mayor)bbGresHangingBells();
+ try{const r=bbGresRun;if(!bb46MobileAuto()||dist(player,bbGresTree)<58){bbGresTreeMesh(bbGresTree.x,bbGresTree.z,true);if(r?.restored)bbGresFenceMesh()}
+  if((!bb46MobileAuto()||dist(player,bbGresBells)<30)&&(!r?.collected||r?.tour||r?.mayor))bbGresHangingBells();
   for(const b of bots)if(b.hp>0&&b.gresTool)bbGresLoggerTool(b);
   for(const p of r?.dust||[]){const s=p.size*(1+p.age*1.1);box(p.x+p.vx*p.age,p.y+p.age*.4,p.z+p.vz*p.age,s,s,s,'#c6a677')}
   const out=new Float32Array(base.length+vertices.length);out.set(base);out.set(vertices,base.length);return out;
@@ -2520,7 +2519,7 @@ const bbGresRenderWorldBase=renderWorld;
 renderWorld=function(c){
  if(map!==bbGresMap)return bbGresRenderWorldBase(c);
  ensureBattleMesh();if(contextLost(gl||soft)){requestRendererRepair('Graphics context lost');return}
- c.farClip=gl?(bb46MobileAuto()?62:lite()?68:85):48;c.fogNear=gl?22:12;c.fogFar=gl?(bb46MobileAuto()?63:76):44;
+ c.farClip=gl?(bb46MobileAuto()?47:lite()?68:85):48;c.fogNear=gl?22:12;c.fogFar=gl?(bb46MobileAuto()?48:76):44;
  const state=skyState(),skyOK=drawSky(c,state),fog=blendColor(arenas[map].fog,state.fog,.60);
  worldDaylight=1;worldLightDirection=unit(V(-.46,.84,.28));
  const dy=dynamicGeometry(),gun=mode==='play'&&!localPlaying()&&!replayDraw&&!playerPitRescue?firstPersonStrikeGeometry():null,tiles=cityVisibleTiles(c);
