@@ -5212,6 +5212,7 @@ $('secretAcademyOpen').onclick=bb46AcademyOpen;
 
 /* V47: four additional replayable Jungle contracts, using existing arena buildings and crossings. */
 const bb47Jobs={
+ bbultimate:{name:'Operation Iron Horizon',desc:'Recover an access key, secure a new weapons factory, pass a rotating Academy science course, unlock the fictional ultimate launcher and disable the giant Morfia command fortress.',pay:6400,time:1200,stat:'salvages'},
  bbsurvival:{name:'Operation Jungle Survival',desc:'Find shelter, locate safe drinking water and collect three food supplies. Return to the shelter.',pay:2200,time:600,stat:'salvages'},
  bbpuppies:{name:'Operation Puppy Rescue',desc:'Rescue four dogs from a fictional illegal puppy farm. Both crossings collapse behind you. Study the ten-page bridge guide, pass five questions, repair the rope bridge and escort the dogs home.',pay:4200,time:850,stat:'rescues'},
  bbrocket:{name:'Operation Rocket Factory',desc:'Recover an access key, take over the existing factory and finish the fictional defence-system simulation with safety and programming questions.',pay:3800,time:800,stat:'salvages'},
@@ -5221,7 +5222,7 @@ for(const [id,j] of Object.entries(bb47Jobs))JOBS[id]={...j,kind:id,map:JUNGLE_M
 const bb47Selected=()=>match==='contract'&&!!bb47Jobs[jobSelected?.kind];
 const bb47Active=()=>mode==='play'&&map===JUNGLE_MAP&&match==='contract'&&!!bb47Jobs[jobRun?.kind];
 let bb47Blocks=[];
-function bb47Cleanup(){if(!bb47Blocks.length)return;for(const b of bb47Blocks){const a=arenas[JUNGLE_MAP].blocks,i=a.indexOf(b);if(i>=0)a.splice(i,1)}bb47Blocks=[];navCache.clear();menuMeshPending=true}
+function bb47Cleanup(){bb52RestorePlots();if(!bb47Blocks.length)return;for(const b of bb47Blocks){const a=arenas[JUNGLE_MAP].blocks,i=a.indexOf(b);if(i>=0)a.splice(i,1)}bb47Blocks=[];navCache.clear();menuMeshPending=true}
 // Launch these contracts immediately, just like the original lobby campaign buttons.
 const bb49CampaignButtons=new Map();
 function bb49LaunchCampaign(id){
@@ -5261,6 +5262,7 @@ const bb47Init=initJob;initJob=function(){
  Object.assign(player,spawn,{yaw:Math.PI,vy:0,inv:Math.max(player.inv||0,5)});
  if(kind==='bbsurvival'){j.shelter=bb47Exact(JUNGLE_SUPPLY,'FIND SHELTER');j.water=bb47Point(75,21,'SEALED DRINKING WATER');j.food=[bb47Point(53,15,'FOOD CRATE 1'),bb47Point(67,19,'FOOD CRATE 2'),bb47Point(76,6,'FOOD CRATE 3')];j.exit=bb47Exact(JUNGLE_SUPPLY,'RETURN TO SHELTER');bb47Set(j,j.shelter,'FIND A SAFE SHELTER')}
  if(kind==='bbpuppies'){j.farm=bb47Exact(JUNGLE_SUPPLY,'RESCUE FOUR DOGS');j.repair=bb47Point(ROPE_X,CANYON.north-CANYON.ramp-2,'REPAIR ROPE BRIDGE');j.exit=bb47Point(48,91,'FRIENDLY BASE · DOG RESCUE');bb47Animals(j);bb47Set(j,j.farm,'FIND THE PUPPY FARM')}
+ if(kind==='bbultimate'){bb52Init(j);return}
  if(kind==='bbrocket'){j.key=bb47Exact(JUNGLE_SUPPLY,'RECOVER ACCESS KEY');j.factory=bb47Exact(BANK_FACTORY,'ROCKET FACTORY · CONTROL ROOM',{bankFactory:true});j.exit=bb47Point(48,91,'FRIENDLY BASE');for(let i=0;i<3;i++)bb47Guard(j,BANK_FACTORY.x+(i-1)*3,BANK_FACTORY.z+5,4700+i);bb47Set(j,j.key,'RECOVER FACTORY ACCESS KEY')}
  if(kind==='bbvalues'){j.key=bb47Point(JUNGLE_HQ.x+8,JUNGLE_HQ.z+37,'COLLECT REHABILITATION FILE');j.mansion=bb47Exact(MORFIA_HALL,'ANDREW LATE · MANSION',{insideHQ:true});j.exit=bb47Point(JUNGLE_HQ.x,JUNGLE_HQ.z+67,'RETURN TO BASE');j.person={...j.mansion,yaw:0,walk:0,hp:100};bb47Set(j,j.key,'RECOVER THE CASE FILE')}
 };
@@ -5366,6 +5368,7 @@ const bb47Tick=updateJob;updateJob=function(dt){
   if(j.step===1&&bb47Reach(t)&&modal.hidden){bb47Course(j,'ROPE BRIDGE ENGINEERING',bb47BridgePages,bb47BridgeQuiz,()=>{bb47Collect(j,j.repair);bb47Repair(j);j.step=2;bb47Set(j,j.exit,'ROPE BRIDGE REPAIRED · ESCORT DOGS TO BASE')});return true}
   if(j.step===2&&bb47Reach(j.exit)&&j.dogs.every(a=>dist(a,j.exit)<9)){bb47Collect(j,j.exit);finishMission(true,'ALL FOUR PUPPIES SAFELY RESCUED');return true}
  }
+ if(j.kind==='bbultimate')return bb52Tick(j,dt);
  if(j.kind==='bbrocket'){
   if(j.step===0&&bb47Reach(t)){bb47Collect(j,t);j.step=1;bb47Set(j,j.factory,'ACCESS KEY COLLECTED · TAKE OVER THE FACTORY')}
   else if(j.step===1&&bb47Reach(t)&&j.guards.every(a=>a.hp<=0)&&modal.hidden){bb47Course(j,'FICTIONAL DEFENCE SYSTEM DESIGN',bb47RocketPages,bb47RocketQuiz,()=>{bb47Collect(j,j.factory);j.step=2;bb47Set(j,j.exit,'FACTORY SECURED · VIRTUAL DEFENCE SYSTEM READY · RETURN TO BASE')});return true}
@@ -5381,10 +5384,11 @@ const bb47Tick=updateJob;updateJob=function(dt){
 };
 const bb47Objective=objectiveTarget;objectiveTarget=function(...args){
  if(!bb47Active()||finishResult||!player||player.y<-.1)return bb47Objective(...args);const j=jobRun;let p=j.target;if(!p)return null;
+ if(j.kind==='bbultimate'){const q=bb52Target(j);if(q)return q}
  if(j.kind==='bbrocket'&&j.step===1){const living=j.guards.find(a=>a.hp>0);if(living&&dist(player,j.factory)<20)return {p:living,name:'CLEAR FACTORY GUARDS'};const a=hqAssetTarget(j.factory);if(a&&dist(player,j.factory)>3)return a}
  if(j.kind==='bbvalues'&&j.step===1&&player.y<5.7){const h=JUNGLE_HQ,x=h.x,z=h.z,k=player.x<x?-1:1,stairs=x+k*7.5;if(player.z>z+16.25||Math.abs(player.x-x)>11.7)return{p:{x,z:z+15.72,y:0},name:'ENTER MANSION'};const aligned=Math.abs(player.x-stairs)<3.1&&player.z>=z+.25&&player.z<=z+14.9;return{p:{x:stairs,z:z+(aligned?.35:14.75),y:aligned?6:0},name:'STAIRS'}}
  if(j.kind==='bbpuppies'){if(j.step===0&&player.z>CANYON.north+1)return {p:{x:CANYON.x,z:player.z>CANYON.south+4?CANYON.south+CANYON.ramp:CANYON.north-CANYON.ramp,y:player.z>CANYON.south+4?0:1.6},name:'CROSS LOG BRIDGE'};if(j.step===2&&player.z<CANYON.south-1)return{p:{x:ROPE_X,z:player.z<CANYON.north-4?CANYON.north-CANYON.ramp:CANYON.south+CANYON.ramp,y:0},name:'CROSS REPAIRED ROPE BRIDGE'}}
- if(j.kind==='bbrocket'&&(player.z>CANYON.north+1&&p.z<CANYON.north||player.z<CANYON.south-1&&p.z>CANYON.south)){const northbound=p.z<CANYON.north,near=northbound?CANYON.south+CANYON.ramp:CANYON.north-CANYON.ramp,far=northbound?CANYON.north-CANYON.ramp:CANYON.south+CANYON.ramp,align=Math.abs(player.x-CANYON.x)>2.1&&(northbound?player.z>CANYON.south:player.z<CANYON.north);return{p:{x:CANYON.x,z:align?near:far,y:0},name:'CROSS LOG BRIDGE'}}
+ if((j.kind==='bbrocket'||j.kind==='bbultimate')&&(player.z>CANYON.north+1&&p.z<CANYON.north||player.z<CANYON.south-1&&p.z>CANYON.south)){const northbound=p.z<CANYON.north,near=northbound?CANYON.south+CANYON.ramp:CANYON.north-CANYON.ramp,far=northbound?CANYON.north-CANYON.ramp:CANYON.south+CANYON.ramp,align=Math.abs(player.x-CANYON.x)>2.1&&(northbound?player.z>CANYON.south:player.z<CANYON.north);return{p:{x:CANYON.x,z:align?near:far,y:0},name:'CROSS LOG BRIDGE'}}
  return{p,name:p.label}
 };
 const bb47Guide=missionGuide;missionGuide=function(...a){if(bb47Active()&&!finishResult&&jobRun.target){const j=jobRun;return ['bb47:'+j.kind+':'+j.step,j.target.label,bb47Jobs[j.kind].desc]}return bb47Guide(...a)};
@@ -5392,6 +5396,7 @@ const bb47HUD=jobHUD;jobHUD=function(){if(!bb47Active())return bb47HUD();const j
 const bb47Nav=objectiveNavHUD;objectiveNavHUD=function(...a){const out=bb47Nav(...a);if(bb47Active()&&!finishResult){const t=objectiveTarget();if(t)$('objectiveNavName').textContent=t.name}return out};
 const bb47Geo=jobGeometry;jobGeometry=function(){if(!bb47Active())return bb47Geo();const j=jobRun;if(j.target)collectionZone(j.target,false);if(j.kind==='bbsurvival'){for(const p of [j.water,...j.food])if(!p.done&&dist(player,p)<52){box(p.x,p.y+.02,p.z,.7,.55,.65,p===j.water?'#4c97b6':'#b08a55');box(p.x,p.y+.57,p.z,.7,.05,.65,'#d7cfa7')}}if(j.kind==='bbpuppies'){for(const a of j.dogs)if(dist(player,a)<70)dogModel(a,a.stateData);if(j.step===0&&dist(player,j.farm)<50){for(const z of [-2,2])for(let x=-2;x<=2;x+=.32)box(j.farm.x+x,j.farm.y,j.farm.z+z,.055,.9,.055,'#555c5d');for(const z of [-2,2])box(j.farm.x,j.farm.y+.8,j.farm.z+z,4,.07,.07,'#555c5d')}}
  if(j.kind==='bbvalues'&&dist(player,j.person)<70)humanModel(j.person,{color:'#45515c',secondary:'#222c36',body:{fashion:8,build:1},appearance:{skinColor:'#ba896a',hair:'#483b31',hairStyle:2},stripes:0},j.person.walk||0,false);
+ if(j.kind==='bbultimate')bb52Geometry(j);
  if(j.kind==='bbrocket'&&dist(player,j.factory)<55){const p=j.factory;box(p.x+1.6,p.y,p.z,.75,1.0,.62,'#43565e');box(p.x+1.6,p.y+1.0,p.z,.7,.45,.12,j.step>=2?'#71d89e':'#d99a57')}
  if(j.kind==='bbpuppies'&&j.logBroken)for(const b of bb47Blocks){if(dist(player,{x:b[0],z:b[1]})<80){box(b[0],.1,b[1],b[2],.18,.40,'#8e653e');box(b[0],.9,b[1],b[2],.13,.40,'#997552');for(const x of [-3,3])box(b[0]+x,0,b[1],.3,1.35,.3,'#765237')}}
 };
@@ -5443,5 +5448,177 @@ for(const [id,action] of [['mobileVehicleEnter','enter'],['mobileVehicleExit','e
  const b=$(id);if(!b)continue;b.onclick=e=>{e.preventDefault();e.stopPropagation();bb50VehicleAction(action)};b.addEventListener('pointerdown',e=>e.stopPropagation());b.addEventListener('pointerup',e=>e.stopPropagation())
 }
 const bb50MobileSync=mobileSyncDisplay;mobileSyncDisplay=function(...args){const result=bb50MobileSync(...args);bb50VehicleHUD();return result};
+
+
+/* V52 — Iron Horizon: a fictional arcade launcher and independent STEM academy courses. */
+const bb52Subjects=[["Newton's Laws & Sports Projectile Motion","⚽","Physics",[["A football at rest stays still until a force acts. Which law?","First law","Third law","Inertia is Newton's first law. Objects resist changes to their motion."],["Two identical toy carts receive different pushes. Which accelerates more?","The cart with greater net force","The cart with smaller net force","Newton's second law relates net force, mass and acceleration."],["A swimmer pushes water backwards. Why does the swimmer move forwards?","Water pushes the swimmer forwards","Gravity stops acting","Newton's third law describes equal and opposite force pairs on different objects."],["At the top of a basketball's arc, what is true of its vertical velocity?","Momentarily zero","At its greatest downward value","The vertical component is momentarily zero while gravity still acts."],["A ball rolling across the floor gradually stops. Why?","Friction and drag oppose motion","It uses up its mass","Friction and air resistance transfer energy and change motion."],["Ignoring air resistance, two balls dropped together have different masses. Which lands first?","They land together","The heavier always lands first","Near Earth, gravitational acceleration is the same in this idealised example."]]],["Forces, Motion & Graphs","🧲","Physics",[["A trolley has a constant speed in a straight line. The net force is…","Zero","Increasing","Constant velocity means zero acceleration and zero net force."],["A distance–time graph is horizontal. What is happening?","The object is stationary","The object is speeding up","A horizontal distance–time graph shows an unchanged distance."],["Which is a vector?","Velocity","Temperature","Velocity includes both magnitude and direction."],["A cyclist travels 120 m in 20 s. Average speed?","6 m/s","12 m/s","Average speed is total distance divided by time."],["What is the SI unit of force?","Newton","Joule","Force is measured in newtons; energy in joules."],["A steeper straight distance–time line represents…","Higher speed","Lower mass","The gradient represents speed."]]],["Ratios, Percentages & Geometry","📐","Mathematics",[["A £60 school kit is reduced by 15%. New price?","£51","£45","15% of £60 is £9, so the price is £51."],["A map scale is 1 cm to 5 m. What does 7 cm represent?","35 m","12 m","Multiply the scaled distance by five."],["A garden is 9 m by 6 m. Area?","54 m²","30 m²","Area = length × width."],["A recipe uses flour and water in a 3:2 ratio. For 300 g flour, how much water?","200 g","450 g","Each ratio part is 100 g."],["What is 3/8 as a percentage?","37.5%","38%","3 divided by 8 is .375."],["A class of 24 has 18 present. What fraction is present?","3/4","2/3","18/24 simplifies to 3/4."]]],["Atoms, Elements & Compounds","🧪","Chemistry",[["What is an element?","A substance made of one type of atom","Any mixture of two materials","Elements contain one type of atom."],["Water is H₂O. How many hydrogen atoms per molecule?","Two","One","The subscript 2 counts hydrogen atoms."],["Which is a mixture?","Air","Pure gold","Air contains several gases."],["What is the charge of a proton?","Positive","Negative","Protons carry positive charge."],["Does dissolving ordinary sugar in water create a new substance?","No","Yes, always","Dissolving sugar is a physical change."],["What does conservation of mass mean in a closed system?","Total mass stays the same","Mass always doubles","Atoms are rearranged, not created or destroyed, in ordinary chemical reactions."]]],["Materials & Their Properties","🧱","Materials Science",[["Which property helps a window let daylight in?","Transparency","Magnetism","Transparent materials transmit visible light."],["What does elasticity describe?","Returning towards the original shape after a force is removed","Always breaking under a force","Elastic deformation can reverse."],["Why is a saucepan handle often made from an insulating material?","To reduce heat transfer to the hand","To increase its electrical charge","Thermal insulators slow heat transfer."],["What is corrosion?","A material deteriorating through reactions with its environment","A material expanding only because of cutting","Corrosion is chemical deterioration."],["Why are different materials compared before selecting one?","Each has different properties and trade-offs","All materials behave identically","Material selection balances relevant properties."],["What is density?","Mass per unit volume","Volume per unit time","Density compares mass with occupied volume."]]],["Engineering Design & Testing","⚙️","Engineering",[["Which comes first in a design process?","Understand the user's needs","Paint the final product","Identify the problem before choosing a solution."],["What is a prototype?","An early model used to test ideas","A guarantee that a design is perfect","Prototypes let engineers learn and improve."],["What makes a fair comparison of two pencil cases?","Change one relevant variable at a time","Change every variable at once","Controlled comparisons help isolate effects."],["Why record results, including unsuccessful tests?","They provide evidence for improvement","Only successful tests are useful","Failures help reveal design limitations."],["What is a design constraint?","A limit such as budget or available space","A decorative colour always","Constraints restrict feasible solutions."],["Why consider how a product will be repaired?","To improve lifespan and reduce waste","To ensure it cannot be reused","Repairability can improve sustainability."]]],["Energy & Simple Machines","🔋","Physics",[["A raised book stores what sort of energy?","Gravitational potential energy","Sound energy only","Raised objects have gravitational potential energy."],["A moving bicycle has…","Kinetic energy","Only chemical energy","Moving objects have kinetic energy."],["A lever can help move an object by…","Changing the balance of force and distance","Creating energy from nothing","Machines trade force against distance; they do not create energy."],["Which is a renewable energy source?","Sunlight","Coal","Solar energy is renewable on human timescales."],["What is power?","Rate of energy transfer","Total distance alone","Power measures energy transferred per unit time."],["What happens to energy in a braking bicycle?","Some becomes heat","It disappears","Energy is transferred, often to thermal energy."]]],["Statistics, Probability & Measurement","📊","Mathematics",[["Mean of 4, 6, 8 and 10?","7","8","Sum 28 divided by 4 equals 7."],["Median of 3, 5, 9, 12, 21?","9","10","The median is the middle ordered value."],["A bag holds 3 blue and 2 red counters. Chance of blue?","3/5","2/5","Three of five counters are blue."],["Convert 1.75 m to centimetres.","175 cm","17.5 cm","Multiply metres by 100."],["Range of 5, 8, 12, 18?","13","18","Range equals highest minus lowest."],["Why repeat a measurement?","To reduce the effect of random variation","To guarantee every result matches","Repeats help assess consistency."]]],["States of Matter & Changes","🔬","Chemistry",[["What occurs when ice melts?","Solid becomes liquid","Liquid becomes gas","Melting is the solid-to-liquid transition."],["Which state fills its available container?","Gas","Solid","Gas particles spread through available space."],["What is condensation?","Gas becoming liquid","Solid becoming gas","Condensation occurs as vapour becomes liquid."],["When a liquid evaporates, what happens to some particles?","They escape from its surface","They turn into different elements","Evaporation is a physical state change."],["Which is a reversible change?","Freezing water","Cooking an egg","Freezing and melting are reversible physical changes."],["What is diffusion?","Particles spreading from higher to lower concentration","Particles only moving when stirred","Random motion produces net spreading."]]],["Structures & Sustainable Buildings","🏗️","Engineering",[["Why do triangles often appear in bridge models?","They resist shape changes","They always weigh less than every other shape","A triangle is geometrically stable."],["What is compression?","A squeezing force","A twisting direction only","Compression presses material together."],["What is tension?","A pulling force","A squeezing force","Tension pulls material apart."],["Why include insulation in a school design?","To reduce heat transfer","To increase heat loss","Insulation reduces heat transfer."],["Why plan access for wheelchair users early?","To make spaces usable and inclusive","To avoid measuring doors","Inclusive design considers different users from the beginning."],["Why reuse sound building materials where appropriate?","To conserve resources and reduce waste","To make inspections unnecessary","Reuse may reduce waste, with suitable checks."]]],["Electricity & Everyday Circuits","💡","Physics",[["Which quantity is measured in volts?","Potential difference","Current","Potential difference is measured in volts."],["Which material is a good electrical conductor?","Copper","Dry wood","Metals such as copper conduct electricity well."],["What does an open switch do in a simple circuit?","Interrupts the circuit","Creates extra current","An open switch breaks a conducting path."],["Which device converts electrical energy into light?","A lamp","A passive wooden handle","A lamp transfers electrical energy into light and heat."],["What is electrical resistance?","Opposition to current","The speed of light","Resistance describes opposition to current."],["What should you do if mains wiring is damaged?","Keep away and ask a qualified adult for help","Touch it to test it","Never handle damaged mains wiring."]]],["Composites, Recycling & Life Cycles","♻️","Materials Science",[["What is a composite material?","A combination of materials with complementary properties","A material always made of one element","Composites combine materials to achieve useful properties."],["Why separate recycling by material type?","Different materials need different processing","All materials melt at the same temperature","Sorting helps compatible materials be processed."],["What does a product life cycle consider?","From raw materials to use and end-of-life","Only packaging colour","Life cycles include production, use and disposal or reuse."],["What is thermal expansion?","Many materials change size when heated","Materials always become lighter","Heating often increases dimensions."],["Why compare material durability?","To estimate how well each withstands use over time","To measure colour only","Durability affects service life."],["Which choice usually reduces material waste?","Repairing a usable item when safe","Replacing everything immediately","Repair and reuse can reduce waste."]]]];
+const bb52Books=bb52Subjects.map(([title,icon,subject,bank],i)=>({id:'iron_stem_'+i,title:'Field Academy · '+title,author:'Clash Academy original learning course',category:subject,tier:i<6?'intro':'intermediate',studyIcon:icon,art:11,color:'#57c9ca',style:title,skill:title,weapon:'Academy field badge',desc:'General STEM learning, using ordinary classroom and everyday examples.',lessons:bank.map((q,k)=>['Lesson '+(k+1),q[3]]),questions:bank.map(q=>q.slice(0,3)),bb52Bank:bank}));
+for(const b of bb52Books)if(!academyBooks.some(q=>q.id===b.id))academyBooks.push(b);
+academyMergeStoredProgress();academyStatus();
+function bb52ChooseCourse(){academyMergeStoredProgress();return bb52Books.find(b=>!learned(b.id))||[...bb52Books].sort((a,b)=>(reviewed[a.id]||0)-(reviewed[b.id]||0))[0]}
+function bb52CourseAward(b){const fresh=!learned(b.id);mastery[b.id]=Math.max(5,mastery[b.id]||0);reviewed[b.id]=Date.now();const rec=academyHistoryRow(b.id);rec.passed=true;rec.at=rec.updated=Date.now();rec.pages=b.lessons.map((_,i)=>i);rec.pendingStudy=false;rec.pendingPace=false;owned.add('book_'+b.id);academySyncGear();learningRecord('book:'+b.id,fresh?20:5);if(fresh){creditCoins(750,'mission');if(eligibleCareer())gainXP(40)}academySave();save();academyStatus();return fresh}
+function bb52Part(j,group,x,y,z,w,h,d,col,solid=false){let p={group,x,y,z,w,h,d,col};j.parts.push(p);if(solid){const b=[x,z,w,h,d,y,'hq52Compound'];arenas[JUNGLE_MAP].blocks.push(b);bb47Blocks.push(b);p.collider=b}return p}
+
+let bb52Moved=[];
+function bb52RestorePlots(){if(!bb52Moved.length)return;for(const [o,key,v] of bb52Moved)o[key]=v;bb52Moved=[];navCache.clear();menuMeshPending=true}
+function bb52ClearPlots(){
+ const inside=(x,z)=>Math.abs(x-86)<15&&Math.abs(z+155)<15||Math.abs(x-86)<25&&Math.abs(z+248)<18||Math.abs(x-86)<5&&Math.abs(z+216)<6;
+ const moved=(o,k,n)=>{bb52Moved.push([o,k,o[k]]);o[k]=n};
+ for(const t of jungleTrees)if(inside(t.x,t.z)){const shift=-700-t.z-t.index*.025;const i=t.index;moved(t,'z',t.z+shift);const perch=junglePerches[i];if(perch)moved(perch,'z',perch.z+shift);for(const b of arenas[JUNGLE_MAP].blocks)if(b[7]===i&&['tree','branch'].includes(b[6]))moved(b,1,b[1]+shift)}
+ for(const b of jungleShrubs)if(inside(b[0],b[1]))moved(b,1,-720-b[1]*.015);
+ navCache.clear();menuMeshPending=true
+}
+function bb52Init(j){
+ bb52ClearPlots();j.parts=[];j.courseBook=bb52ChooseCourse();j.key=bb47Exact(JUNGLE_SUPPLY,'RECOVER FACTORY ACCESS KEY');
+ const f=j.factory={x:86,z:-155,y:0,label:'WEAPONS FACTORY · ACADEMY TERMINAL'},h=j.fortress={x:86,z:-248,y:0};
+ j.pad=bb47Point(h.x,h.z+32,'ULTIMATE LAUNCHER · FIRING PLATFORM');j.core={x:h.x,y:5.2,z:h.z+13.2};j.integrity=3;j.pulse=null;j.delay=0; 
+ const P=(g,x,y,z,w,hh,d,col,solid=false)=>bb52Part(j,g,x,y,z,w,hh,d,col,solid),F=(x,y,z,w,hh,d,col,solid=false)=>P('factory',f.x+x,y,f.z+z,w,hh,d,col,solid),H=(x,y,z,w,hh,d,col,solid=false)=>P('hq',h.x+x,y,h.z+z,w,hh,d,col,solid);
+ // Factory: corrugated industrial hall, open doorway, control screens, perimeter rails and roof vents.
+ F(0,.01,0,18,.12,15,'#94958a');F(0,0,-6.8,16,5.1,.42,'#626e70',true);
+ for(const side of [-1,1]){F(side*7.9,0,0,.42,5.1,13.8,'#718186',true);F(side*5.2,0,6.8,5.25,5.1,.42,'#74868c',true);F(side*2.35,0,6.76,.42,3.8,.55,'#304b51');F(side*7.8,5.1,0,.65,.27,14.4,'#a4a99f');}
+ F(0,3.7,6.8,5.1,1.4,.42,'#61747c',true);F(0,5.1,0,17,.32,14.8,'#374f57',true);
+ for(let i=-6;i<=6;i+=2){F(i,5.44,0,.12,.14,14.6,'#72878a');F(i,.9,7.045,.95,1.2,.045,'#9bbfc1');F(i,.9,7.09,.075,1.2,.04,'#394d51')}
+ for(const dx of [-5,5]){F(dx,5.42,-2,1.9,.65,2.1,'#789296');F(dx,6.06,-2,2.1,.10,2.3,'#b3c2bc');for(let i=-3;i<=3;i++)F(dx+i*.22,5.63,-.92,.055,.34,.055,'#3c5056')}
+ F(0,0,-2.5,2.8,.85,1.25,'#415b64',true);F(0,.86,-2.5,2.95,.09,1.4,'#99aeb0');
+ for(let k=-1;k<=1;k++){F(k*.88,.99,-2.9,.76,.53,.14,'#182c36');F(k*.88,1.05,-2.81,.65,.4,.035,'#61c5c6');for(let n=0;n<3;n++)F(k*.88-.19+n*.17,1.12,-2.78,.11,.08,.025,'#e1de9b')}
+ F(0,3.05,7.07,4.9,.54,.11,'#172d37');for(let k=-4;k<=4;k++)F(k*.48,3.19,7.14,.33,.23,.04,'#e0c47c');
+ for(const k of [-1,1]){F(k*12.3,0,0,.18,2.2,24,'#54686a',true).hidden=true;F(k*7.5,0,11.9,9.5,2.2,.18,'#54686a',true).hidden=true;F(k*12.2,0,-11.9,.35,2.7,.35,'#374e54');
+ for(const y of [.35,1.15,2.1]){F(k*12.3,y,0,.10,.10,24.4,'#748d8e');F(k*7.5,y,11.9,9.5,.10,.10,'#748d8e')}
+ for(let n=-11;n<=11;n+=1.35)F(k*12.3,0,n,.085,2.18,.085,'#576d6e');
+ for(let n=3;n<12;n+=1.15)F(k*n,0,11.9,.085,2.18,.085,'#576d6e')
+ }F(0,0,-12,24.6,2.2,.18,'#54686a',true).hidden=true;
+ for(const y of [.35,1.15,2.1])F(0,y,-12,24.6,.10,.10,'#748d8e');for(let n=-12;n<=12;n+=1.35)F(n,0,-12,.085,2.18,.085,'#576d6e');
+ // Render readable barred fence faces instead of drawing each tiny link.
+ for(const x of [-12.3,12.3])for(let z=-11;z<=11;z+=2)F(x,2.2,z,.24,.18,.24,'#91a7a5');
+ for(const x of [-11, -9,-7,-5,5,7,9,11])F(x,2.2,11.9,.24,.18,.24,'#91a7a5');
+ // Three large fortress wings with masonry courses, crenellated parapets and luminous fictional core.
+ H(0,0,0,42,1.05,26,'#67716c',true);H(0,1.05,0,28,12,25,'#495961',true);
+ for(const d of [-1,1]){H(d*18,1.05,-1,8.5,18,24,'#43545d',true);H(d*18,19.05,-1,9.3,.65,24.8,'#829093');H(d*18,19.7,-1,1.1,1.4,1.1,'#8e9d9a');H(d*18,21.1,-1,.18,2,.18,'#a1aaa7');
+  for(let n=0;n<6;n++){const y=2+n*2.6;H(d*18,y,11.08,8.45,.16,.12,'#8d9690');H(d*18,y+.45,11.15,3.8,1.1,.055,'#1c303c');H(d*18,y+.62,11.19,2.8,.72,.035,'#5b929f')}
+  for(let n=-3;n<=3;n++)H(d*18+n*1.25,19.68,11.2,.72,.72,.57,'#78898b')
+ }
+ H(0,13.05,0,29,.55,25.8,'#78888a');
+ for(let n=-6;n<=6;n++)H(n*2.15,13.60,12.5,1.14,.85,.65,'#819392');
+ for(let row=0;row<5;row++){H(0,1.45+row*2.30,12.57,27.8,.13,.11,'#899891');for(let k of [-10.5,-6.5,6.5,10.5]){H(k,2+row*2.25,12.63,2.1,1.15,.09,'#263f4c');H(k,2.15+row*2.25,12.69,1.8,.74,.03,'#7096a2')}}
+ H(0,2.8,12.7,8,.35,.55,'#949d98');H(0,3.15,12.72,7.7,5.0,.38,'#283e48');H(0,3.6,12.95,6.5,3.9,.32,'#63757c');
+ for(const k of [-1,1])H(k*4.75,1.05,12.92,1.1,10.5,.75,'#88928d');
+ H(0,8.2,12.92,7.8,.45,.75,'#87958f');H(0,13.6,-1,6.5,3.4,6.5,'#465961');H(0,17.0,-1,7,.35,7,'#829297');
+ for(let n=-3;n<=3;n++)P('pad',j.pad.x+n*.8,.02,j.pad.z, .75,.06,3.4,n%2?'#9d9e78':'#626e66');
+ navCache.clear();
+ for(let i=0;i<5;i++)bb47Guard(j,f.x+(i%3-1)*4.5,f.z+8+(i>2?2:0),5200+i);
+ bb47Set(j,j.key,'RECOVER FACTORY ACCESS KEY · COURSE: '+j.courseBook.title.replace('Field Academy · ','').toUpperCase())
+}
+function bb52Target(j){
+ if(j.step===1){const a=j.guards.find(q=>q.hp>0);if(a&&dist(player,j.factory)<30)return{p:a,name:'CLEAR FACTORY GUARDS'};if(dist(player,j.factory)<22&&player.z>j.factory.z+6.6)return{p:{x:j.factory.x,z:j.factory.z+7.5,y:0},name:'ENTER WEAPONS FACTORY'}}
+ if(j.step===2&&dist(player,j.pad)<8)return{p:j.core,name:'AIM AT THE GLOWING CORE · '+j.integrity+' SHIELDS'};
+ return null
+}
+function bb52Tick(j,dt){
+ if(j.step===0&&bb47Reach(j.key)){bb47Collect(j,j.key);j.step=1;bb47Set(j,j.factory,'ACCESS KEY COLLECTED · SECURE WEAPONS FACTORY')}
+ if(j.step===1&&bb47Reach(j.factory)&&j.guards.every(a=>a.hp<=0)&&modal.hidden){
+  const b=j.courseBook;bb47Course(j,b.title.toUpperCase(),b.lessons,b.bb52Bank,()=>{const fresh=bb52CourseAward(b);bb47Collect(j,j.factory);j.step=2;bb47Set(j,j.pad,(fresh?'NEW ACADEMY BADGE · +20 SCHOLAR POINTS · ':'COURSE REVIEW COMPLETE · ')+'ULTIMATE LAUNCHER UNLOCKED · REACH THE FIRING PLATFORM')});return true
+ }
+ if(j.step===2&&j.pulse){const q=j.pulse;q.t+=dt;if(q.t>=.8){j.pulse=null;j.integrity--;visualBlast(j.core,3.0,true,'academy_bazooka');announce(j.integrity?'FORTRESS SHIELD DOWN · '+j.integrity+' REMAINING':'MORFIA FORTRESS DESTROYED');if(!j.integrity){j.step=3;j.delay=2.8;for(const p of j.parts)if(p.group==='hq'&&p.collider){const a=arenas[JUNGLE_MAP].blocks,i=a.indexOf(p.collider);if(i>=0)a.splice(i,1);const k=bb47Blocks.indexOf(p.collider);if(k>=0)bb47Blocks.splice(k,1)}navCache.clear();for(const x of [-16,0,16])visualBlast({x:j.fortress.x+x,y:5,z:j.fortress.z},3.5,true,'academy_bazooka')}}}
+ if(j.step===3){j.delay-=dt;if(j.delay<=0){bb47Collect(j,j.pad);finishMission(true,'IRON HORIZON COMPLETE · MORFIA MEGA HQ DESTROYED');return true}}
+ return false
+}
+function bb52FireReady(){return bb47Active()&&jobRun.kind==='bbultimate'&&jobRun.step===2&&dist(player,jobRun.pad)<8&&!vehicleOn&&!hqRide&&!capturedAirborne()}
+const bb52Shoot=shoot;shoot=function(...a){
+ if(!bb52FireReady())return bb52Shoot(...a);const j=jobRun;if(paused||finishResult||insertionActive()||j.pulse||(j.fireAt||0)>matchElapsed)return false;
+ const o=eye(),d=look(player.yaw,player.pitch),p=j.core,hit=rayBox(o,d,V(p.x-3.3,p.y-2.1,p.z-.6),V(p.x+3.3,p.y+2.1,p.z+.6),70);
+ if(!Number.isFinite(hit)){if((j.warnAt||0)<matchElapsed){j.warnAt=matchElapsed+1;announce('AIM AT THE GLOWING FORTRESS CORE');}return false}
+ j.fireAt=matchElapsed+1.4;j.pulse={from:{...o},t:0};gunSound(item(guns,'academy_bazooka'));kick=Math.max(kick,.25);shake=Math.max(shake,.12);return true
+};
+const bb52RocketFire=fireAttachedRocket;fireAttachedRocket=function(...a){return bb52FireReady()?shoot(false):bb52RocketFire(...a)};
+const bb52First=firstPersonGeometry;firstPersonGeometry=function(...a){if(!bb52FireReady())return bb52First(...a);vertices=[];box(.32,-.53,.81,.38,.35,.90,'#3a545d');box(.32,-.43,1.19,.43,.43,.58,'#283e48');box(.32,-.43,1.49,.46,.39,.13,'#6d8d91');box(.32,-.33,1.36,.27,.15,.25,'#69dfd5');box(.32,-.22,.91,.24,.12,.26,'#a6b9b3');box(.52,-.65,.72,.20,.25,.35,'#b98e71');return new Float32Array(vertices)};
+function bb52Geometry(j){
+ for(const p of j.parts){if(p.hidden||p.group==='hq'&&j.integrity===0)continue;const center=p.group==='factory'?j.factory:p.group==='hq'?j.fortress:j.pad;if(dist(player,center)>115)continue;box(p.x,p.y,p.z,p.w,p.h,p.d,p.col)}
+ if(dist(player,j.factory)<45)bbGriffinSign(j.factory.x,3.10,j.factory.z+7.20,'WEAPONS FACTORY',1);
+ if(dist(player,j.fortress)<85&&j.integrity>0)bbGriffinSign(j.fortress.x,9.0,j.fortress.z+13.04,'MORFIA MEGA HQ',1);
+ if(dist(player,j.fortress)<115){const p=j.core;if(j.integrity>0){box(p.x,p.y-1.6,p.z,5.7,3.2,.27,j.step<2?'#667d82':'#43d8cc');for(let n=-1;n<=1;n++)box(p.x+n*1.63,p.y+.10,p.z+.17,1.3,1.3,.12,n+2<=j.integrity?'#ffcf68':'#36535c');}else for(let i=0;i<15;i++){const dx=(i%5-2)*7,dz=(Math.floor(i/5)-1)*6;box(j.fortress.x+dx,0,j.fortress.z+dz,5.5,.4+(i%3)*.65,4.6,['#404e53','#5d6764','#777c74'][i%3])}}
+ if(j.pulse){const f=j.pulse.from,t=Math.min(1,j.pulse.t/.8),p=j.core,x=f.x+(p.x-f.x)*t,y=f.y+(p.y-f.y)*t,z=f.z+(p.z-f.z)*t;box(x,y,z,.42,.42,.42,'#e8fff3');box(x,y,z+.45,.22,.22,.75,'#5bdfd5')}
+}
+
+
+/* V52 — Safe Haven: double usable floor area, full doors, secure garden, private WC. */
+const bb52Scale=Math.SQRT2,bb52Center=10;
+const bb52Plot=(v,sign)=>sign*bb52Center+(v-sign*6)*bb52Scale;
+function bb52Rescale(b,sign){b.x=bb52Plot(b.x,sign);b.z*=bb52Scale;b.w*=bb52Scale;b.d*=bb52Scale;b.y*=1.10;b.h*=1.10;
+ if(b.kind==='door'&&b.closed){const q=b.closed;q.x=bb52Plot(q.x,sign);q.z*=bb52Scale;q.w*=bb52Scale;q.d*=bb52Scale;b.anchorX=q.x;b.anchorZ=q.z;b.bb52Wide=true;b.open=false;hqDoorPose(b)}
+}
+const bb52DoorPrior=hqDoorPose;hqDoorPose=function(d){
+ bb52DoorPrior(d);if(d.bb52Wide&&d.open){const c=d.closed,sw=d.side==='z'?c.w:c.d;d.x=c.x+(d.side==='z'?sw/2-.035:0);d.z=c.z+(d.side==='x'?sw/2-.035:0)}
+};
+const bb52HavenScene=hqMakeScene;hqMakeScene=function(region,plans,...args){
+ const s=bb52HavenScene(region,plans,...args);if(region!=='haven'||plans.length!==2||args[0]||args[1])return s;
+ const B=(...a)=>hqBox(s,...a),picked=new Set();
+ for(const b of s.boxes){const sign=b.x>0?1:-1;if(Math.abs(b.x-sign*6)<=4.65&&Math.abs(b.z)<=5.45){picked.add(b);bb52Rescale(b,sign)}}
+ // Remove trees that would otherwise intersect the expanded campus.
+ s.boxes=s.boxes.filter(b=>picked.has(b)||!(Math.abs(b.x)<21&&Math.abs(b.z)<12&&b.y>=0&&b.h>1.3&&['#756248',s.reg.tree].includes(b.color)));
+ s.limit=30;s.spawn={x:0,z:10};s.bb52Haven=true;
+ for(const sign of [-1,1]){
+  const x=sign*bb52Center;B(x,.065,7.3,1.9,.075,4.7,'#b3a995');B(x*.5,.065,9.3,10,.072,1.9,'#b6ad98');
+  B(x-sign*3.8,.12,7.75,1.7,.50,.48,'#806d55',true,'item','Outdoor bench');B(x-sign*3.8,.62,7.55,1.8,.43,.12,'#8e775a');
+  // Full-height entrance doors remain interactable from both sides.
+  for(const d of s.boxes.filter(b=>picked.has(b)&&b.kind==='door'&&Math.sign(b.x)===sign)){d.open=false;hqDoorPose(d)}
+ }
+ // Solid low rails preserve collision, with real gaps at the main gate.
+ function fence(x,z,w,d){B(x,.14,z,w,.16,d,'#617378',true);B(x,1.42,z,w,.15,d,'#75888a',false);const along=w>d,len=Math.max(w,d),n=Math.ceil(len/.78);for(let i=0;i<=n;i++){const t=-len/2+i*len/n;B(x+(along?t:0),.15,z+(along?0:t),.075,1.48,.075,'#55686a')} }
+ for(const x of [-19.5,19.5])fence(x,0,.12,24.5);fence(0,-12.25,39,.12);fence(-10.8,12.25,17.4,.12);fence(10.8,12.25,17.4,.12);
+ for(const x of [-2.1,2.1]){B(x,.02,12.25,.42,2.2,.42,'#748b8b',true);B(x,2.22,12.25,.53,.14,.53,'#bcc7b8')}
+ const gateSign=bb51HavenTexture('campus-sign',320,70,(g,w,h)=>{g.fillStyle='#3b5558';g.fillRect(0,0,w,h);g.fillStyle='#f0e2b9';g.font='bold 20px sans-serif';g.textAlign='center';g.fillText('SAFE HAVEN · GUARDED CAMPUS',w/2,43)});
+ const sg=B(0,2.2,12.25,4.6,.46,.15,'#354f55',false,'art','Safe Haven campus');sg.art=gateSign;sg.artSide='zMax';
+ // Friendly guards, not enemies: detailed original block-style uniforms, caps and equipment.
+ for(const x of [-3.1,3.1,-17.4,17.4]){const z=Math.abs(x)<4?11.2:-10.8;
+  for(const dx of [-.14,.14]){B(x+dx,.12,z,.23,.69,.25,'#384a49');B(x+dx,.10,z+.08,.25,.13,.39,'#2c3638')}
+  B(x,.81,z,.58,.58,.34,'#5d7358',false,'item','Friendly guard · Safe Haven protected');B(x,.88,z+.18,.48,.42,.09,'#40564d');B(x,1.39,z,.36,.19,.32,'#c39776');B(x,1.58,z,.39,.11,.39,'#405648');B(x,1.60,z+.20,.42,.055,.17,'#405648');
+  for(const dx of [-.34,.34]){B(x+dx,.84,z,.15,.48,.19,'#62765a');B(x+dx,.80,z,.15,.14,.18,'#c39776')}
+  B(x+.22,.86,z+.22,.15,.26,.12,'#293b40');B(x+.22,1.10,z+.22,.025,.17,.025,'#293b40');
+ }
+ // A separate accessible unisex WC on the shelter's east side, between the beds and kitchen.
+ const L=-7.65,R=-5.32,A=-1.24,Z=1.24,mid=0,H=2.65,col='#e1ddc8';
+ B((L+R)/2,.12,A,R-L,H,.13,col,true,'wall');B((L+R)/2,.12,Z,R-L,H,.13,col,true,'wall');B(R,.12,0,.12,H,Z-A,col,true,'wall');
+ for(const [a,b] of [[A,-.58],[.58,Z]])B(L,.12,(a+b)/2,.13,H,b-a,col,true,'wall');
+ B(L,2.32,0,.13,.46,1.16,col,true,'wall');
+ const door=B(L,.12,0,.12,2.20,1.12,'#426b66',true,'door','Unisex toilet door');door.closed={x:L,z:0,w:.12,d:1.12};door.anchorX=L;door.anchorZ=0;door.side='x';door.open=false;door.bb52Wide=true;door.closedColor=door.color;hqDoorPose(door);
+ // Opaque partition prevents the outer shelter window giving a view into the room.
+ B(R-.12,.13,0,.10,2.55,2.45,'#ccd5cf',false);
+ B((L+R)/2,.14,0,R-L-.14,.065,Z-A-.14,'#9eada9');for(let z=-.9;z<1;z+=.38)B((L+R)/2,.209,z,R-L-.16,.015,.022,'#718580');
+ const tx=R-.64,tz=.50;
+ B(tx,.20,tz,.49,.35,.60,'#eeefea');B(tx,.55,tz,.62,.12,.70,'#f8f6ec',false,'item','Unisex toilet · Poo / Wee');B(tx,.67,tz,.43,.045,.48,'#bbc7c5');B(tx+.22,.45,tz,.27,.54,.56,'#e7e9e2');B(tx+.23,.99,tz,.23,.04,.32,'#cfdbd6');
+ B(tx,.20,-.75,.28,.59,.27,'#c4c6bc');B(tx,.79,-.75,.62,.14,.49,'#eeeede');B(tx+.17,.93,-.75,.055,.18,.054,'#8b9b9d');B(R-.15,1.25,-.75,.05,.52,.52,'#7699a6');B(R-.15,1.02,.08,.08,.14,.18,'#faf5dc');
+ const sign=bb51HavenTexture('wc-sign',192,60,(g,w,h)=>{g.fillStyle='#3b6365';g.fillRect(0,0,w,h);g.fillStyle='#fff4dd';g.font='bold 17px sans-serif';g.textAlign='center';g.fillText('UNISEX WC',w/2,37)});
+ const plaque=B(L-.1,2.16,0,.045,.20,1.1,'#426b66',false,'art','Unisex toilet');plaque.art=sign;plaque.artSide='xMin';
+ s.bb52WC={L,R,A,Z,door,seat:{x:tx-.24,z:tz,y:1.05,yaw:-Math.PI/2,pitch:0},standing:{x:tx-.55,z:tz,y:1.72,yaw:Math.PI/2,pitch:0},exit:{x:L-.58,z:0,y:1.72,yaw:-Math.PI/2,pitch:0}};
+ return s
+};
+const bb52Pupils=havenSchoolPeople;havenSchoolPeople=function(s,p){const start=s.boxes.length;bb52Pupils(s,p);if(!s.bb52Haven)return;const added=s.boxes.slice(start),people=added.filter(b=>b.kind==='item'&&/Pupil|Teacher/.test(b.label));
+ for(const b of added){if(b.kind==='art'){bb52Rescale(b,1);continue}const ax=people.reduce((a,t)=>!a||Math.hypot(b.x-t.x,b.z-t.z)<Math.hypot(b.x-a.x,b.z-a.z)?t:a,null);if(ax){const x=ax.x,z=ax.z;b.bb52Move={x:bb52Plot(x,1)+(b.x-x),z:z*bb52Scale+(b.z-z)}}}
+ for(const b of added)if(b.bb52Move){Object.assign(b,b.bb52Move);delete b.bb52Move}
+};
+let bb52WCPanel=null;
+function bb52ClearWC(){bb52WCPanel?.remove();bb52WCPanel=null}
+function bb52HavenWC(r,w){
+ if(bb52WCPanel||r.bb52Using)return;r.bb52WCKeys=null;const panel=bb52WCPanel=document.createElement('div');panel.setAttribute('role','dialog');panel.setAttribute('aria-label','Unisex toilet');Object.assign(panel.style,{position:'absolute',inset:'0',display:'flex',alignItems:'center',justifyContent:'center',background:'rgba(8,19,23,.68)',zIndex:'50'});
+ const card=document.createElement('div');Object.assign(card.style,{background:'#19323c',color:'#fff4d8',border:'2px solid #d5b86b',borderRadius:'14px',padding:'18px',width:'min(300px,85vw)',textAlign:'center',display:'grid',gap:'10px'});
+ const title=document.createElement('strong');title.textContent='UNISEX TOILET · POO OR WEE?';card.append(title);panel.append(card);$('hqWalkPanel').append(panel);r.keys.clear();r.touch={x:0,y:0};
+ for(const [label,kind] of [['POO','poo'],['WEE','wee'],['LEAVE','leave']]){const b=document.createElement('button');b.type='button';b.className='hq-cta';b.textContent=label;b.onclick=()=>{bb52ClearWC();if(hqRoam!==r||kind==='leave')return;w.door.open=false;hqDoorPose(w.door);w.door.bb52Occupied=true;Object.assign(r.cam,kind==='poo'?w.seat:w.standing);r.bb52Using={kind,end:Date.now()+(kind==='poo'?5000:3000),w};r.notice='DOOR CLOSED · PRIVACY';r.noticeUntil=r.bb52Using.end};card.append(b)}
+ card.querySelector('button')?.focus()
+}
+const bb52Interact=hqInteract;hqInteract=function(...a){
+ const r=hqRoam,w=r?.scene.bb52WC;if(w){if(r.bb52Using||bb52WCPanel)return;const b=hqNearby();if(r.cam.x>w.L+.12&&r.cam.x<w.R-.1&&r.cam.z>w.A+.08&&r.cam.z<w.Z-.08&&b?.kind!=='door'){bb52HavenWC(r,w);return}}
+ return bb52Interact(...a)
+};
+const bb52Walk=hqWalkFrame;hqWalkFrame=function(t){
+ const r=hqRoam;if(!r)return bb52Walk(t);if(bb52WCPanel){r.last=t;r.keys.clear();r.touch={x:0,y:0};let p=null;try{p=controllerDevices().map(readPad).find(Boolean)}catch{}if(p){const keys=p.buttons,old=r.bb52WCKeys||keys,buttons=[...bb52WCPanel.querySelectorAll('button')];let i=Math.max(0,buttons.indexOf(document.activeElement));if((keys[12]&&!old[12])||(keys[14]&&!old[14]))i=(i+buttons.length-1)%buttons.length;if((keys[13]&&!old[13])||(keys[15]&&!old[15]))i=(i+1)%buttons.length;buttons[i]?.focus();if(keys[0]&&!old[0])buttons[i]?.click();else if(keys[1]&&!old[1])buttons.at(-1)?.click();r.bb52WCKeys=[...keys]}return}
+ if(r.bb52Using){const u=r.bb52Using;r.last=t;r.keys.clear();r.touch={x:0,y:0};Object.assign(r.cam,u.kind==='poo'?u.w.seat:u.w.standing);if(Date.now()>=u.end){u.w.door.bb52Occupied=false;u.w.door.open=true;hqDoorPose(u.w.door);Object.assign(r.cam,u.w.exit);r.bb52Using=null;r.notice='ALL DONE · DOOR OPEN';r.noticeUntil=Date.now()+2500;return}if(!r.lastDraw||t-r.lastDraw>=50){r.lastDraw=t;hqDraw($('hqWalkCanvas'),r.scene,r.cam)}$('hqWalkHint').textContent='DOOR CLOSED · '+Math.ceil((u.end-Date.now())/1000)+' SECONDS';return}
+ return bb52Walk(t)
+};
+const bb52End=hqWalkEnd;hqWalkEnd=function(...a){bb52ClearWC();return bb52End(...a)};
+ // Existing city and village toilets: close an opaque wooden door for the entire occupied animation.
+const bb52JobDoor=jobGeometry;jobGeometry=function(...a){const ret=bb52JobDoor(...a);if(bbWCUse&&bbWCActive()){const w=bbWCUse.w,x=(w.L+w.R)/2,z=(w.B+w.F)/2;
+ if(w.sideDoor){box(w.R,.05,z,.12,2.03,1.34,'#795b43');box(w.R-.09,1.04,z+.45,.075,.075,.15,'#ddc398');for(const t of [-.40,.40])box(w.R-.065,.19,z+t,.025,1.66,.08,'#a37e58')}
+ else{box(x,.05,w.F,1.34,2.03,.12,'#795b43');box(x+.45,1.04,w.F-.09,.15,.075,.075,'#ddc398');for(const t of [-.40,.40])box(x+t,.19,w.F-.065,.08,1.66,.025,'#a37e58')}
+ }return ret};
 
 })();
