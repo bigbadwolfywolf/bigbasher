@@ -84,9 +84,10 @@ wallShotCommit=function(key,serial,p){
  if(!key?.bbMetal||match==='friend')return priorFenceShot(key,serial,p);
  let q=wallDamage.get(key);if(q?.breached||q?.lastSerial===serial)return;
  if(!q){q={hits:0,visualHits:0,breached:false,arena:map};wallDamage.set(key,q)}
+ const limit=map===CITY_MAP?10:20;
  q.hits++;q.lastSerial=serial;wallStreak=null;
- if(q.hits===20){q.breached=true;wallMaskGroup(key,true);navCache.clear();wallFragments(p,8);announce('METAL FENCE BREACHED · 20 / 20')}
- else if(q.hits===5||q.hits===10||q.hits===15){announce('METAL FENCE · '+q.hits+' / 20');wallFragments(p,2)}
+ if(q.hits>=limit){q.breached=true;wallMaskGroup(key,true);navCache.clear();wallFragments(p,8);announce('METAL FENCE BREACHED · '+limit+' / '+limit)}
+ else if(q.hits%5===0){announce('METAL FENCE · '+q.hits+' / '+limit);wallFragments(p,2)}
 };
 const priorBaseFence=baseFence;
 baseFence=function(x,z,w,d,h=2.8,y=0){for(const p of metalPanels([x,z,w,h,d,y,'ibFence']))drawMetal(p,true)};
