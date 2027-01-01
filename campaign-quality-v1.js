@@ -6408,8 +6408,10 @@ queueMicrotask(()=>{
 /* V75 — Hope village: peaceful local exploration and road safety. */
 const bbHopeMap=arenas.length,bbHopeLimit=124,bbHopeBlocks=[],bbHopeHomes=[];
 arenas.push({name:'Hope · Village Trail',sky:'#85bde5',fog:'#b9d2ca',floor:'#80a75c',wall:'#a49a85',panel:'#d3ccbd',accent:'#ead291',dark:'#43564a',blocks:bbHopeBlocks});
+const bbHopeSimMap=arenas.length,hopeSimBlocks=[];arenas.push({name:'Hope · Virtual Robot Academy',sky:'#26354a',fog:'#566b80',floor:'#65737d',wall:'#495362',panel:'#677785',accent:'#66ddd6',dark:'#303a46',blocks:hopeSimBlocks});
+const hopeSim=()=>map===bbHopeSimMap;
 const hopeHillY=3.18,hopeChurch={x:29,z:-65},hopeCrossZ=35;
-const hopeOn=()=>map===bbHopeMap,hopePlay=()=>hopeOn()&&mode==='play';
+const hopeOn=()=>map===bbHopeMap||hopeSim(),hopePlay=()=>hopeOn()&&mode==='play';
 const hopeGrade=(x,z)=>hopeHillY*clamp((x-4.6)/11.87,0,1)*clamp((58-x)/9,0,1)*clamp((z+99)/12,0,1)*clamp((-31-z)/12,0,1);
 const hopeCollider=(x,z,w,h,d,y=0,kind='hopeScenery')=>{const b=[x,z,w,h,d,y,kind];bbHopeBlocks.push(b);return b};
 const hopeChurchPoint=(x,z)=>({x:hopeChurch.x-(z+40),z:hopeChurch.z+(x+37)});
@@ -6426,7 +6428,8 @@ const hopeGreen=()=>matchElapsed<hopeGreenUntil;
 function hopeRequestCross(){hopeCrossWait=1.25}
 const hopeRoads=[{x:0,z:-124,X:0,Z:124,w:7.1},{x:-104,z:-42,X:-6,Z:-46,w:5.6},{x:-102,z:-42,X:-96,Z:65,w:5.1},{x:6,z:-99,X:105,Z:-101,w:5.5},{x:9,z:64,X:102,Z:62,w:5.4}];
 function hopeAddHome(x,z,n,rot){const w=5.6+n%3*.38,d=6.7+n%2*.45,h=n%5===2?2.95:4.65,y=hopeGrade(x,z);bbHopeHomes.push({x,z,w,d,h,y,n,rot});hopeCollider(x,z,Math.abs(rot)>.1?d:w,h+1,Math.abs(rot)>.1?w:d,y)}
-for(let i=0;i<6;i++){hopeAddHome(-17,-37+i*9,i,Math.PI/2);hopeAddHome(15,-24+i*8,i+10,-Math.PI/2)}
+for(let i=0;i<7;i++)hopeAddHome(-15,-40+i*7.2,i,Math.PI/2);
+for(let i=0;i<10;i++){hopeAddHome(14,-35+i*5.65,i+10,-Math.PI/2);bbHopeHomes[bbHopeHomes.length-1].terrace=true;bbHopeHomes[bbHopeHomes.length-1].h=4.65}
 for(let i=0;i<7;i++){hopeAddHome(-30,-119+i*9,i+20,Math.PI/2);hopeAddHome(66,-89+i*10,i+30,-Math.PI/2)}
 for(let i=0;i<6;i++){hopeAddHome(-16,64+i*9,i+40,Math.PI/2);hopeAddHome(15,67+i*9,i+50,-Math.PI/2)}
 // Church model is the existing game's original stylised church, rotated toward the main road.
@@ -6442,8 +6445,9 @@ for(const [x,z] of [[12,-96],[44,-86],[48,-57],[34,-40],[21,-43],[-32,-96],[-31,
 for(const [x,z] of [[-31,34],[-35,34],[-31,38],[-35,38],[-25,33],[-25,39]])hopeCollider(x,z,.18,2.5,.18);
 function hopeShift(start,fromX,fromZ,toX,toZ,y,rot=0){const c=Math.cos(rot),s=Math.sin(rot);for(let i=start;i<vertices.length;i+=6){const x=vertices[i]-fromX,z=vertices[i+2]-fromZ;vertices[i]=toX+x*c+z*s;vertices[i+1]+=y;vertices[i+2]=toZ-x*s+z*c}}
 function hopeHouse(h){
- const start=vertices.length,{w,d,n}=h,body=['#b16c53','#d9d3c2','#a16d57','#d5c4ad','#b26151','#a99b86'][n%6],mock={x:0,z:0,w,d,h:h.h,face:0,seed:n,bbDormer:n%5===2};
+ const start=vertices.length,{w,d,n}=h,body=h.terrace?'#a65a46':['#b16c53','#d9d3c2','#a16d57','#d5c4ad','#b26151','#a99b86'][n%6],mock={x:0,z:0,w,d,h:h.h,face:0,seed:n,bbDormer:n%5===2};
  box(0,0,0,w,h.h,d,body);bbHomeRoof(mock,'#495057',body);
+ if(h.terrace){for(let row=0;row<22;row++)for(let k=0;k<Math.ceil(w/.47);k++){const X=-w/2+.23+k*.47+(row%2?.17:0);if(X>w/2-.08)continue;box(X,.13+row*.20,d/2+.025,.42,.17,.027, ['#9d5341','#ad624c','#b36b53'][(row+k+n)%3])}box(0,2.40,d/2+.16,w+.06,.15,.81,'#505a60');box(0,2.49,d/2+.15,w+.08,.10,.82,'#727a7a')}
  for(const k of [-1,1]){bbHomeWindow(mock,k*w*.29,1.02,d/2,n%6,1.33,1.14);if(h.h>3.3)bbHomeWindow(mock,k*w*.27,2.85,d/2,(n+3)%6,1.25,1.10)}
  const rear={...mock,face:1};for(const k of [-1,1])bbHomeWindow(rear,k*w*.28,1.1,-d/2,(n+1)%6,1.2,1.1);
  mock.bbDoor={x:0,z:d/2+.12,sg:1,angle:0,style:bbHouseDoorStyles[n%bbHouseDoorStyles.length],block:[]};bbHomeDoorMesh(mock);
@@ -6461,9 +6465,9 @@ function hopeShop(){
 }
 function hopeSchool(){
  // Gresford-style sandstone frontage and slate roof; no real floor plan or combat interior.
- const start=vertices.length,x=0,z=0,stone='#b5a18b',w=18,d=16;
- box(x,0,z,w,4.6,d,stone);bbHomeRoof({x,z,w,d,h:4.6,seed:0,face:0},'#4d5558',stone);
- for(let i=-3;i<=3;i++){if(i===0)continue;bb71Window(i*2.35,1.12,d/2+.05,1.40,1.72,1)}
+ const start=vertices.length,x=0,z=0,stone='#a45c4c',w=18,d=16;
+ box(x,0,z,w,4.6,d,stone);for(let row=0;row<21;row++)for(let k=0;k<32;k++){const X=-w/2+.27+k*.55+(row%2?.2:0);if(X>w/2-.1)continue;box(X,.20+row*.20,d/2+.025,.49,.17,.025,['#a55b47','#b46a54','#99513f'][(row+k)%3])}bbHomeRoof({x,z,w,d,h:4.6,seed:0,face:0},'#4d5558',stone);
+ for(let i=-3;i<=3;i++){if(i===0)continue;bb71Window(i*2.35,.88,d/2+.05,1.35,2.70,1)}
  box(0,.02,d/2+.09,1.85,2.35,.18,'#4e5e5c');box(0,1.02,d/2+.21,1.4,1.13,.055,'#89a3a3');
  {const signStart=vertices.length;bbGriffinSign(0,2.92,d/2+.20,'YSGOL TESTYN',1);for(let i=signStart;i<vertices.length;i+=6)vertices[i]=-vertices[i]}
  box(0,.012,d/2+1.75,3.2,.06,3.5,'#c1b9a9');
@@ -6490,7 +6494,8 @@ function hopeCrossStatic(){
   box(x,1.18,z,.28,.32,.28,'#dcaa42');box(x,.025,z,.44,.11,.44,'#a49980')
  }
  for(const x of [-4.48,4.48])for(let i=0;i<6;i++)box(x,.094,hopeCrossZ-1.3+i*.49,.68,.023,.42,'#c4a071');
- for(let x=-3.12;x<=3.2;x+=.67)box(x,.085,hopeCrossZ,.39,.018,2.52,'#eee9da');
+ for(let x=-3.12;x<=3.2;x+=.67)for(const z of [hopeCrossZ-1.15,hopeCrossZ+1.15])box(x,.085,z,.13,.018,.13,'#eee9da');
+ for(const sign of [-1,1])for(const side of [-1,1]){const z=hopeCrossZ+side*9;box(sign*3.03,.078,z,.84,.011,12,'#af6c5c');for(let i=0;i<6;i++){const x=sign*(i%2?3.25:2.74),Z=z-5+i*2;box(x,.093,Z,.10,.018,2.10,'#efeee0',sign*(i%2?.29:-.29))}}
  for(const z of [hopeCrossZ-3.1,hopeCrossZ+3.1])box(0,.082,z,7.0,.018,.16,'#eee9da');
 }
 function hopeLights(){
@@ -6510,6 +6515,21 @@ function hopeChurchside(){
  for(const [x,z] of [[12,-85],[18,-62]]){const y=hopeGrade(x,z);box(x,y,z,.85,4.2,.84,'#6b5540');for(let j=0;j<6;j++){const a=j*Math.PI/3;box(x+Math.sin(a)*1.55,y+3.2+(j%2)*.7,z+Math.cos(a)*1.55,3.25,2.4,3.25,j%2?'#486a3d':'#597748')}box(x,y+5.1,z,3.5,1.5,3.3,'#557644')}
  hopeSign(7,1.4,-44,'KILN LANE',-Math.PI/2)
 }
+function hopeStreetDetail(){
+ // Reference-inspired driveways, terraced brickwork, pebbledash homes, kerbs and Welsh village verge planting.
+ for(const side of [-1,1]){for(const [z,len] of [[-46,126],[85,41]]){box(side*4.53,.012,z,1.90,.060,len,'#a7a7a0');box(side*3.59,.046,z,.11,.09,len,'#c4bfb1');for(let i=-len/2+1;i<len/2;i+=2.1)box(side*4.53,.079,z+i,1.86,.009,.032,'#858b83')}
+  for(const [z,len] of [[-23,99],[77,53]])for(const off of [0,.17])box(side*(3.30-off),.087,z,.078,.012,len,'#dba94e');
+  for(let z=-34;z<18;z+=7.1){const x=side*8.7;box(x,.015,z,5.2,.055,5.5,'#b8b0a3');for(let k=0;k<5;k++)box(x,.078,z-2.2+k*1.1,5.1,.009,.025,'#8d8f85');if((Math.round(z)%3)!==0)hopeParkCar(x,z,side,(Math.round(z+80))%5)}
+ }
+ // The roadside park entrance and school frontage reflect the supplied photographs, without creating a school interior.
+ for(const [z,len] of [[25,12],[43,13]]){box(10,.035,z,.45,.43,len,'#8e5d49');for(let k=-len/2+.20;k<len/2;k+=.34)box(10,.46,z+k,.06,.77,.06,'#a84642');for(const y of [.57,1.13])box(10,y,z,.07,.07,len,'#a84642')}
+ for(const [z,len] of [[21,20],[48,21]]){box(-7.2,.04,z,1.4,.9,len,'#45653a');for(let i=-len/2+.6;i<len/2;i+=1.05)box(-7.3,.72,z+i,1.55,.45,1.12,['#57713e','#4e6c38','#68824a'][Math.abs(Math.round(i))%3]);for(const y of [.35,.70])box(-6.5,y,z,.12,.10,len,'#a3a08b')}
+ for(const z of [33.5,38.1])box(-7.2,.06,z,.18,1.22,.18,'#babbb0');for(let i=0;i<8;i++)box(-7.2,.11,38.0-i*.27,.09,.98,.07,'#b3b8b6');box(-7.2,1.05,37.02,.11,.09,2.12,'#b7bdb8');box(-7.2,.14,37.02,.10,.075,2.12,'#a0aaa6');box(-6.65,.04,38.6,.45,.74,.44,'#354139');
+ for(let i=0;i<11;i++){const z=60+i*5.5;box(-7.5,.04,z,1.7,1.12,5.4,'#48683c');for(let k=0;k<3;k++)box(-7.6,.92,z-1.8+k*1.8,1.85,.46,1.9,'#5e7a47');box(-6.5,.55,z,.12,.12,5.5,'#a19c86')}
+ for(let z=58;z<112;z+=.44)box(6.05,.065,z,.055,.74,.055,'#a3aaa8');box(6.05,.76,85,.075,.065,54,'#a6adab');
+ for(const z of [-37,-5,27]){box(-5.0,.04,z,.15,5.9,.15,'#726558');box(-5,5.69,z,1,.13,.13,'#5e5d56');if(z<20)for(const k of [-1,1]){roundSegment(V(-5+k*.39,5.65,z),V(-5+k*.39,5.65,z+32),.015,.015,'#474b48',4);roundSegment(V(-5+k*.39,5.65,z),V(7,5.2,z+10),.017,.017,'#474b48',4)}}
+}
+function hopeParkCar(x,z,side,i){const c=['#e3e7de','#9f343a','#35424d','#b0b5b5','#c05a3d'][i%5],yaw=side*Math.PI/2,at=(u,v)=>({x:x+u*Math.cos(yaw)+v*Math.sin(yaw),z:z-u*Math.sin(yaw)+v*Math.cos(yaw)}),B=(u,y,v,w,h,d,col)=>{const q=at(u,v);box(q.x,y,q.z,w,h,d,col,yaw)};B(0,.25,0,1.75,.57,4.1,c);B(0,.82,-.32,1.52,.56,2.25,c);B(0,.90,.72,1.38,.40,.06,'#5a7481');B(0,.90,-1.40,1.38,.40,.06,'#5a7481');for(const k of [-1,1]){B(k*.78,.91,-.33,.055,.35,1.84,'#55707c');for(const v of [-1.25,1.25]){const q=at(k*.86,v);roundSegment(V(q.x-.12,.32,q.z),V(q.x+.12,.32,q.z),.31,.31,'#303536',10);roundSegment(V(q.x-.13,.32,q.z),V(q.x+.13,.32,q.z),.19,.19,'#929a9b',8)}B(k*.56,.56,2.05,.36,.15,.06,'#e8e3d6');B(k*.56,.59,-2.05,.36,.15,.06,'#ce3f36')}B(0,.35,-2.06,.44,.13,.05,'#e5c95d')}
 function hopeLandscape(){
  box(0,-.17,0,bbHopeLimit*2,.17,bbHopeLimit*2,'#80a75c');
  // Heightfield is rendered as matching triangles; at the path the gradient is tan(15°).
@@ -6521,7 +6541,7 @@ function hopeLandscape(){
  const start=vertices.length,cap=wallCaptureRanges.length;bbGresChurchMesh();wallCaptureRanges.length=cap;hopeShift(start,-37,-40,hopeChurch.x,hopeChurch.z,hopeHillY,-Math.PI/2);
  for(const z of [-87,-60]){box(18,hopeHillY,z,.47,1.3,.47,'#99978c');for(let x=19;x<=39;x+=1.1){box(x,hopeHillY,z,.07,1.1,.07,'#4a5650');box(x,hopeHillY+.68,z,1.15,.07,.07,'#4a5650')}}
  hopeSign(15.9,hopeHillY+.95,-76.4,'HOPE CHURCH',-Math.PI/2);box(16,hopeHillY,-76.4,.15,1.0,.17,'#696155');
- hopeShop();hopeSchool();hopePark();hopeCrossStatic();hopeChurchside();
+ hopeShop();hopeSchool();hopePark();hopeCrossStatic();hopeChurchside();hopeStreetDetail();
  for(const a of hopeTrees){const start=vertices.length;bbGresTreeMesh(a.x,a.z);hopeShift(start,a.x,a.z,a.x,a.z,a.y)}
  for(const x of [-4.9,4.9])for(let z=-108;z<112;z+=17){box(x,.04,z,.12,3.8,.12,'#66716c');box(x*.82,3.74,z,1.0,.11,.13,'#666d66');box(x*.75,3.7,z,.37,.09,.30,'#b8b7a0')}
  for(const [z,label] of [[-96,'HAWARDEN ROAD'],[55,'HAWARDEN ROAD']]){box(5.9,.04,z,.11,1.35,.11,'#647267');hopeSign(5.9,1.28,z,label,-Math.PI/2)}
@@ -6530,29 +6550,94 @@ function hopeLandscape(){
 }
 for(const b of bbHopeBlocks)b[1]=-b[1];for(const p of hopeStops)p.z=-p.z;
 const hopeWorldGrade=(x,z)=>hopeGrade(x,-z);
+
+/* V76 — fictional simulation, friendly operators, dog, and replayable learning. */
+let hopePhase='village',hopeWave=0,hopeQuizState=null,hopeQuizToken=0,hopeTeam=[],hopeCart=null,hopeReturn=null,hopeRoadQuizDone=false,hopeRewarded=false,hopeAssistT=0;
+const hopeFight=()=>hopeSim()&&hopePhase==='fight'&&mode==='play';
+const hopeSimCottage={walls:[],steps:[],roof:null};
+function hopeSimBlock(x,z,w,h,d,y=0,kind='hopeSimCover'){const b=[x,z,w,h,d,y,kind];hopeSimBlocks.push(b);return b}
+for(const k of [-1,1]){hopeSimBlock(k*25.0,0,.45,4.8,50);hopeSimBlock(0,k*25.0,50,4.8,.45)}
+for(const [x,z,w,d] of [[-10,-1,4,3],[9,1,4,3],[-9,10,3,3],[10,-12,4,3],[0,-5,3,3]])hopeSimBlock(x,z,w,1.1,d);
+for(const k of [-1,1]){let b=hopeSimBlock(-15+k*3,-15,.24,3.6,6,0,'hopeSimWall');hopeSimCottage.walls.push(b);b=hopeSimBlock(-15,-15+k*3,6,3.6,.24,0,'hopeSimWall');hopeSimCottage.walls.push(b)}
+hopeSimCottage.roof=hopeSimBlock(-15,-15,6.5,.28,6.5,3.6,'hopeSimRoof');
+for(let i=0;i<9;i++)hopeSimCottage.steps.push(hopeSimBlock(-11.3,-17+i*.31,1.1,(i+1)*.18,.31,0,'hopeSimStair'));
+for(const b of [...hopeSimCottage.walls,...hopeSimCottage.steps,hopeSimCottage.roof])b.hopeDestructible=true;
+hopeSimBlock(18,-16,6,3.0,4,0,'hopeSimCover');
+function hopeSimLandscape(){
+ box(0,-.18,0,52,.18,52,'#657680');
+ for(let i=-24;i<=24;i+=3){box(i,.003,0,.035,.012,49,'#526470');box(0,.003,i,49,.012,.035,'#526470')}
+ for(const b of hopeSimBlocks){const [x,z,w,h,d,y,k]=b,st=vertices.length;
+  box(x,y,z,w,h,d,k==='hopeSimWall'?'#b16b55':k==='hopeSimRoof'?'#424d57':k==='hopeSimStair'?'#bc9d7b':'#44545f');
+  if(k==='hopeSimWall'){for(let n=.26;n<h;n+=.35)box(x,y+n,z,w+.022,.025,d+.022,'#91614f')}
+  else if(k==='hopeSimStair')box(x,y+h-.035,z,w+.03,.035,d+.02,'#dcc3a0');
+  else if(k==='hopeSimRoof'){for(let k=-w/2+.2;k<w/2;k+=.35)box(x+k,y+h-.015,z,.045,.045,d,'#73808a')}
+  else{box(x,y+h-.14,z,w+.05,.13,d+.05,'#768c94');if(h>2)box(x,y+.6,z,w+.04,.14,d+.04,'#d1ad5d')}
+  if(b.hopeDestructible)wallCaptureKey(b,st)
+ }
+ for(const k of [-1,1])for(let i=-22;i<24;i+=5){box(k*24.68,2.05,i,.10,.09,2.6,'#54c8cf');box(i,2.05,k*24.68,2.6,.09,.10,'#54c8cf')}
+ for(const [x,z] of [[17,-9],[-19,16],[13,18]]){box(x,.02,z,2.5,.12,2.5,'#293b44');for(const k of [-1,1])box(x+k*1.15,.13,z,.09,.05,2.35,'#65d5b5')}
+ box(18,3.0,-16,6.2,.25,4.2,'#7f979a');bbGriffinSign(18,2.0,-13.86,'VIRTUAL ACADEMY',1);
+ box(18,.03,-10.5,3,.08,3,'#577c70');for(const k of [-1,1])box(18+k*1.45,.10,-10.5,.11,.12,3,'#7adbb1')
+}
+const hopeMath=[['What is 8 × 7?','56','54','Multiplication is repeated addition: 8 groups of 7 equal 56.'],['A robot travels 12 m twice. How far?','24 m','14 m','12 + 12 = 24 metres.'],['Half of 90 is…','45','40','Divide 90 by 2.'],['What is 15% of 100?','15','50','Percent means out of 100.'],['Three batteries give 6 units each. Total?','18','12','3 × 6 = 18.']];
+const hopeCode=[['Which instruction repeats an action?','A loop','A comment','A loop repeats instructions.'],['What does an IF instruction do?','Checks a condition','Deletes every file','IF chooses what to do when a condition is true.'],['What is a variable?','A named value','A broken computer','A variable holds information that code can use.'],['Which is a Boolean?','True or false','Any colour','Boolean values are true or false.']];
+const hopeScience=[['What powers a battery-operated robot?','Electrical energy','Moonlight alone','Batteries store energy and supply electricity.'],['What helps a robot detect nearby objects?','A sensor','A paintbrush','Sensors measure the surroundings.'],['Which material conducts electricity well?','Copper','Dry wood','Copper allows electric current to flow.'],['Why do robots need joints?','To move parts','To change the weather','Joints allow connected parts to move.']];
+const hopeRespect=[['Someone says no to a hug. What should you do?','Respect the answer','Keep asking until they agree','Everyone has the right to choose.'],['What shows strength in an argument?','Listening and staying calm','Making threats','Respectful listening helps resolve conflict.'],['A friend disagrees with you. What is fair?','Let them have their own opinion','Punish them','People have equal rights to their opinions.'],['What should you do after hurting someone’s feelings?','Apologise and make amends','Blame them','Taking responsibility builds trust.'],['What makes a healthy relationship?','Respect and trust','Control and fear','Healthy relationships are built on mutual respect.']];
+const hopeRoadQ=[['When can you start crossing at a signal?','Green pedestrian signal and traffic stopped','When the road light is green for cars','Wait for the green pedestrian signal, then look and listen.'],['Before crossing, what should you do?','Stop, look and listen','Run without looking','Check both directions and stay alert.'],['The pedestrian signal changes before you step out. What now?','Wait for the next green','Run across quickly','Always wait for a safe signal.'],['What if a vehicle has not stopped?','Wait until it stops','Cross in front of it','A green signal does not guarantee vehicles have stopped.']];
+function hopePick(a,n=1){const copy=a.slice();for(let i=copy.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[copy[i],copy[j]]=[copy[j],copy[i]]}return copy.slice(0,n)}
+const hopeQuizEl=document.createElement('section');hopeQuizEl.hidden=true;hopeQuizEl.id='hopeLearningQuiz';hopeQuizEl.setAttribute('role','dialog');hopeQuizEl.setAttribute('aria-modal','true');hopeQuizEl.innerHTML='<div class="hope-quiz-card"><div class="hope-quiz-kicker"></div><h2></h2><p class="hope-quiz-question"></p><div class="hope-quiz-options"></div><div class="hope-quiz-feedback" aria-live="polite"></div></div>';($('stage')||document.body).append(hopeQuizEl);
+const hopeQuizCSS=document.createElement('style');hopeQuizCSS.textContent='#hopeLearningQuiz{position:absolute;inset:0;z-index:150;background:#0b1725e8;display:grid;place-items:center;padding:12px;box-sizing:border-box}#hopeLearningQuiz[hidden]{display:none!important}.hope-quiz-card{width:min(100%,530px);max-height:90%;overflow:auto;box-sizing:border-box;background:#152b3e;border:2px solid #e4ca80;color:#f6f4ea;padding:clamp(15px,4vw,30px);border-radius:18px;box-shadow:0 14px 50px #0009}.hope-quiz-kicker{font-weight:800;color:#7ee5cf;font-size:.85em}.hope-quiz-card h2{font-size:clamp(17px,4vw,25px);margin:8px 0}.hope-quiz-question{font-size:clamp(16px,4vw,22px);font-weight:700}.hope-quiz-options{display:grid;gap:10px}.hope-quiz-options button{background:#24485c;color:#fff;border:2px solid #6ba3b3;border-radius:10px;padding:12px;font-size:clamp(15px,3.5vw,19px);font-weight:700;text-align:left;cursor:pointer}.hope-quiz-options button.correct{background:#245f4d;border-color:#8ae4b9}.hope-quiz-options button.wrong{background:#783d38;border-color:#efa49a}.hope-quiz-feedback{font-weight:700;font-size:15px;min-height:2em;margin-top:14px;color:#f2d794}';document.head.append(hopeQuizCSS);
+function hopeQuizClear(){hopeQuizToken++;hopeQuizState=null;hopeQuizEl.hidden=true}
+function hopeQuizOpen(title,questions,done){hopeQuizClear();hopeQuizState={title,questions,done,index:0,locked:false};paused=true;stopInput();document.exitPointerLock?.();hopeQuizEl.hidden=false;hopeQuizDraw()}
+function hopeQuizDraw(){const r=hopeQuizState,q=r?.questions[r.index];if(!q)return;const [question,right,wrong,explain]=q,choices=Math.random()<.5?[right,wrong]:[wrong,right];hopeQuizEl.querySelector('.hope-quiz-kicker').textContent='KNOWLEDGE CHALLENGE · '+(r.index+1)+' / '+r.questions.length;hopeQuizEl.querySelector('h2').textContent=r.title;hopeQuizEl.querySelector('.hope-quiz-question').textContent=question;hopeQuizEl.querySelector('.hope-quiz-feedback').textContent='';const wrap=hopeQuizEl.querySelector('.hope-quiz-options');wrap.replaceChildren();r.locked=false;for(const [i,v] of choices.entries()){const btn=document.createElement('button');btn.type='button';btn.textContent=(i+1)+'. '+v;btn.onclick=()=>{if(r.locked||hopeQuizState!==r)return;const feedback=hopeQuizEl.querySelector('.hope-quiz-feedback');if(v!==right){btn.classList.add('wrong');feedback.textContent='Try again. '+explain;return}r.locked=true;btn.classList.add('correct');feedback.textContent='Correct! '+explain;sound(680,'sine',.10);const token=hopeQuizToken;setTimeout(()=>{if(token!==hopeQuizToken||!hopeQuizState||!hopePlay())return;r.index++;if(r.index>=r.questions.length){const done=r.done;hopeQuizClear();paused=false;stopInput();done()}else hopeQuizDraw()},850)};wrap.append(btn)}}
+hopeQuizEl.addEventListener('keydown',e=>{if(['1','2'].includes(e.key)){e.preventDefault();e.stopPropagation();hopeQuizEl.querySelectorAll('.hope-quiz-options button')[Number(e.key)-1]?.click()}});
+function hopeTeamReset(){hopeTeam=[{x:player.x-2,z:player.z+1.2,y:player.y,yaw:player.yaw,walk:0},{x:player.x-2,z:player.z-1.6,y:player.y,yaw:player.yaw,walk:0},{x:player.x-3,z:player.z,y:player.y,yaw:player.yaw,walk:0,modelScale:.86}];hopeAssistT=0}
+function hopeTeamTick(dt){if(!hopeTeam.length)return;const sy=Math.sin(player.yaw),cy=Math.cos(player.yaw);
+ for(const [i,a] of hopeTeam.entries()){const back=i===2?3.5:2.3,side=i===0?-1.5:i===1?1.5:0,x=player.x-sy*back+cy*side,z=player.z-cy*back-sy*side,dx=x-a.x,dz=z-a.z,l=Math.hypot(dx,dz);if(l>11&&!blocked(x,z,hopeSim()?0:hopeWorldGrade(x,z),.25,1.2)){a.x=x;a.z=z}if(l>.45){let step=Math.min(l,dt*5.8),X=a.x+dx/l*step,Z=a.z+dz/l*step,Y=hopeSim()?0:hopeWorldGrade(X,Z);if(!blocked(X,Z,Y,.28,i===2?.7:1.75)){a.x=X;a.z=Z;a.y=Y;a.walk+=step*6;a.yaw=Math.atan2(dx,dz)}}}
+ if(hopeFight()){hopeAssistT-=dt;if(hopeAssistT<=0){hopeAssistT=1.4;const a=hopeTeam[0],b=bots.find(q=>q.hp>0&&dist(q,a)<24&&lineClear(V(a.x,a.y+1.18,a.z),V(q.x,q.y+1,q.z)));if(b){addTrace(V(a.x,a.y+1.25,a.z),V(b.x,b.y+1,b.z),'#79dcdc',.12,1.0);hitBot(b,14,false,false,'operator',false,{point:V(b.x,b.y+1,b.z),zone:'body'})}}}
+ if(hopePhase==='escort'&&hopeCart){const a=hopeTeam[1],dx=a.x-hopeCart.x,dz=a.z-hopeCart.z,l=Math.hypot(dx,dz);if(l>1.6){const step=Math.min(l-1.6,dt*3.2),X=hopeCart.x+dx/l*step,Z=hopeCart.z+dz/l*step;if(!blocked(X,Z,0,.60,1.3)){hopeCart.x=X;hopeCart.z=Z;hopeCart.yaw=Math.atan2(dx,dz)}else if(l>7){hopeCart.x=a.x;hopeCart.z=a.z}}}
+}
+function hopeDrawTeam(){for(const [i,a] of hopeTeam.entries()){if(dist(a,player)>25)continue;if(i===2){dogModel(a,{...dog,breed:'boxer',coat:0});continue}humanModel(a,{color:i?'#607c79':'#507293',secondary:'#344951',body:{fashion:3,build:1,height:2},appearance:{skinColor:i?'#c79b76':'#b88d6d',hair:i?'#4c3930':'#353333'},weapon:'#3b4d53'},a.walk||0,hopeFight())}
+ if(hopeSim()&&hopeCart){const a=hopeCart,c='#70818a';local(a,0,.12,0,1.65,.16,1.85,c);for(const k of [-1,1])for(const v of [-1,1]){local(a,k*.73,.04,v*.68,.16,.32,.40,'#333b42');for(let i=0;i<5;i++){local(a,k*.80,.28,-.72+i*.36,.055,1.60,.055,c);local(a,-.70+i*.35,.28,v*.86,.055,1.60,.055,c)}}local(a,0,1.86,0,1.65,.08,1.85,c);humanModel({...a,y:.28,scale:.83},{color:'#333b43',secondary:'#82614f',body:{fashion:0,build:1},appearance:{skinColor:'#bb936f',hair:'#624b36'}},0,false)}
+}
+function hopeWaveStart(n){hopeWave=n;hopePhase='fight';hopeCart=null;player.hp=player.maxHp;player.ammo=currentGun().mag;player.reload=0;player.inv=1.2;shots=[];grenadeShots=[];tracers=[];blasts=[];bots=[];
+ const slots=n===1?[[-6,-9],[7,-9],[0,-15]]:[[-9,-8],[8,-10],[0,-16]];for(const [i,[x,z]] of slots.entries()){const q=makeBot(710+i+n*5),big=n===2&&i===2,hp=big?260:90;Object.assign(q,{x,z,y:0,yaw:0,home:{x,z,y:0},safePose:{x,z,y:0},hp,maxHp:hp,name:big?'SIMULATOR OVERSEER':'TRAINING ROBOT '+(i+1),armor:big?'#9d83d5':'#b97258',scale:big?1.48:1,boss:big,hunter:false,humanEnemy:false,hopeRobot:true,cooldown:1.3+i*.4});bots.push(q)}
+ document.documentElement.classList.add('bbhope-combat');announce(n===1?'WAVE 1 · DISABLE 3 TRAINING ROBOTS':'WAVE 2 · DEFEAT THE OVERSEER');refreshMissionGuide();objectiveNavHUD()
+}
+function hopeEnterSim(){hopeReturn={x:player.x,z:player.z,y:player.y,yaw:player.yaw};map=bbHopeSimMap;wallReset();buildMap(true);Object.assign(player,{x:0,z:19,y:0,yaw:Math.PI,pitch:0,vy:0});hopeTeamReset();hopeWaveStart(1)}
+function hopeFinishSim(){hopePhase='village';document.documentElement.classList.remove('bbhope-combat');hopeCart=null;bots=[];shots=[];grenadeShots=[];blasts=[];tracers=[];wallReset();map=bbHopeMap;buildMap(true);Object.assign(player,hopeReturn||{x:15,z:73.8,y:2.8,yaw:-Math.PI/2},{vy:0,pitch:0,inv:1});hopeReturn=null;hopeTeamReset();announce('SIMULATION COMPLETE · COLLECT THE COMMUNITY SUPPLIES');refreshMissionGuide();objectiveNavHUD()}
+function hopeTrainingTick(dt){hopeTeamTick(dt);if(hopeFight()&&bots.length&&bots.every(b=>b.hp<=0)){hopePhase='quiz';document.documentElement.classList.remove('bbhope-combat');shots=[];grenadeShots=[];if(hopeWave===1)hopeQuizOpen('Robot Control Code',[...hopePick(hopeMath),...hopePick(hopeCode),...hopePick(hopeScience)],()=>hopeWaveStart(2));else hopeQuizOpen('Respect & healthy relationships',hopePick(hopeRespect,3),()=>{hopePhase='escort';hopeCart={x:player.x,z:player.z+2,y:0,yaw:0};bots=[];announce('ANDREW LATE REFUSES THE LESSON · ESCORT THE FICTIONAL CHARACTER TO THE VIRTUAL ACADEMY');refreshMissionGuide();objectiveNavHUD()});return true}
+ if(hopePhase==='escort'&&dist(player,{x:18,z:-10.5})<2.2&&hopeCart&&dist(hopeCart,{x:18,z:-10.5})<6){hopeFinishSim();return true}return false}
+
 queueMicrotask(()=>{
- const priorBuild=buildMap;buildMap=function(force=false){if(!hopeOn())return priorBuild(force);LIMIT=bbHopeLimit;GRID=GRIDZ=2*LIMIT-1;loGrid=loGridZ=1-LIMIT;navCache.clear();
-  if(!force&&mode!=='play'){menuMeshPending=true;return}menuMeshPending=false;vertices=[];wallCaptureRanges=[];wallMeshSpans=new Map();hopeLandscape();staticMesh=cityChunkMesh(new Float32Array(vertices));vertices=[];battleMeshMap=map;groundMesh=worldMesh=staticBSP=null;if(gl&&!contextLost(gl)){gl.bindBuffer(gl.ARRAY_BUFFER,bufStatic);gl.bufferData(gl.ARRAY_BUFFER,staticMesh,gl.STATIC_DRAW)}};
- const priorFloor=floorAt;floorAt=function(x,z,above,r=.26){if(!hopeOn())return priorFloor(x,z,above,r);let h=hopeWorldGrade(x,z);for(const b of bbHopeBlocks){const top=(b[5]||0)+b[3];if(above>=top-.045&&overlapXZ(x,z,b,r))h=Math.max(h,top)}return h};
- const priorMove=translate;translate=function(a,dx,dz,r=.34){if(!hopeOn()||a!==player)return priorMove(a,dx,dz,r);const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.15)),h=playerHeight();r=Math.max(r,playerCollisionRadius());
+ const priorBuild=buildMap;buildMap=function(force=false){if(!hopeOn())return priorBuild(force);LIMIT=hopeSim()?25:bbHopeLimit;GRID=GRIDZ=2*LIMIT-1;loGrid=loGridZ=1-LIMIT;navCache.clear();
+  if(!force&&mode!=='play'){menuMeshPending=true;return}menuMeshPending=false;vertices=[];wallCaptureRanges=[];wallMeshSpans=new Map();if(hopeSim())hopeSimLandscape();else hopeLandscape();staticMesh=cityChunkMesh(new Float32Array(vertices));vertices=[];battleMeshMap=map;groundMesh=worldMesh=staticBSP=null;if(gl&&!contextLost(gl)){gl.bindBuffer(gl.ARRAY_BUFFER,bufStatic);gl.bufferData(gl.ARRAY_BUFFER,staticMesh,gl.STATIC_DRAW)}};
+ const priorFloor=floorAt;floorAt=function(x,z,above,r=.26){if(!hopeOn()||hopeSim())return priorFloor(x,z,above,r);let h=hopeWorldGrade(x,z);for(const b of bbHopeBlocks){const top=(b[5]||0)+b[3];if(above>=top-.045&&overlapXZ(x,z,b,r))h=Math.max(h,top)}return h};
+ const priorMove=translate;translate=function(a,dx,dz,r=.34){if(!hopeOn()||hopeSim()||a!==player)return priorMove(a,dx,dz,r);const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.15)),h=playerHeight();r=Math.max(r,playerCollisionRadius());
   const move=(x,z)=>{const from=hopeWorldGrade(a.x,a.z),to=hopeWorldGrade(x,z),y=Math.abs(a.y-from)<.24&&(a.vy||0)<=.2?to:a.y;if(!blocked(x,z,y,r,h)){a.x=x;a.z=z;a.y=y;return true}return false};for(let i=0;i<n;i++){if(!move(a.x+dx/n,a.z+dz/n)){move(a.x+dx/n,a.z);move(a.x,a.z+dz/n)}}};
- const spawn=spawnPlayer;spawnPlayer=function(...a){const p=spawn(...a);if(hopeOn())Object.assign(p,{x:12.3,z:73.8,y:hopeWorldGrade(12.3,73.8),yaw:Math.PI/2,pitch:0});return p};
+ const spawn=spawnPlayer;spawnPlayer=function(...a){const p=spawn(...a);if(hopeSim())Object.assign(p,{x:0,z:19,y:0,yaw:Math.PI,pitch:0});else if(hopeOn())Object.assign(p,{x:12.3,z:73.8,y:hopeWorldGrade(12.3,73.8),yaw:Math.PI/2,pitch:0});return p};
  const priorDemo=demo;demo=function(...a){const result=priorDemo(...a);if(hopeOn()){bots=[];Object.assign(player,{x:7,z:73.8,y:hopeWorldGrade(7,73.8),yaw:Math.PI/2,pitch:0})}return result};
- const mission=initMission;initMission=function(...a){if(!hopeOn())return mission(...a);hopeStep=0;hopeGreenUntil=0;hopeCrossWait=0;checkpoint=0;missionPoints=hopeStops.map(p=>({...p,done:false}));bots=[];pickups=[];arenaGadgets=[];captureAssets=[];clock=0;score=rivalScore=0;};
- const updateM=updateMission;updateMission=function(dt){if(!hopeOn())return updateM(dt);matchElapsed+=dt;const p=missionPoints[hopeStep];if(!p)return false;
+ const mission=initMission;initMission=function(...a){if(!hopeOn())return mission(...a);hopeQuizClear();hopePhase='village';hopeWave=0;hopeCart=null;hopeRoadQuizDone=false;hopeRewarded=false;hopeStep=0;hopeGreenUntil=0;hopeCrossWait=0;hopeTeamReset();checkpoint=0;missionPoints=hopeStops.map(p=>({...p,done:false}));bots=[];pickups=[];arenaGadgets=[];captureAssets=[];clock=0;score=rivalScore=0;};
+ const updateM=updateMission;updateMission=function(dt){if(!hopeOn())return updateM(dt);matchElapsed+=dt;if(hopeSim())return hopeTrainingTick(dt);hopeTeamTick(dt);const p=missionPoints[hopeStep];if(!p)return false;
   if(hopeCrossWait>0){hopeCrossWait-=dt;if(hopeCrossWait<=0)hopeGreenUntil=matchElapsed+20}
   if([2,3,4].includes(hopeStep)&&Math.abs(player.z+hopeCrossZ)<3.0&&Math.abs(player.x)<8&&!hopeGreen()&&hopeCrossWait<=0)hopeRequestCross();
-  if(dist(player,p)<1.9&&Math.abs(player.y-p.y)<1.0&&(![2,3,4].includes(hopeStep)||hopeGreen())){p.done=true;hopeStep++;checkpoint=hopeStep;score=hopeStep;sound(740,'sine',.12);announce(hopeStep===hopeStops.length?'HOPE VILLAGE TRAIL COMPLETE':'CHECKPOINT COMPLETE · '+hopeStops[hopeStep].label);if(hopeStep===hopeStops.length){finishMission(true,'HOPE · VILLAGE TRAIL COMPLETE');return true}refreshMissionGuide();objectiveNavHUD()}return false};
+  if(hopeStep===2&&!hopeRoadQuizDone&&dist(player,p)<2.0){hopeQuizOpen('Road safety',hopePick(hopeRoadQ,2),()=>{hopeRoadQuizDone=true;hopeRequestCross()});return true}
+  if(dist(player,p)<1.9&&Math.abs(player.y-p.y)<1.0&&(![2,3,4].includes(hopeStep)||hopeGreen())){p.done=true;hopeStep++;checkpoint=hopeStep;score=hopeStep;sound(740,'sine',.12);if(hopeStep===1){hopeEnterSim();return true}announce(hopeStep===hopeStops.length?'HOPE VILLAGE TRAIL COMPLETE':'CHECKPOINT COMPLETE · '+hopeStops[hopeStep].label);if(hopeStep===hopeStops.length){if(!hopeRewarded){hopeRewarded=true;creditCoins(750,'mission');gainXP(75);save()}finishMission(true,'HOPE · VILLAGE TRAIL COMPLETE');return true}refreshMissionGuide();objectiveNavHUD()}return false};
  const boss=finalBossUpdate;finalBossUpdate=function(...a){return hopeOn()?false:boss(...a)};
- const target=objectiveTarget;objectiveTarget=function(){if(!hopePlay())return target();const p=missionPoints[hopeStep];return p&&!finishResult?{p,name:p.label}:null};
- const guide=missionGuide;missionGuide=function(){if(!hopePlay())return guide();const p=hopeStops[hopeStep];return p&&!finishResult?['hope-'+hopeStep,p.label,p.detail]:null};
- const sky=skyState;skyState=function(...a){return hopeOn()?{phase:.83,top:'#79b6de',horizon:'#e0e7d6',fog:'#a6c3ac',night:0,day:1,name:'HOPE DAYLIGHT'}:sky(...a)};
+ const target=objectiveTarget;objectiveTarget=function(){if(!hopePlay())return target();if(hopeSim()){const q=hopePhase==='escort'?{x:18,z:-10.5,y:0}:bots.filter(b=>b.hp>0).sort((a,b)=>dist(a,player)-dist(b,player))[0];return q?{p:q,name:hopePhase==='escort'?'VIRTUAL ACADEMY':'TRAINING ROBOTS'}:null}const p=missionPoints[hopeStep];return p&&!finishResult?{p,name:p.label}:null};
+ const guide=missionGuide;missionGuide=function(){if(!hopePlay())return guide();if(hopeSim())return ['hope-sim-'+hopePhase+hopeWave,hopePhase==='escort'?'ESCORT TO THE VIRTUAL ACADEMY':hopePhase==='quiz'?'KNOWLEDGE CHALLENGE':'SIMULATION WAVE '+hopeWave+'/2',hopePhase==='escort'?'The fictional antagonist refuses to learn. Take the training cart to the simulated academy.':'Disable the virtual robots. The two operators will assist you.'];const p=hopeStops[hopeStep];return p&&!finishResult?['hope-'+hopeStep,p.label,p.detail]:null};
+ const sky=skyState;skyState=function(...a){return hopeSim()?{phase:.4,top:'#263c59',horizon:'#9aaeb8',fog:'#8395a5',night:0,day:1,name:'VIRTUAL TRAINING'}:hopeOn()?{phase:.83,top:'#79b6de',horizon:'#e0e7d6',fog:'#a6c3ac',night:0,day:1,name:'HOPE DAYLIGHT'}:sky(...a)};
  const render=renderWorld;renderWorld=function(c){if(!hopeOn())return render(c);ensureBattleMesh();if(contextLost(gl||soft)){requestRendererRepair('Graphics context lost');return}
-  c.farClip=gl?(bb46MobileAuto()?52:80):47;c.fogNear=gl?22:12;c.fogFar=c.farClip-2;const state=skyState(),skyOK=drawSky(c,state),fog=state.fog,tiles=cityVisibleTiles(c);worldDaylight=1;worldLightDirection=unit(V(-.46,.84,.28));const old=vertices;vertices=[];hopeLights();for(let i=2;i<vertices.length;i+=6)vertices[i]=-vertices[i];const mark=hopePlay()&&!finishResult?missionPoints[hopeStep]:null;if(mark){const q=mark.y+.09;for(let i=0;i<12;i++){const a=i*Math.PI/6,b=(i+1)*Math.PI/6;roundSegment(V(mark.x+Math.sin(a)*.95,q,mark.z+Math.cos(a)*.95),V(mark.x+Math.sin(b)*.95,q,mark.z+Math.cos(b)*.95),.045,.045,'#e8cf72',4)}}const dy=new Float32Array(vertices);vertices=old;
-  if(gl){if(skyOK)gl.clearColor(0,0,0,0);else gl.clearColor(...rgb(state.top),1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);glDraw(staticMesh,bufStatic,c,fog,true,true,tiles);glDraw(dy,bufDynamic,c,fog,true)}else if(soft){if(skyOK)soft.clearRect(0,0,W,H);else{soft.fillStyle=state.top;soft.fillRect(0,0,W,H)}softDraw([...tiles.map(t=>staticMesh.subarray(t.start,t.start+t.count)),dy],c,fog,true)}};
- const take=shoot;shoot=function(...a){if(!hopeOn())return take(...a)};
- const grenade=throwGrenade;throwGrenade=function(...a){if(!hopeOn())return grenade(...a)};
- const rocket=fireAttachedRocket;fireAttachedRocket=function(...a){if(!hopeOn())return rocket(...a)};
+  c.farClip=gl?(bb46MobileAuto()?52:80):47;c.fogNear=gl?22:12;c.fogFar=c.farClip-2;const state=skyState(),skyOK=drawSky(c,state),fog=state.fog,tiles=cityVisibleTiles(c);worldDaylight=1;worldLightDirection=unit(V(-.46,.84,.28));const base=hopeSim()?dynamicGeometry():null,gun=hopeFight()?firstPersonStrikeGeometry():null,old=vertices;vertices=[];if(hopeSim()){bb74DrawRoofs()}else{hopeLights();for(let i=2;i<vertices.length;i+=6)vertices[i]=-vertices[i]}hopeDrawTeam();const mark=hopePlay()&&!finishResult&&!hopeSim()?missionPoints[hopeStep]:null;if(mark){const q=mark.y+.09;for(let i=0;i<12;i++){const a=i*Math.PI/6,b=(i+1)*Math.PI/6;roundSegment(V(mark.x+Math.sin(a)*.95,q,mark.z+Math.cos(a)*.95),V(mark.x+Math.sin(b)*.95,q,mark.z+Math.cos(b)*.95),.045,.045,'#e8cf72',4)}}const dy=new Float32Array((base?.length||0)+vertices.length);if(base)dy.set(base);dy.set(vertices,base?.length||0);vertices=old;
+  if(gl){if(skyOK)gl.clearColor(0,0,0,0);else gl.clearColor(...rgb(state.top),1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);glDraw(staticMesh,bufStatic,c,fog,true,true,tiles);glDraw(dy,bufDynamic,c,fog,true);if(gun){gl.clear(gl.DEPTH_BUFFER_BIT);glDraw(gun,bufDynamic,gameCameraScale(makeCamera(V(0,0,0),0,0,false)),fog,false)}}else if(soft){if(skyOK)soft.clearRect(0,0,W,H);else{soft.fillStyle=state.top;soft.fillRect(0,0,W,H)}softDraw([...tiles.map(t=>staticMesh.subarray(t.start,t.start+t.count)),dy],c,fog,true);if(gun)softDraw([gun],gameCameraScale(makeCamera(V(0,0,0),0,0,false)),fog,false)}};
+ const take=shoot;shoot=function(...a){if(!hopeOn()||hopeFight())return take(...a)};
+ const grenade=throwGrenade;throwGrenade=function(...a){if(!hopeOn()||hopeFight())return grenade(...a)};
+ const rocket=fireAttachedRocket;fireAttachedRocket=function(...a){if(!hopeOn()||hopeFight())return rocket(...a)};
+ const simBotUpdate=updateBot;updateBot=function(b,dt){if(!hopeSim())return simBotUpdate(b,dt);if(!hopeFight()||!b.hopeRobot||b.hp<=0)return;b.flash=Math.max(0,(b.flash||0)-dt);b.freeze=Math.max(0,(b.freeze||0)-dt);b.cooldown-=dt;const dx=player.x-b.x,dz=player.z-b.z,d=Math.hypot(dx,dz)||1;b.yaw=Math.atan2(dx,dz);if(b.freeze>0)return;let vx=dx/d,vz=dz/d;if(d<8){vx=dz/d*b.strafe*.70;vz=-dx/d*b.strafe*.70}const before={x:b.x,z:b.z};translate(b,vx*dt*(b.boss?1.45:2.0),vz*dt*(b.boss?1.45:2.0),.36);if(dist(b,before)<dt*.2)b.strafe*=-1;b.walk+=dist(b,before)*6;if(b.cooldown<=0&&d<22&&lineClear(V(b.x,b.y+1.25,b.z),eye())){botFire(b);b.cooldown=b.boss?1.15:1.8}};
+ const simHit=hitBot;hitBot=function(b,dmg,freeze=false,head=false,source,other,loc){if(!hopeSim()||!b?.hopeRobot)return simHit(b,dmg,freeze,head,source,other,loc);if(!hopeFight()||b.hp<=0)return;b.hp=Math.max(0,b.hp-Math.max(0,dmg)*(head?1.35:1));b.flash=.15;if(freeze)b.freeze=1.2;hitMark=.16;if(!b.hp){visualBlast(V(b.x,b.y+.9,b.z),b.boss?2.0:1.1,true,'arena-core');sound(680,'sine',.14);announce(b.boss?'OVERSEER DISABLED':'TRAINING ROBOT DISABLED')}};
+ const simHurt=hurt;hurt=function(amount,source,...a){if(!hopeOn())return simHurt(amount,source,...a);if(!hopeFight()||player.inv>0)return;player.hp=Math.max(1,player.hp-Math.min(8,Math.max(0,amount)*.16));damageFlash=.18;player.inv=.4;if(player.hp<=1){player.hp=player.maxHp;Object.assign(player,{x:0,z:19,y:0,yaw:Math.PI,vy:0,inv:2});hopeTeamReset();announce('SIMULATOR RESET · TRY AGAIN')}};
+ const simKey=wallKey;wallKey=function(b){return hopeSim()&&b?.hopeDestructible?b:simKey(b)};const simTarget=wallShotTarget;wallShotTarget=function(r){return hopeFight()&&r?.wallBlock?.hopeDestructible?r.wallBlock:simTarget(r)};
+ const simShot=wallShotCommit;wallShotCommit=function(k,serial,point){if(!hopeSim())return simShot(k,serial,point);if(!hopeFight()||!k?.hopeDestructible||k===hopeSimCottage.roof||bb74Broken(k))return;let q=wallDamage.get(k);if(!q){q={hits:0,visualHits:0,arena:map,breached:false};wallDamage.set(k,q)}if(q.lastSerial===serial)return;q.lastSerial=serial;q.hits++;q.visualHits=q.hits;if(q.hits>=8){bb74Breach(k,point);bb74Collapse(hopeSimCottage.roof,hopeSimCottage.walls.map(w=>[w]),'x',0);announce('TRAINING STRUCTURE BREACHED')}};
  const power=ownerPowerActive;ownerPowerActive=function(k){return hopeOn()?false:power(k)};
  const place=placeRivals;placeRivals=function(...a){return hopeOn()?[]:place(...a)};
  const op=operatorStart;operatorStart=function(...a){if(!hopeOn())return op(...a);academySquad=[]};
@@ -6561,14 +6646,14 @@ queueMicrotask(()=>{
  const snipers=roamingSnipers;roamingSnipers=function(...a){if(!hopeOn())return snipers(...a)};
  const dog=dogStart;dogStart=function(...a){if(!hopeOn())return dog(...a);dogResetActors()};
  const assets=initAssets;initAssets=function(...a){if(!hopeOn())return assets(...a);captureAssets=[]};
- const startPrior=start;start=function(...a){if(!hopeOn())return startPrior(...a);const previousVehicle=vehicleOn;vehicleOn='';const result=startPrior(...a);if(!hopePlay()){vehicleOn=previousVehicle;return result}loanVehicle=previousVehicle;if(hopePlay()){bots=[];academySquad=[];shots=[];arenaGadgets=[];pickups=[];captureAssets=[];document.documentElement.classList.add('bbhope-play');announce('HOPE · VILLAGE TRAIL · EXPLORE AT YOUR OWN PACE');refreshMissionGuide();updateHUD()}return result};
- const hud=updateHUD;updateHUD=function(...a){const result=hud(...a);if(hopePlay()){$('roundLabel').textContent='HOPE · VILLAGE TRAIL';$('objective').textContent=hopeStep+'/'+hopeStops.length+' · '+(hopeStops[hopeStep]?.label||'COMPLETE');$('clock').textContent=Math.floor(matchElapsed/60)+':'+String(Math.floor(matchElapsed)%60).padStart(2,'0');$('rivalLabel').textContent='CHECKPOINTS';$('rivalScore').textContent=hopeStep;$('shopOpen').disabled=true;$('pauseShop').disabled=true}return result};
- const nav=objectiveNavHUD;objectiveNavHUD=function(...a){const r=nav(...a);if(hopePlay()&&!finishResult&&hopeStops[hopeStep])$('objectiveNavName').textContent=[2,3,4].includes(hopeStep)&&!hopeGreen()?'WAIT FOR GREEN':hopeStops[hopeStep].label;return r};
- const lobbyPrior=lobby;lobby=function(...a){const r=lobbyPrior(...a);if(mode!=='play')document.documentElement.classList.remove('bbhope-play');return r};
+ const startPrior=start;start=function(...a){if(!hopeOn())return startPrior(...a);const previousVehicle=vehicleOn;vehicleOn='';const result=startPrior(...a);if(!hopePlay()){vehicleOn=previousVehicle;return result}loanVehicle=previousVehicle;if(hopePlay()){bots=[];academySquad=[];shots=[];arenaGadgets=[];pickups=[];captureAssets=[];document.documentElement.classList.add('bbhope-play');announce('HOPE · COMMUNITY RESCUE · START AT THE CHURCH');refreshMissionGuide();updateHUD()}return result};
+ const hud=updateHUD;updateHUD=function(...a){const result=hud(...a);if(hopePlay()){$('roundLabel').textContent=hopeSim()?'VIRTUAL ROBOT ACADEMY':'HOPE · COMMUNITY RESCUE';$('objective').textContent=hopeSim()?(hopePhase==='escort'?'ESCORT TO VIRTUAL ACADEMY':hopePhase==='quiz'?'KNOWLEDGE CHALLENGE':'WAVE '+hopeWave+'/2 · '+bots.filter(b=>b.hp>0).length+' ROBOTS LEFT'):hopeStep+'/'+hopeStops.length+' · '+(hopeStops[hopeStep]?.label||'COMPLETE');$('clock').textContent=Math.floor(matchElapsed/60)+':'+String(Math.floor(matchElapsed)%60).padStart(2,'0');$('rivalLabel').textContent='CHECKPOINTS';$('rivalScore').textContent=hopeStep;$('shopOpen').disabled=true;$('pauseShop').disabled=true}return result};
+ const nav=objectiveNavHUD;objectiveNavHUD=function(...a){const r=nav(...a);if(hopePlay()&&!finishResult&&hopeSim())$('objectiveNavName').textContent=hopePhase==='escort'?'VIRTUAL ACADEMY':'ROBOT SIMULATOR';else if(hopePlay()&&!finishResult&&hopeStops[hopeStep])$('objectiveNavName').textContent=[2,3,4].includes(hopeStep)&&!hopeGreen()?'WAIT FOR GREEN':hopeStops[hopeStep].label;return r};
+ const lobbyPrior=lobby;lobby=function(...a){if(hopeSim()){hopeQuizClear();paused=false;hopeCart=null;hopePhase='village';map=bbHopeMap;menuMeshPending=true;bots=[]}const r=lobbyPrior(...a);if(mode!=='play'){hopeQuizClear();document.documentElement.classList.remove('bbhope-play','bbhope-combat')}return r};
  const victory=settleVictory;settleVictory=function(...a){const r=victory(...a);if(hopeOn())r.match='Hope · Village Trail';return r};
- const css=document.createElement('style');css.textContent='.bbhope-play #fire,.bbhope-play #reloadBtn,.bbhope-play #swap,.bbhope-play #rocketQuick,.bbhope-play .hud-ammo,.bbhope-play #shopOpen,.bbhope-play #grenadeBtn,.bbhope-play #rocketBtn{display:none!important}';document.head.append(css);
+ const css=document.createElement('style');css.textContent='.bbhope-play:not(.bbhope-combat) #fire,.bbhope-play:not(.bbhope-combat) #reloadBtn,.bbhope-play:not(.bbhope-combat) #swap,.bbhope-play:not(.bbhope-combat) #rocketQuick,.bbhope-play:not(.bbhope-combat) .hud-ammo,.bbhope-play #shopOpen,.bbhope-play #grenadeBtn,.bbhope-play #rocketBtn{display:none!important}';document.head.append(css);
  const choose=()=>{selectMatch('parkour');map=bbHopeMap;lastBattleMap=map;buildMap();demo();syncMapChoices();lobbyFoldLabels()};
- const b=document.createElement('button');b.type='button';b.className='choice';b.dataset.map=String(bbHopeMap);b.innerHTML='EXPLORE · Hope<small>Church, village shop, road safety & recreation field</small>';b.onclick=()=>{if(mode!=='menu'||accountLayer?.isOpen()||briefingState)return;choose();launchChosenGame()};bbGresBtn.after(b);
+ const b=document.createElement('button');b.type='button';b.className='choice';b.dataset.map=String(bbHopeMap);b.innerHTML='CAMPAIGN · Hope<small>Robot academy · relationship course · community rescue</small>';b.onclick=()=>{if(mode!=='menu'||accountLayer?.isOpen()||briefingState)return;choose();launchChosenGame()};bbGresBtn.after(b);
  // Optional replayable guest deep link, consistent with the existing location campaigns.
  const direct=()=>{const q=new URLSearchParams(location.search);if(q.get('mission')==='hope'&&!q.has('room')&&mode==='menu'){if(briefingState)briefingClose(false);choose();launchChosenGame()}};
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',direct,{once:true});else direct()
