@@ -5880,9 +5880,9 @@ const bb53CityGeo=cityGeometry;cityGeometry=function(...a){
 };
 const bb53FactReadout=document.createElement('div');bb53FactReadout.hidden=true;bb53FactReadout.setAttribute('role','status');
 Object.assign(bb53FactReadout.style,{position:'absolute',left:'50%',bottom:'23%',transform:'translateX(-50%)',width:'max-content',maxWidth:'min(350px,76vw)',padding:'9px 13px',border:'1px solid #d6bd80',borderRadius:'9px',background:'rgba(19,35,39,.94)',color:'#ffefd0',font:'600 13px system-ui',textAlign:'center',pointerEvents:'none',zIndex:'6'});$('hud').appendChild(bb53FactReadout);
-function bb53GuideLabels(c){
- let near=null,nearD=6;bb53FactReadout.hidden=true;if((!cityRunActive()&&!bbGresActive()&&!hopeHeritageActive())||!player)return;
- for(const g of (hopeHeritageActive()?hopeHeritageGuides():bb53Guides())){const distance=dist(player,g);if(distance>32)continue;
+function bb53GuideLabels(c,guideOverride=null){
+ let near=null,nearD=6;bb53FactReadout.hidden=true;if(!player||(guideOverride===null&&!cityRunActive()&&!bbGresActive()))return;
+ for(const g of (guideOverride===null?bb53Guides():guideOverride)){const distance=dist(player,g);if(distance>32)continue;
   const center=bb53GuidePoint(g,0,1.15,.455),p=project(center,c),L=project(bb53GuidePoint(g,-.73,1.15,.455),c),R=project(bb53GuidePoint(g,.73,1.15,.455),c);
   if(!p||!L||!R||p.x<0||p.x>W||p.y<0||p.y>H||!lineClear(eye(),center))continue;
   const width=Math.abs(R.x-L.x);if(width<13)continue;
@@ -6658,7 +6658,9 @@ function hopeHeritageGuides(){
  }
  hopeHeritageCache=result;return result
 }
-function hopeDrawHeritage(){if(!player||!hopeHeritageActive())return;for(const g of hopeHeritageGuides())if(dist(player,g)<=34)bb53DrawGuide(g)}
+let hopeHeritageDrawWarned=false,hopeHeritageLabelWarned=false;
+function hopeDrawHeritage(){if(!player||!hopeHeritageActive())return;for(const g of hopeHeritageGuides())if(dist(player,g)<=34){const n=vertices.length;try{bb53DrawGuide(g)}catch(e){vertices.length=n;if(!hopeHeritageDrawWarned){hopeHeritageDrawWarned=true;console.warn('Hope placard mesh:',e)}}}}
+function hopeHeritageOverlay(c){if(!hopeHeritageActive())return;try{bb53GuideLabels(c,hopeHeritageGuides())}catch(e){bb53FactReadout.hidden=true;if(!hopeHeritageLabelWarned){hopeHeritageLabelWarned=true;console.warn('Hope placard label:',e)}}}
 
 
 /* V76 — fictional simulation, friendly operators, dog, and replayable learning. */
@@ -6737,6 +6739,7 @@ queueMicrotask(()=>{
  const target=objectiveTarget;objectiveTarget=function(){if(!hopePlay())return target();if(hopeSim()){const q=hopePhase==='escort'?{x:18,z:-10.5,y:0}:bots.filter(b=>b.hp>0).sort((a,b)=>dist(a,player)-dist(b,player))[0];return q?{p:q,name:hopePhase==='escort'?'VIRTUAL ACADEMY':'TRAINING ROBOTS'}:null}const p=missionPoints[hopeStep];return p&&!finishResult?{p,name:p.label}:null};
  const guide=missionGuide;missionGuide=function(){if(!hopePlay())return guide();if(hopeSim())return ['hope-sim-'+hopePhase+hopeWave,hopePhase==='escort'?'ESCORT TO THE VIRTUAL ACADEMY':hopePhase==='quiz'?'KNOWLEDGE CHALLENGE':'SIMULATION WAVE '+hopeWave+'/2',hopePhase==='escort'?'The fictional antagonist refuses to learn. Take the training cart to the simulated academy.':'Disable the virtual robots. The two operators will assist you.'];const p=hopeStops[hopeStep];return p&&!finishResult?['hope-'+hopeStep,p.label,p.detail]:null};
  const sky=skyState;skyState=function(...a){return hopeSim()?{phase:.4,top:'#263c59',horizon:'#9aaeb8',fog:'#8395a5',night:0,day:1,name:'VIRTUAL TRAINING'}:hopeOn()?{phase:.83,top:'#79b6de',horizon:'#e0e7d6',fog:'#a6c3ac',night:0,day:1,name:'HOPE DAYLIGHT'}:sky(...a)};
+ const hopePriorOverlay=drawHUDOverlay;drawHUDOverlay=function(c){const out=hopePriorOverlay(c);hopeHeritageOverlay(c);return out};
  const render=renderWorld;renderWorld=function(c){if(!hopeOn())return render(c);ensureBattleMesh();if(contextLost(gl||soft)){requestRendererRepair('Graphics context lost');return}
   c.farClip=gl?(bb46MobileAuto()?52:80):47;c.fogNear=gl?22:12;c.fogFar=c.farClip-2;const state=skyState(),skyOK=drawSky(c,state),fog=state.fog,tiles=cityVisibleTiles(c);worldDaylight=1;worldLightDirection=unit(V(-.46,.84,.28));const base=hopeSim()?dynamicGeometry():null,gun=hopeFight()?firstPersonStrikeGeometry():null,old=vertices;vertices=[];if(hopeSim()){bb74DrawRoofs()}else{hopeLights();if(player&&Math.abs(player.x+12)<40&&Math.abs(player.z-73.8)<36)hopeDoorMesh();hopeWarpMesh();for(let i=2;i<vertices.length;i+=6)vertices[i]=-vertices[i];hopeDrawHeritage()}hopeDrawTeam();const mark=hopePlay()&&!finishResult&&!hopeSim()?missionPoints[hopeStep]:null;if(mark){const q=mark.y+.09;for(let i=0;i<12;i++){const a=i*Math.PI/6,b=(i+1)*Math.PI/6;roundSegment(V(mark.x+Math.sin(a)*.95,q,mark.z+Math.cos(a)*.95),V(mark.x+Math.sin(b)*.95,q,mark.z+Math.cos(b)*.95),.045,.045,'#e8cf72',4)}}const dy=new Float32Array((base?.length||0)+vertices.length);if(base)dy.set(base);dy.set(vertices,base?.length||0);vertices=old;
   if(gl){if(skyOK)gl.clearColor(0,0,0,0);else gl.clearColor(...rgb(state.top),1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);glDraw(staticMesh,bufStatic,c,fog,true,true,tiles);glDraw(dy,bufDynamic,c,fog,true);if(gun){gl.clear(gl.DEPTH_BUFFER_BIT);glDraw(gun,bufDynamic,gameCameraScale(makeCamera(V(0,0,0),0,0,false)),fog,false)}}else if(soft){if(skyOK)soft.clearRect(0,0,W,H);else{soft.fillStyle=state.top;soft.fillRect(0,0,W,H)}softDraw([...tiles.map(t=>staticMesh.subarray(t.start,t.start+t.count)),dy],c,fog,true);if(gun)softDraw([gun],gameCameraScale(makeCamera(V(0,0,0),0,0,false)),fog,false)}};
