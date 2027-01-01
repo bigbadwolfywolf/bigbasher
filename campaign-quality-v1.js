@@ -2520,7 +2520,7 @@ const bbGresRenderWorldBase=renderWorld;
 renderWorld=function(c){
  if(map!==bbGresMap)return bbGresRenderWorldBase(c);
  ensureBattleMesh();if(contextLost(gl||soft)){requestRendererRepair('Graphics context lost');return}
- c.farClip=gl?(lite()?68:85):48;c.fogNear=gl?22:12;c.fogFar=gl?76:44;
+ c.farClip=gl?(bb46MobileAuto()?62:lite()?68:85):48;c.fogNear=gl?22:12;c.fogFar=gl?(bb46MobileAuto()?63:76):44;
  const state=skyState(),skyOK=drawSky(c,state),fog=blendColor(arenas[map].fog,state.fog,.60);
  worldDaylight=1;worldLightDirection=unit(V(-.46,.84,.28));
  const dy=dynamicGeometry(),gun=mode==='play'&&!localPlaying()&&!replayDraw&&!playerPitRescue?firstPersonStrikeGeometry():null,tiles=cityVisibleTiles(c);
@@ -3385,7 +3385,7 @@ initMission=function(...args){const r=bbGresVehicleInitPrior(...args);if(bbGresA
 const bbGresVehicleDynPrior=dynamicGeometry;
 dynamicGeometry=function(...args){
  const base=bbGresVehicleDynPrior(...args);if(map!==bbGresMap)return base;const prev=vertices;vertices=[];try{
- for(const a of bbGresCarList){const d=dist(a,player);if(d>65||a===cityRide?.car&&cityRide.stage==='drive')continue;cityCarVariant(a,a.destroyed?'#3e4143':a.color,!lite()&&d<35);if(a.destroyed){const q=CITY_CAR_TYPES[a.type];local(a,0,q.h*.58,q.d*.31,q.w*.76,.04,q.d*.27,'#202326')}}
+ for(const a of bbGresCarList){const d=dist(a,player);if(d>(bb46MobileAuto()?55:65)||a===cityRide?.car&&cityRide.stage==='drive')continue;cityCarVariant(a,a.destroyed?'#3e4143':a.color,!lite()&&d<35);if(a.destroyed){const q=CITY_CAR_TYPES[a.type];local(a,0,q.h*.58,q.d*.31,q.w*.76,.04,q.d*.27,'#202326')}}
  for(const a of bbGresGardenDogs){if(dist(a,player)>42)continue;const t=matchElapsed*.52+a.phase,down=a.bbDownUntil>matchElapsed,p=down?{...a,...a.bbDownPoint}:{...a,x:a.home.x+Math.cos(t)*.42,z:a.home.z+Math.sin(t)*.34,yaw:t+Math.PI*.5},start=vertices.length;cityLittleDog(p,down?0:matchElapsed*3);if(down)cityFlattenActor(start,p,.4)}
  const out=new Float32Array(base.length+vertices.length);out.set(base);out.set(vertices,base.length);return out
  }finally{vertices=prev}
@@ -4775,7 +4775,7 @@ const bbHomeDoorsDynPrior=dynamicGeometry;dynamicGeometry=function(...args){
  const base=bbHomeDoorsDynPrior(...args);if(map!==bbGresMap||!player)return base;
  const old=vertices;vertices=[];try{
   const meshes=[];let length=base.length;
-  for(const h of bbGresHouses){const d=h.bbDoor;if(dist(player,d)>112||wallIsBroken(d.block))continue;
+  for(const h of bbGresHouses){const d=h.bbDoor;if(dist(player,d)>(bb46MobileAuto()?70:112)||wallIsBroken(d.block))continue;
    if(d.angle<.001){if(!d.closedMesh){vertices=[];bbHomeDoorMesh(h);d.closedMesh=new Float32Array(vertices)}meshes.push(d.closedMesh);length+=d.closedMesh.length}
    else{vertices=[];bbHomeDoorMesh(h);const v=new Float32Array(vertices);meshes.push(v);length+=v.length}
   }
@@ -5012,5 +5012,111 @@ update=function(dt){
  if(mode==='play'&&!paused&&playerChute&&player){tickPlayerChute(dt);return}
  return bb44Update(dt)
 };
+
+
+/* V46 — peaceful, separately loaded first-person Secret Academy. Existing progress and rewards remain authoritative. */
+let bb46AcademyReturn=null;
+const bb46Rooms=[
+ {name:'LIBRARY',id:'library',x:-7,z:6.5,color:'#af8155'},
+ {name:'COMPUTER LAB',id:'lab',x:7,z:6.5,color:'#436e80'},
+ {name:'SCIENCE WORKSHOP',id:'workshop',x:-7,z:-.5,color:'#92734b'},
+ {name:'OPERATOR BARRACKS',id:'operators',x:7,z:-.5,color:'#668069'},
+ {name:'TROPHY ROOM',id:'trophy',x:-7,z:-8,color:'#9b7840'},
+ {name:'DOG TRAINING',id:'dogs',x:7,z:-8,color:'#648852'}
+];
+const bb46ArtBase=hqArtCanvas,bb46Art=new Map();
+hqArtCanvas=function(key){
+ if(typeof key!=='string'||!key.startsWith('secret:'))return bb46ArtBase(key);
+ if(bb46Art.has(key))return bb46Art.get(key);
+ const cv=document.createElement('canvas');cv.width=620;cv.height=148;const g=cv.getContext('2d');if(!g)return null;
+ g.fillStyle='#182c30';g.fillRect(0,0,620,148);g.strokeStyle='#e3bf71';g.lineWidth=7;g.strokeRect(5,5,610,138);g.fillStyle='#f9e3aa';g.textAlign='center';g.textBaseline='middle';g.font='bold 43px system-ui';g.fillText(key.slice(7),310,75,580);bb46Art.set(key,cv);return cv
+};
+function bb46AcademyScene(){
+ const scene={region:'haven',reg:{...HQ_REGIONS.haven,ground:'#5e854d',sky:'#a7cddf',hills:'#547a64'},limit:25,spawn:{x:0,z:13},boxes:[]};
+ const B=(x,y,z,w,h,d,col,solid=false,kind='',label='')=>hqBox(scene,x,y,z,w,h,d,col,solid,kind,label);
+ const wall='#817e6e',trim='#364c4b',wood='#946841',metal='#324952',cream='#e6d6ad';
+ const sign=(x,y,z,w,h,d,face,label)=>{const a=B(x,y,z,w,h,d,'#24373b');a.artSide=face;a.art='secret:'+label;return a};
+ const station=(x,z,label,id,col)=>{const a=B(x,.02,z,1.52,.83,.68,col,true,'item',label);a.secretActivity=id;B(x,.85,z,1.70,.09,.82,'#d0b782');const s=sign(x,.99,z-.23,1.46,.64,.10,'zMax','INTERACT');s.solid=false;return a};
+ // Central gallery, six distinct rooms with open gateways, roof, masonry, windows and an outdoor garden.
+ B(0,.01,-1,24,.10,22,'#948b73');B(0,.12,-1,3.8,.025,22,'#354f52');
+ for(const z of [-12,10]){for(const k of [-1,1])B(k*7.0,.12,z,10,3.35,.25,wall,true);B(0,2.7,z,4,0.77,.25,wall,true)}
+ for(const k of [-1,1]){
+  B(k*12,.12,-1,.27,3.35,22,wall,true);
+  for(const z of [3,-4])B(k*7,.12,z,10,3.35,.25,wall,true);
+  for(const r of bb46Rooms.filter(q=>Math.sign(q.x)===k)){
+   const z=r.z,range=r.z===6.5?[3,10]:r.z===-.5?[-4,3]:[-12,-4],lo=range[0],hi=range[1];
+   for(const [a,b] of [[lo,z-1.10],[z+1.10,hi]])B(k*2,.12,(a+b)/2,.23,3.35,b-a,wall,true);
+   B(k*2,2.55,z,.28,.92,2.20,trim,true);
+   B(r.x,.12,z,9.7,.045,hi-lo-.3,r.color);
+   sign(k*1.83,2.60,z,.08,.63,2.18,k<0?'xMax':'xMin',r.name);
+   B(r.x,3.2,z,7.6,.12,.17,'#e7dcb6');
+  }
+  for(const z of [-8,-1,6.5]){B(k*11.83,1.26,z,.085,1.06,2.7,'#8dc0c8');for(const off of [-1.25,0,1.25])B(k*11.73,1.22,z+off,.10,1.14,.085,trim);B(k*11.74,1.75,z,.10,.08,2.7,trim)}
+  for(const x of [3.0,11.3])B(k*x,.12,10.32,.37,3.6,.42,trim,true)
+ }
+ B(0,3.45,-1,24.6,.34,22.7,'#45555b');B(0,3.79,-1,24.9,.15,23,'#2e3e44');
+ sign(0,2.77,10.18,3.8,.56,.10,'zMax','SECRET ACADEMY');
+ B(0,.03,14,3.5,.07,8,'#b7b18b');
+ for(const r of bb46Rooms)station(r.x,r.z-1.5,r.name,r.id,r.color);
+ // Library: bookcases, coloured book spines and reading benches.
+ for(const x of [-10.7,-9.0,-5.7]){B(x,.12,9.05,1.45,2.2,.52,wood,true);for(let n=0;n<3;n++){B(x,.24+n*.66,8.75,1.43,.07,.07,'#d0a669');for(let j=0;j<7;j++)B(x-.59+j*.18,.32+n*.66,8.75,.13,.43,.075,['#3d6878','#9e4642','#b89143','#4f794e'][j%4])}}
+ B(-7,.13,7.7,2.4,.51,.55,'#664d36',true);
+ // Lab: workstations, laptops, server cabinets.
+ for(const x of [4,7,10]){B(x,.12,9.0,1.65,.78,.70,metal,true);B(x,.90,8.95,1.68,.09,.72,'#b4bdb8');B(x,1.0,9.13,.91,.54,.11,'#172a32');B(x,1.06,9.06,.80,.41,.035,'#5fc9ca');B(x,.97,8.64,.72,.045,.24,'#53636b')}
+ for(const z of [4.1,5.4]){B(10.9,.12,z,.70,2.37,1.05,'#263944',true);for(let j=0;j<5;j++)B(10.5,.38+j*.37,z,.055,.10,.7,j%2?'#64b4bc':'#8fc06e')}
+ // Workshop: tool bench, material samples and science apparatus.
+ B(-10,.12,1.9,2.4,.85,.82,wood,true);B(-10,.98,2.1,2.5,1.05,.08,'#45595c');for(let j=0;j<7;j++)B(-11+j*.32,1.18,2.03,.12,.54,.05,j%2?'#b8c2c0':'#b28b4d');
+ for(let i=0;i<4;i++){B(-10.6+i*.4,.98,1.65,.29,.26,.29,['#b66846','#8e9697','#b8a47a','#638b8d'][i])}
+ // Barracks: bunk beds and lockers.
+ for(const x of [4.2,9.8]){for(const y of [.35,1.37]){B(x,y,1.75,1.15,.22,2.1,'#57716c',true);B(x,y+.22,2.37,1.04,.12,.49,cream)}for(const dx of [-.50,.50])for(const dz of [-.91,.91])B(x+dx,.12,1.75+dz,.09,1.76,.09,metal,true)}
+ for(let i=0;i<3;i++){B(10.8,.12,-3.3+i*.93,.65,2.1,.81,'#52706c',true);B(10.44,1.03,-3.3+i*.93,.05,.13,.10,'#b4b9ac')}
+ // Trophy room: plinths, cups, certificates and rank board.
+ const mastered=academyBooks.filter(b=>learned(b.id)).length,rank=mastered>=30?'LEGENDARY SCHOLAR':mastered>=20?'MASTER SCHOLAR':mastered>=10?'SCHOLAR':mastered>=5?'SPECIALIST':mastered>=2?'APPRENTICE':'RECRUIT';
+ sign(-7,1.55,-11.80,4,.79,.09,'zMax',rank);
+ for(let i=0;i<5;i++){const x=-10+i*1.5;B(x,.12,-10.65,1.05,.74,.8,'#66533d',true);B(x,.86,-10.65,.48,.12,.43,'#c7a250');if(mastered>i){B(x,1.0,-10.65,.14,.40,.14,'#debd67');B(x,1.37,-10.65,.47,.25,.43,'#edc85f')}}
+ // Dog training: low agility bars, obstacle markers and a mat.
+ B(8.9,.15,-9.5,2.6,.10,2.0,'#426a60');for(const z of [-6.4,-9.5]){for(const x of [4.2,5.5])B(x,.12,z,.10,.77,.10,'#d6a467',true);B(4.85,.70,z,1.40,.10,.12,'#e3ce8f')}
+ // Garden: meditation deck, shallow ornamental pond, benches and trees.
+ B(0,.025,-16.3,6.0,.10,6.1,'#b8b79c');B(0,.14,-17.4,2.25,.12,1.65,'#527d69');station(0,-18.7,'MEDITATION GARDEN','zen','#476960');
+ sign(0,1.74,-19.09,2.5,.52,.10,'zMax','MEDITATION GARDEN');
+ for(const k of [-1,1]){B(k*4.6,.02,-17,2.8,.09,3.1,'#719b9b');B(k*3.1,.13,-17,.16,.17,3.1,'#9b9d8b');B(k*6.1,.13,-17,.16,.17,3.1,'#9b9d8b');B(k*4.6,.13,-18.55,3,.17,.16,'#9b9d8b');B(k*4.6,.13,-15.45,3,.17,.16,'#9b9d8b');B(k*4.6,.15,-13.5,2.1,.44,.55,wood,true)}
+ for(let i=0;i<14;i++){const k=i%2?1:-1,x=k*(14+(i%3)*2.1),z=-19+Math.floor(i/2)*5;B(x,0,z,.42,2.7,.42,'#745d42',true);B(x,2.25,z,2.35,2.15,2.35,'#47784e')}
+ return scene
+}
+function bb46ReturnAcademy(){
+ const r=bb46AcademyReturn;if(!r)return;bb46AcademyReturn=null;
+ $('academyClose').textContent='×  CLOSE';$('menu').hidden=true;$('hqWalkPanel').hidden=false;paused=true;hqRoam=r;
+ r.keys.clear();r.touch={x:0,y:0};r.previous=[];r.armed=false;r.last=0;r.lastDraw=0;stopInput();clearPadFocus();padScope='';
+ $('hqWalkTime').textContent=academyBooks.filter(b=>learned(b.id)).length+' courses mastered · explore freely';
+ $('hqWalkAction').focus?.({preventScroll:true})
+}
+function bb46AcademyOpen(){
+ if(mode!=='menu'||$('menu').hidden||hqRoam||accountLayer?.isOpen())return;
+ $('menu').hidden=true;hqWalkStart(bb46AcademyScene(),'academy',()=>{$('menu').hidden=false;paused=false;academyStatus()});
+ $('hqWalkTime').textContent=academyBooks.filter(b=>learned(b.id)).length+' courses mastered · explore freely';
+}
+const bb46BaseInteract=hqInteract;
+hqInteract=function(){
+ const r=hqRoam,b=hqNearby();if(r?.kind!=='academy'||!b?.secretActivity)return bb46BaseInteract();
+ const id=b.secretActivity;bb46AcademyReturn=r;hqRoam=null;r.keys.clear();stopInput();$('hqWalkPanel').hidden=true;$('menu').hidden=false;
+ if(id==='dogs'){dogOpen();if($('dogPanel').hidden){bb46ReturnAcademy();return}if(dog.adopted&&!dog.lost)dogAction('train');return}
+ if(id==='operators'){openOperators();if($('shop').hidden){bb46ReturnAcademy();return}$('menu').hidden=true;$('shopDeploy').hidden=true;return}
+ academyOpen();if($('academy').hidden){bb46ReturnAcademy();return}
+ $('academyClose').textContent='× BACK TO SECRET ACADEMY';
+ if(id==='zen'){academyView='zen';renderAcademy()}
+ else if(id==='trophy')academyAction('certificates');
+ else if(id==='lab')academyCollectionList('Science, Design & Money');
+ else if(id==='workshop')academyCollectionList('Construction & Trades');
+};
+$('hqWalkAction').onclick=()=>hqInteract();
+const bb46AcademyClose=academyClose;
+academyClose=function(...args){const out=bb46AcademyClose(...args);if(bb46AcademyReturn&&$('academy').hidden)bb46ReturnAcademy();return out};
+$('academyClose').onclick=()=>academyClose();
+const bb46DogClose=dogClose;dogClose=function(...args){const out=bb46DogClose(...args);if(bb46AcademyReturn&&$('dogPanel').hidden)bb46ReturnAcademy();return out};$('dogClose').onclick=()=>dogClose();
+const bb46ShopClose=closeShop;closeShop=function(...args){const out=bb46ShopClose(...args);if(bb46AcademyReturn&&$('shop').hidden)bb46ReturnAcademy();return out};$('shopClose').onclick=()=>closeShop();
+const bb46AcademyActionBase=academyAction;
+academyAction=function(action){if(bb46AcademyReturn&&action==='practice'){bb46AcademyReturn=null;$('academyClose').textContent='×  CLOSE'}if(bb46AcademyReturn&&action==='progress'){bb46AcademyClose();if(!learningOpenPanel())bb46ReturnAcademy();return}return bb46AcademyActionBase(action)};
+const bb46LearningClose=learningClosePanel;learningClosePanel=function(goLibrary=false){const out=bb46LearningClose(goLibrary);if(bb46AcademyReturn){if(goLibrary&&!$('academy').hidden)$('academyClose').textContent='× BACK TO SECRET ACADEMY';else if(!goLibrary)bb46ReturnAcademy()}return out};
+$('secretAcademyOpen').onclick=bb46AcademyOpen;
 
 })();
