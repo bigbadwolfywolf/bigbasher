@@ -6842,4 +6842,113 @@ bbRCFocus=function(r){
  };requestAnimationFrame(tick)
 };
 
+
+/* V62: mobile combat geometry, local hit lookup, and Wrexham guest shortcut. */
+const bb62Mobile=()=>bb61On()&&bb46MobileAuto()&&!rendererWaitingFrame&&!playerPitRescue&&!lagoonRun;
+let bb62Camera=null;
+const bb62Render=renderWorld;renderWorld=function(c){
+ const old=bb62Camera;bb62Camera=bb62Mobile()?c:null;
+ try{return bb62Render(c)}finally{bb62Camera=old}
+};
+// Conservative bounding sphere tests: skip drawing only, never alter enemy state or hitboxes.
+function bb62Visible(p,r=2.2){
+ const c=bb62Camera;if(!c||!p||!Number.isFinite(p.x)||!Number.isFinite(p.z))return true;
+ const x=p.x-c.o.x,y=(p.y||0)+r*.45-c.o.y,z=p.z-c.o.z;
+ const depth=x*c.f.x+y*c.f.y+z*c.f.z;if(depth<-r)return false;
+ const horizon=c.farClip||54;if(depth>horizon+r+8)return false;
+ const d=Math.max(0,depth)+r;
+ const side=x*c.r.x+y*c.r.y+z*c.r.z,up=x*c.u.x+y*c.u.y+z*c.u.z;
+ return Math.abs(side)*c.sx<=d+r*c.sx&&Math.abs(up)*c.sy<=d+r*c.sy;
+}
+function bb62SimpleEnemy(b){
+ const human=!!b.humanEnemy,a={...b,yaw:b.yaw||0,poseHeight:1,gaitPose:null,flipAngle:0},outfit=human?enemySoldierOutfit(b):null;
+ const body=b.freeze>0?'#92e5ff':b.flash>0?'#fff1a6':outfit?.color||b.armor||'#586e77',dark=outfit?.secondary||'#293b49',head=outfit?.appearance?.skinColor||'#889fac',boots='#26333a';
+ const step=b.moving?Math.sin(b.walk||0)*.13:0;
+ if(human){
+  for(const k of [-1,1]){local(a,k*.16,.07,k*step,.23,.70,.25,dark);local(a,k*.16,0,k*step+.07,.25,.13,.37,boots);local(a,k*.37,.83,.09,.19,.59,.22,body)}
+  local(a,0,.75,0,.61,.72,.36,body);local(a,0,1.43,.015,.42,.42,.41,head);
+  local(a,0,1.81,-.015,.43,.09,.43,outfit?.appearance?.hair||'#423b32');
+  if(b.cityRival){local(a,-.21,.82,.19,.076,.57,.028,b.id%2?'#e7edf1':'#2361a6');local(a,.21,.82,.19,.076,.57,.028,b.id%2?'#e7edf1':'#2361a6')}
+  local(a,.25,1.09,.39,.14,.17,.72,'#3b454d');
+ }else{
+  for(const k of [-1,1]){local(a,k*.24,0,k*step,.34,.58,.38,'#718a9c');local(a,k*.24,0,.12+k*step,.42,.17,.50,dark);local(a,k*.62,.64,.06,.26,.70,.32,body)}
+  local(a,0,.58,0,.85,.77,.56,body);local(a,0,1.35,.03,.64,.64,.60,head);
+  local(a,0,1.58,.34,.43,.10,.045,b.flash>0?'#fff1a6':'#ed7660');local(a,.59,.91,.40,.22,.21,.80,dark)
+ }
+}
+const bb62Robot=robotModel;robotModel=function(b,...a){
+ if(!bb62Camera||!b||!bb61Allowed(b))return bb62Robot(b,...a);
+ const radius=(b.cityCombatVehicle?5:2.4)*(b.scale||1);
+ if(!bb62Visible(b,radius))return;
+ const ordinary=bb61Hostile(b)&&bb61Selected.has(b)&&!bb61Boss(b)&&!b.hunter&&!b.camouflage&&!b.cityCombatVehicle&&!b.fortGunner&&!b.prone&&!b.crouched&&!b.flipAngle&&!b.sideMotion?.roll&&!b.sideMotion?.t&&!b.treePlatformFall&&!b.canyonFall&&!b.taserT&&!b.captureT&&!b.detachedLeg&&!b.roofAir&&!b.routeAmbush&&!b.canopyGuard&&(b.poseHeight||1)>.96;
+ const distance=dist(b,player),busy=bb61Selected.size>=3,threshold=busy?10:17;
+ if(ordinary&&distance>threshold)return bb62SimpleEnemy(b);
+ return bb62Robot(b,...a)
+};
+const bb62Car=cityCarVariant;cityCarVariant=function(a,col,detail){if(bb62Camera&&!bb62Visible(a,3.8))return;return bb62Car(a,col,bb62Camera&&dist(a,player)>13?false:detail)};
+const bb62Bus=cityBus;cityBus=function(a,col,detail){if(bb62Camera&&!bb62Visible(a,5))return;return bb62Bus(a,col,bb62Camera&&dist(a,player)>14?false:detail)};
+const bb62Lamp=cityLampMesh;cityLampMesh=function(a,...rest){if(bb62Camera&&!bb62Visible(a,4.2))return;return bb62Lamp(a,...rest)};
+const bb62Human=humanModel;humanModel=function(p,outfit,walk,armed){
+ // Pub patrons, guide NPCs and parachutists are culled conservatively when entirely behind the camera.
+ if(bb62Camera&&p&&Number.isFinite(p.x)&&Number.isFinite(p.z)&&!bb62Visible(p,3.1*(p.scale||1)))return;
+ return bb62Human(p,outfit,walk,armed)
+};
+const bb62Signals=cityTrafficSignals;cityTrafficSignals=function(...a){if(bb62Camera&&dist(player,CITY_ROUNDABOUT)>55)return;return bb62Signals(...a)};
+// Use the existing spatial collision index for point impacts instead of scanning the entire map per shot.
+const bb62SurfacePrior=surfaceAt;surfaceAt=function(p,d=null){
+ if(!bb61On()||![CITY_MAP,JUNGLE_MAP,bbGresMap].includes(map)||!Number.isFinite(p.x)||!Number.isFinite(p.z))return bb62SurfacePrior(p,d);
+ const candidates=cityPhysicsNear(p.x,p.z,.14);
+ if(map===JUNGLE_MAP&&(morfiaMode()||tribeMode()))for(const b of candidates)if((b.bbDrum||b.bbMorfiaWall)&&!wallIsBroken(b)&&nearBlock(p,b,.075))return {zone:'wall',normal:d?mul(d,-1):V(0,0,1),surfaceKind:b[6],wallBlock:b};
+ let best=.13,hit=null;
+ for(const block of candidates){
+  if(wallIsBroken(block))continue;const [x,z,w,h,l,y=0,kind,tree]=block;
+  const min=V(x-w/2,y,z-l/2),max=V(x+w/2,y+h,z+l/2);
+  if(p.x<min.x-.13||p.x>max.x+.13||p.z<min.z-.13||p.z>max.z+.13||p.y<min.y-.13||p.y>max.y+.13)continue;
+  for(const key of ['x','y','z'])for(const side of [-1,1]){
+   const face=side===1?max[key]:min[key],delta=Math.abs(p[key]-face);
+   if(delta>=best||['x','y','z'].some(k=>k!==key&&(p[k]<min[k]-.06||p[k]>max[k]+.06)))continue;
+   const normal=V(0,0,0);normal[key]=side;best=delta;
+   hit={zone:key==='y'?(side===1?'platform':'ceiling'):'wall',normal,surfaceKind:kind||'wall',wallBlock:block,tree:kind==='tree'||kind==='branch'?tree:undefined}
+  }
+ }
+ if(hit)return hit;
+ if(p.y<.13)return {zone:'ground',normal:V(0,1,0)};
+ if(Math.abs(Math.abs(p.x)-LIMIT)<.15)return {zone:'wall',normal:V(-Math.sign(p.x),0,0)};
+ if(Math.abs(p.z-LIMIT)<.15||Math.abs(p.z-worldMinZ())<.15)return {zone:'wall',normal:V(0,0,-Math.sign(p.z))};
+ return {zone:'air',normal:d?mul(d,-1):null};
+};
+// Limit cosmetic particles only. Damage, explosions, projectiles, and smoke grenades are unaffected.
+const bb62Effects=updateEffects;updateEffects=function(dt){
+ if(bb62Mobile()){const crowded=bb61Selected.size>=3;
+  const cap=(list,n)=>{if(list.length>n)list.splice(0,list.length-n)};
+  cap(particles,crowded?34:52);cap(debris,crowded?24:38);cap(tracers,crowded?24:36);cap(heliSmokePuffs,crowded?22:34);
+ }
+ return bb62Effects(dt)
+};
+// Capture only the active encounter for mobile replays rather than copying all dormant AI data.
+const bb62Snapshot=replaySnapshot;replaySnapshot=function(...a){
+ if(!bb62Mobile())return bb62Snapshot(...a);
+ return bb61Filtered(()=>bb62Snapshot(...a),true,true)
+};
+// Preserve the current path when the combat AI has already spent its mobile path budget.
+const bb62Path=cachedPathfind;cachedPathfind=function(b,goal,clearance=null){
+ if(bb62Mobile()&&inFrameSimulation&&bb61Selected.has(b)&&bb48AIPaths>=2&&b.bb48RouteGoal&&dist(b.bb48RouteGoal,goal)<7){
+  const route=b.path||b.cityPath; if(route?.length)return route.slice()
+ }
+ return bb62Path(b,goal,clearance)
+};
+// Direct link uses a separate guest save namespace (set by the account layer before engine startup).
+const bb62GuestLink=new URL(location.pathname,location.origin);bb62GuestLink.searchParams.set('mission','wrexham');bb62GuestLink.searchParams.set('guest','1');
+const bb62LinkStyle=document.createElement('style');bb62LinkStyle.textContent='#bb62-wrexham-link{display:block;color:#ffdf91;text-decoration:none;font-weight:800;border:1px solid #d6ad61;border-radius:9px;padding:8px 11px;margin:6px 0 10px;text-align:center;background:#213643;font-size:13px}#bb62-wrexham-link:hover,#bb62-wrexham-link:focus-visible{background:#38566a;color:#fff4d7}';document.head.append(bb62LinkStyle);
+const bb62CityButton=document.querySelector('[data-map="'+CITY_MAP+'"]');if(bb62CityButton){
+ const a=document.createElement('a');a.id='bb62-wrexham-link';a.href=bb62GuestLink.href;a.target='_blank';a.rel='noopener noreferrer';a.textContent='PLAY WREXHAM AS GUEST ↗';bb62CityButton.after(a)
+}
+function bb62Direct(){
+ const q=new URLSearchParams(location.search);if(q.get('mission')!=='wrexham'||q.has('room')||q.has('academy')||mode!=='menu')return;
+ if(briefingState)briefingClose(false);
+ cityChoose();if(!cityContract()||map!==CITY_MAP)return;
+ if(briefingOpen('shared-wrexham')){$('briefingTitle').textContent='Wrexham campaign · '+(q.get('guest')==='1'?'Guest play':'Derby District');$('briefingStart').textContent='▶ START WREXHAM CAMPAIGN'}
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bb62Direct,{once:true});else bb62Direct();
+
 })();
