@@ -5372,13 +5372,13 @@ function bb47Guard(j,x,z,id){const b=makeBot(id);for(const r of [0,1.4,2.8,4.2,6
 const bb47Init=initJob;initJob=function(){
  if(!bb47Selected())return bb47Init();bb47Cleanup();const kind=jobSelected.kind;clock=jobSelected.time;
  const j=jobRun={kind,step:0,collectedZones:[],guards:[],target:null,dogs:[],trail:[],course:false};bots=[];
- const spawn=kind==='bbsurvival'?safeGround(48,31):kind==='bbvalues'?safeGround(JUNGLE_HQ.x,JUNGLE_HQ.z+67):safeGround(48,93);
+ const spawn=kind==='bbsurvival'?safeGround(48,31):kind==='bbvalues'?safeGround(INSERT_DROP.x,INSERT_DROP.z):safeGround(48,93);
  Object.assign(player,spawn,{yaw:Math.PI,vy:0,inv:Math.max(player.inv||0,5)});
  if(kind==='bbsurvival'){j.shelter=bb47Exact(JUNGLE_SUPPLY,'FIND SHELTER');j.water=bb47Point(75,21,'SEALED DRINKING WATER');j.food=[bb47Point(53,15,'FOOD CRATE 1'),bb47Point(67,19,'FOOD CRATE 2'),bb47Point(76,6,'FOOD CRATE 3')];j.exit=bb47Exact(JUNGLE_SUPPLY,'RETURN TO SHELTER');bb47Set(j,j.shelter,'FIND A SAFE SHELTER')}
  if(kind==='bbpuppies'){j.farm=bb47Exact(JUNGLE_SUPPLY,'RESCUE FOUR DOGS');j.repair=bb47Point(ROPE_X,CANYON.north-CANYON.ramp-2,'REPAIR ROPE BRIDGE');j.exit=bb47Point(48,91,'FRIENDLY BASE · DOG RESCUE');bb47Animals(j);bb47Set(j,j.farm,'FIND THE PUPPY FARM')}
  if(kind==='bbultimate'){bb52Init(j);return}
  if(kind==='bbrocket'){j.key=bb47Exact(JUNGLE_SUPPLY,'RECOVER ACCESS KEY');j.factory=bb47Exact(BANK_FACTORY,'ROCKET FACTORY · CONTROL ROOM',{bankFactory:true});j.exit=bb47Point(48,91,'FRIENDLY BASE');for(let i=0;i<3;i++)bb47Guard(j,BANK_FACTORY.x+(i-1)*3,BANK_FACTORY.z+5,4700+i);bb47Set(j,j.key,'RECOVER FACTORY ACCESS KEY')}
- if(kind==='bbvalues'){j.key=bb47Point(JUNGLE_HQ.x+8,JUNGLE_HQ.z+37,'COLLECT REHABILITATION FILE');j.mansion=bb47Exact(MORFIA_HALL,'ANDREW LATE · MANSION',{insideHQ:true});j.exit=bb47Point(JUNGLE_HQ.x,JUNGLE_HQ.z+67,'RETURN TO BASE');j.person={...j.mansion,yaw:0,walk:0,hp:100};bb64PrisonInit(j);bb47Set(j,j.key,'RECOVER THE CASE FILE')}
+ if(kind==='bbvalues'){j.key=bb68RoutePoint(48,79,'COLLECT REHABILITATION FILE');j.mansion=bb47Exact(MORFIA_HALL,'ANDREW LATE · MANSION',{insideHQ:true});j.exit=bb47Point(JUNGLE_HQ.x,JUNGLE_HQ.z+67,'RETURN TO BASE');j.person={...j.mansion,yaw:0,walk:0,hp:100};bb64PrisonInit(j);bb68RespectRoute(j);bb47Set(j,j.key,'RECOVER THE CASE FILE')}
 };
 const bb47Assets=initAssets;initAssets=function(){if(bb47Active()){captureAssets=[];return}return bb47Assets()};
 const bb47Air=jungleAirEligible;jungleAirEligible=function(){return !bb47Active()&&bb47Air()};
@@ -5490,7 +5490,7 @@ const bb47Tick=updateJob;updateJob=function(dt){
  }
  if(j.kind==='bbvalues'){
   if(j.step>=2)bb67CartFollow(j,dt);
-  if(j.step===0&&bb47Reach(t)){bb47Collect(j,t);j.step=1;bb47Set(j,j.mansion,'CASE FILE COLLECTED · MEET ANDREW LATE AT THE MANSION')}
+  if(j.step===0&&bb47Reach(t)){bb47Collect(j,t);if(j.bb68RouteIndex+1<j.bb68Route.length){j.bb68RouteIndex++;bb47Set(j,j.bb68Route[j.bb68RouteIndex],'CHECKPOINT COMPLETE · '+j.bb68Route[j.bb68RouteIndex].label)}else{j.step=1;bb47Set(j,j.mansion,'ROUTE SECURED · MEET ANDREW LATE AT THE MANSION')}}
   else if(j.step===1&&bb47Reach(t)&&modal.hidden){bb47Course(j,'RESPECTFUL RELATIONSHIPS · REHABILITATION',bb47ValuesPages,bb47ValuesQuiz,()=>{bb47Collect(j,j.mansion);j.step=2;j.trail=[{x:player.x,z:player.z,y:player.y}];bb64RespectStage(j,2);bb67SupportOffer(j)});return true}
   else if(j.step>=2){if(bb64RespectTick(j))return true}
  }
@@ -5505,10 +5505,10 @@ const bb47Objective=objectiveTarget;objectiveTarget=function(...args){
  if((j.kind==='bbrocket'||j.kind==='bbultimate')&&(player.z>CANYON.north+1&&p.z<CANYON.north||player.z<CANYON.south-1&&p.z>CANYON.south)){const northbound=p.z<CANYON.north,near=northbound?CANYON.south+CANYON.ramp:CANYON.north-CANYON.ramp,far=northbound?CANYON.north-CANYON.ramp:CANYON.south+CANYON.ramp,align=Math.abs(player.x-CANYON.x)>2.1&&(northbound?player.z>CANYON.south:player.z<CANYON.north);return{p:{x:CANYON.x,z:align?near:far,y:0},name:'CROSS LOG BRIDGE'}}
  return{p,name:p.label}
 };
-const bb47Guide=missionGuide;missionGuide=function(...a){if(bb47Active()&&!finishResult&&jobRun.target){const j=jobRun;return ['bb47:'+j.kind+':'+j.step,j.target.label,bb47Jobs[j.kind].desc]}return bb47Guide(...a)};
+const bb47Guide=missionGuide;missionGuide=function(...a){if(bb47Active()&&!finishResult&&jobRun.target){const j=jobRun;return ['bb47:'+j.kind+':'+j.step+':'+(j.bb68RouteIndex??0),j.target.label,bb47Jobs[j.kind].desc]}return bb47Guide(...a)};
 const bb47HUD=jobHUD;jobHUD=function(){if(!bb47Active())return bb47HUD();const j=jobRun;$('roundLabel').textContent=jobSelected.name.toUpperCase();$('objective').textContent=j.target?.label||'MISSION COMPLETE';$('rivalLabel').textContent=j.kind==='bbpuppies'?'DOGS RESCUED':'OBJECTIVES';$('rivalScore').textContent=j.kind==='bbpuppies'?(j.step?4:0):j.collectedZones.length};
 const bb47Nav=objectiveNavHUD;objectiveNavHUD=function(...a){const out=bb47Nav(...a);if(bb47Active()&&!finishResult){const t=objectiveTarget();if(t)$('objectiveNavName').textContent=t.name}return out};
-const bb47Geo=jobGeometry;jobGeometry=function(){if(!bb47Active())return bb47Geo();const j=jobRun;if(j.target)collectionZone(j.target,false);if(j.kind==='bbsurvival'){for(const p of [j.water,...j.food])if(!p.done&&dist(player,p)<52){box(p.x,p.y+.02,p.z,.7,.55,.65,p===j.water?'#4c97b6':'#b08a55');box(p.x,p.y+.57,p.z,.7,.05,.65,'#d7cfa7')}}if(j.kind==='bbpuppies'){for(const a of j.dogs)if(dist(player,a)<70)dogModel(a,a.stateData);if(j.step===0&&dist(player,j.farm)<50){for(const z of [-2,2])for(let x=-2;x<=2;x+=.32)box(j.farm.x+x,j.farm.y,j.farm.z+z,.055,.9,.055,'#555c5d');for(const z of [-2,2])box(j.farm.x,j.farm.y+.8,j.farm.z+z,4,.07,.07,'#555c5d')}}
+const bb47Geo=jobGeometry;jobGeometry=function(){if(!bb47Active())return bb47Geo();const j=jobRun;if(j.target)collectionZone(j.target,false);if(j.kind==='bbvalues'&&j.step===0&&j.target&&dist(player,j.target)<45)bb68CacheMesh(j.target);if(j.kind==='bbsurvival'){for(const p of [j.water,...j.food])if(!p.done&&dist(player,p)<52){box(p.x,p.y+.02,p.z,.7,.55,.65,p===j.water?'#4c97b6':'#b08a55');box(p.x,p.y+.57,p.z,.7,.05,.65,'#d7cfa7')}}if(j.kind==='bbpuppies'){for(const a of j.dogs)if(dist(player,a)<70)dogModel(a,a.stateData);if(j.step===0&&dist(player,j.farm)<50){for(const z of [-2,2])for(let x=-2;x<=2;x+=.32)box(j.farm.x+x,j.farm.y,j.farm.z+z,.055,.9,.055,'#555c5d');for(const z of [-2,2])box(j.farm.x,j.farm.y+.8,j.farm.z+z,4,.07,.07,'#555c5d')}}
  if(j.kind==='bbvalues'&&dist(player,j.person)<70){if(j.step>=2)bb67CartModel(j);else bb64LateModel(j.person)}
  if(j.kind==='bbultimate')bb52Geometry(j);
  if(j.kind==='bbrocket'&&dist(player,j.factory)<55){const p=j.factory;box(p.x+1.6,p.y,p.z,.75,1.0,.62,'#43565e');box(p.x+1.6,p.y+1.0,p.z,.7,.45,.12,j.step>=2?'#71d89e':'#d99a57')}
@@ -7054,8 +7054,8 @@ function bb64PrisonInit(j){
  // Inner cell blocks and clear central walkway.
  for(const k of [-1,1]){part(k*15,0,6,13,5.5,21,'#87928d',true);part(k*15,5.5,6,14,.4,22,dark);for(let n=-2;n<=2;n++){part(k*8.42,2.3,6+n*3.5,.10,1.8,2.1,'#253a45');for(let b=-1;b<=1;b++)part(k*8.34,2.3,6+n*3.5+b*.53,.1,1.8,.07,trim)}}
  part(0,0,14,8,3,.6,dark,true);part(0,.02,4,8,.045,14,'#b8b9ad');
- j.rendezvous=bb47Point(x,j.mansion.z+38,'CLEAR MANSION GOONS');
- j.road=bb47Point(x,j.mansion.z+104,'ESCORT ROUTE · CLEAR AMBUSH');
+ j.rendezvous=bb68RoutePoint(x,j.mansion.z+38,'CLEAR MANSION GOONS');
+ j.road=bb68RoutePoint(x,j.mansion.z+104,'ESCORT ROUTE · CLEAR AMBUSH');
  j.approach=bb47Exact({x,z:z-34,y:0},'PRISON BRIDGE · CLEAR GOONS');
  j.exit=bb47Exact({x,z:z+2,y:0},'PRISON · SECURE HANDOVER');navCache.clear();buildMap(true)
 }
@@ -7088,7 +7088,7 @@ const bb64Objective=objectiveTarget;objectiveTarget=function(...a){
  const j=jobRun;if(bb47Active()&&j.kind==='bbvalues'&&!finishResult&&j.step>=2&&j.step<5&&j.stageSpawn){const live=j.ambush.filter(b=>b.hp>0).sort((a,b)=>dist(player,a)-dist(player,b));if(live.length&&dist(player,j.target)<60)return {p:live[0],name:'GOONS · '+live.length+' LEFT'}}
  const target=bb64Objective(...a);
  // Random deployments can be on the opposite side of the canyon; route to the existing crossing.
- if(bb47Active()&&target?.p&&player&&j.kind!=='bbpuppies'&&((player.z>CANYON.south+1&&target.p.z<CANYON.north)||(player.z<CANYON.north-1&&target.p.z>CANYON.south))){const north=target.p.z<CANYON.north;return {p:{x:CANYON.x,z:north?CANYON.south+CANYON.ramp:CANYON.north-CANYON.ramp,y:0},name:'CROSS LOG BRIDGE'}}
+ if(bb47Active()&&target?.p&&player&&j.kind!=='bbpuppies'&&((player.z>CANYON.south+1&&target.p.z<CANYON.north)||(player.z<CANYON.north-1&&target.p.z>CANYON.south))){const north=target.p.z<CANYON.north;const approach=north?CANYON.south+CANYON.ramp:CANYON.north-CANYON.ramp,far=north?CANYON.north-CANYON.ramp:CANYON.south+CANYON.ramp,aligned=Math.abs(player.x-CANYON.x)<3.0;return {p:{x:CANYON.x,z:aligned?far:approach,y:0},name:'CROSS LOG BRIDGE'}}
  return target
 };
 // First-aid multiple-choice questions also advance automatically; physical practice remains manual.
@@ -7300,5 +7300,129 @@ function bb67AirTick(j,dt){
  const v=junglePatrols.find(v=>!v.destroyed&&v.name?.startsWith('GOON ')&&dist(a,v)<45&&lineClear(from,V(v.x,v.y+1,v.z)));if(v){const q=V(v.x,v.y+1,v.z);addTrace(from,q,'#fff0a4',.16,2);hqVehicleDamage(v,35,'operator',q)}
 }
 const bb67Geo=jobGeometry;jobGeometry=function(...a){bb67Geo(...a);if(bb67Respect()&&jobRun.bb67Air&&!finishResult)heliModel(jobRun.bb67Air,matchElapsed)};
+
+
+/* V68 — shorter checkpoint legs and heavy-weapon tree destruction. */
+function bb68RoutePoint(x,z,label){
+ const p=bb44FindFoot(x,z,0,0,12)||bb44FindFoot(x,z,0,0,28)||safeGround(x,z);
+ return bb47Exact(p,label)
+}
+function bb68RespectRoute(j){
+ j.bb68RouteIndex=0;j.bb68Route=[j.key,
+  bb68RoutePoint(48,34,'CHECKPOINT · CROSS THE LOG BRIDGE'),
+  bb68RoutePoint(42,-63,'CHECKPOINT · RECOVER ROUTE INTEL'),
+  bb68RoutePoint(25,-158,'CHECKPOINT · JUNGLE OUTPOST'),
+  bb68RoutePoint(-36,-242,'CHECKPOINT · SECURE THE TRAIL'),
+  bb68RoutePoint(-57,-329,'CHECKPOINT · MANSION APPROACH'),
+  bb68RoutePoint(JUNGLE_HQ.x+8,JUNGLE_HQ.z+37,'CHECKPOINT · MANSION ACCESS FILE')];
+ // If a local clearing is displaced, add a short bridging checkpoint rather than skip ahead.
+ const route=[j.bb68Route[0]];
+ for(const target of [...j.bb68Route.slice(1),j.mansion]){
+  let prev=route.at(-1),tries=0;
+  while(Math.hypot(target.x-prev.x,target.z-prev.z)>139&&tries++<12){
+   const d=Math.hypot(target.x-prev.x,target.z-prev.z),f=95/d,p=bb68RoutePoint(prev.x+(target.x-prev.x)*f,prev.z+(target.z-prev.z)*f,'CHECKPOINT · ROUTE WAYPOINT');
+   if(dist(p,prev)<20||dist(p,target)>=d)break;route.push(p);prev=p
+  }
+  if(target!==j.mansion)route.push(target)
+ }
+ j.bb68Route=route;
+}
+function bb68CacheMesh(p){const x=p.x+.72,z=p.z+.66,y=p.y||0;
+ box(x,y+.04,z,.65,.32,.48,'#576b58');box(x,y+.36,z,.69,.095,.52,'#324942');for(const k of [-1,1])box(x+k*.22,y+.09,z+.25,.08,.24,.045,'#b6bda0');box(x,y+.26,z+.26,.17,.08,.05,'#e6c779')
+}
+const bb68Fires=new Map();
+function bb68Ignite(key,x,z,y,w,h,hit){
+ if(bb68Fires.has(key))return;
+ bb68Fires.set(key,{x,z,y,w,h,born:matchElapsed,phase:Math.random()*6.28,arena:map});
+ const n=lite()?9:19;
+ for(let i=0;i<n;i++){
+  const a=Math.random()*Math.PI*2,r=Math.random()*(1+w),height=y+.25+Math.random()*Math.max(.5,h-.25),leaf=i%3===0;
+  debris.push({p:V(x+Math.sin(a)*r,height,z+Math.cos(a)*r),v:V(Math.sin(a)*(2+Math.random()*5),1+Math.random()*5,Math.cos(a)*(2+Math.random()*5)),w:leaf?.40+Math.random()*.35:.12+Math.random()*.20,h:leaf?.28:.35+Math.random()*.80,d:leaf?.40:.13,rot:Math.random()*6.28,spin:(Math.random()-.5)*9,color:leaf?'#52743b':i%2?'#775139':'#b38b58',age:0,life:1.3+Math.random()*1.1})
+ }
+ const limit=lite()?55:125;if(debris.length>limit)debris.splice(0,debris.length-limit)
+}
+const bb68TreeCollider=treeColliders;treeColliders=function(t){
+ if(t.bb68Shattered&&t.felled)return [[t.x,t.z,t.w,t.fallPivot,t.w,0,'tree',t.index]];
+ return bb68TreeCollider(t)
+};
+const bb68TreeMesh=fallenTreeMesh;fallenTreeMesh=function(t,stump=true,log=true){
+ if(!t.bb68Shattered)return bb68TreeMesh(t,stump,log);
+ if(stump){box(t.x,0,t.z,t.w,t.fallPivot,t.w,'#3e2e25');box(t.x,t.fallPivot-.04,t.z,t.w*.87,.055,t.w*.87,'#76563d')}
+};
+const bb68ResetTrees=resetJungleTrees;resetJungleTrees=function(...a){for(const t of jungleTrees)delete t.bb68Shattered;bb68Fires.clear();return bb68ResetTrees(...a)};
+const bb68ResetWalls=wallReset;wallReset=function(...a){bb68Fires.clear();return bb68ResetWalls(...a)};
+function bb68TreeHit(p,b,r,direct){
+ if(b===direct)return true;
+ const y=b[5]||0;return Math.hypot(Math.max(0,Math.abs(p.x-b[0])-b[2]/2),Math.max(0,Math.abs(p.z-b[1])-b[4]/2),Math.max(0,y-p.y,p.y-y-b[3]))<=r
+}
+function bb68JungleBlast(p,r,hit=null,mega=false){
+ let count=0;const direct=Number.isInteger(hit?.tree)?hit.tree:['tree','branch'].includes(hit?.wallBlock?.[6])?hit.wallBlock[7]:null;
+ for(const t of jungleTrees){
+  if(t.bb68Shattered||t.z<worldMinZ()-1)continue;
+  const q=direct===t.index,near=Math.hypot(t.x-p.x,t.z-p.z)<=r+(t.w||0)*.5&&(mega||p.y<=t.h+r&&p.y>=-r);
+  if(!q&&!near)continue;
+  const riders=treePlatformActors(t),old=t.felled;
+  t.bb68Shattered=true;t.fallPivot=.52;t.fallYaw=Math.atan2(t.x-p.x,t.z-p.z);t.felled=true;t.fallT=1;t.bent=true;t.branchGone=true;t.hits=Math.max(t.hits||0,21);
+  if(junglePerches[t.index])junglePerches[t.index].broken=true;
+  if(!old)treesDestroyed++;treeReplaceColliders(t);bulletMarks=bulletMarks.filter(m=>m.tree!==t.index);
+  for(const a of riders)treePlatformFallStart(a,t);
+  bb68Ignite(t,t.x,t.z,0,t.w,t.h,p);count++
+ }
+ if(count){navCache.clear();buildMap();ensurePlayerTreeClear();announce('TREES SHATTERED · '+count+' · STUMPS BURNING')}
+ return count
+}
+const bb68WallKey=wallKey;wallKey=function(b){if(map===CITY_MAP&&b?.[6]==='city:tree')return b;return bb68WallKey(b)};
+const bb68WallShot=wallShotCommit;wallShotCommit=function(key,...a){if(map===CITY_MAP&&key?.[6]==='city:tree')return;return bb68WallShot(key,...a)};
+function bb68DropUrban(b){
+ for(const a of [...bots,...academySquad]){
+  if(a.hp<=0||a.withdrawn||a.bb68Fall||a.y<(b[5]||0)+1.3||a.y>(b[5]||0)+b[3]+2.2||Math.hypot(a.x-b[0],a.z-b[1])>Math.max(b[2],b[4])/2+2.0&&a.gresPerchTree!==b)continue;
+  const q=bb44FindFoot(a.x,a.z,0,0,6)||{x:a.x,z:a.z,y:0};
+  a.bb68Fall={x:a.x,z:a.z,y:a.y,end:q,t:0,life:Math.max(.30,Math.sqrt(Math.max(.35,a.y-q.y)*2/9.8))};a.gresPerchTree=null;a.hunterHop=null;a.hunterPendingHop=null;a.roofJump=null;a.roofAir=false;a.routePerch=false;a.crouched=false;a.path=[];a.navT=0
+ }
+}
+function bb68UrbanBlast(p,r,hit){
+ const blocks=map===bbGresMap?bbGresBlocks:cityBlocks;
+ for(const b of blocks){
+  const isTree=map===bbGresMap?bbGresTreeKinds.has(b[6]):b[6]==='city:tree';
+  if(!isTree||bb68Fires.has(b)||!bb68TreeHit(p,b,r,hit?.wallBlock))continue;
+  if(map===bbGresMap){
+   if(!wallIsBroken(b)){const v=wallDamage.get(b)||{hits:0,visualHits:0,arena:map,breached:false};v.hits=19;wallDamage.set(b,v);wallShotCommit(b,'bb68-'+(++friendlyShotSerial),p)}
+   const f=bbGresFelled.get(b);if(f)f.mesh=[];
+  }else{if(!wallIsBroken(b))breachPiece(b,p)}
+  if(!wallIsBroken(b))continue;
+  bb68DropUrban(b);bb68Ignite(b,b[0],b[1],b[5]||0,Math.max(b[2],b[4]),b[3],p)
+ }
+}
+const bb68Bot=updateBot;updateBot=function(b,dt){
+ const f=b.bb68Fall;if(!f||b.hp<=0)return bb68Bot(b,dt);
+ f.t=Math.min(f.life,f.t+dt);const u=f.t/f.life;b.x=f.x+(f.end.x-f.x)*u;b.z=f.z+(f.end.z-f.z)*u;b.y=f.y+(f.end.y-f.y)*u*u;b.moving=true;
+ if(u>=1){Object.assign(b,f.end);b.bb68Fall=null;b.safePose={...f.end};b.moving=false;b.walk=0;b.cooldown=.7}
+};
+const bb68Boom=boom;boom=function(s,p,impact=null){
+ if(mode==='play'&&bb61Heavy(s?.weapon)){
+  const hit=impact||surfaceAt(p),r=Math.min(2.5,Math.max(.8,(s.blast||2.8)*.60));
+  if(map===JUNGLE_MAP)bb68JungleBlast(p,r,hit);
+  else if(map===CITY_MAP||map===bbGresMap)bb68UrbanBlast(p,r,hit)
+ }
+ return bb68Boom(s,p,impact)
+};
+bb54FellTrees=function(p,r){return bb68JungleBlast(p,r,null,true)};
+const bb68Geo=dynamicGeometry;dynamicGeometry=function(...a){
+ const base=bb68Geo(...a);if(mode!=='play'||!bb68Fires.size)return base;
+ const old=vertices;vertices=[];
+ try{
+  let animated=0;
+  for(const f of bb68Fires.values()){
+   if(f.arena!==map||Math.hypot(f.x-player.x,f.z-player.z)>65)continue;
+   const y=f.y+(map===JUNGLE_MAP?.52:map===bbGresMap?.32:.45),w=Math.max(.24,f.w*.8),t=matchElapsed-f.born;
+   if(map===CITY_MAP)box(f.x,f.y,f.z,w,.45,w,'#473329');
+   box(f.x,y-.075,f.z,w,.09,w,'#362c25');
+   if(t>60||animated>=(lite()?7:15))continue;animated++;
+   const n=lite()?3:6;for(let i=0;i<n;i++){const ph=f.phase+i*2.399+t*5,dx=Math.sin(ph)*w*.35,dz=Math.cos(ph)*w*.35,h=.30+.50*(.5+.5*Math.sin(ph*1.6));box(f.x+dx,y,f.z+dz,.14+w*.23,h,.16+w*.22,i%2?'#ff8c26':'#e75620',ph);box(f.x+dx*.6,y+.03,f.z+dz*.6,.10,h*.58,.12,'#ffd56a',ph)}
+   for(let i=0;i<(lite()?2:4);i++){const u=(t*.52+i*.25+f.phase)%1,s=.19+u*.65;box(f.x+u*.42,y+.68+u*2.2,f.z+Math.sin(f.phase+i)*u*.24,s,s*.7,s,['#494842','#3c3c39','#2e302d','#56554d'][i],u*2)}
+  }
+  const out=new Float32Array(base.length+vertices.length);out.set(base);out.set(vertices,base.length);return out
+ }finally{vertices=old}
+};
 
 })();
