@@ -6421,7 +6421,7 @@ queueMicrotask(()=>{
 
 
 /* V75 — Hope village: peaceful local exploration and road safety. */
-const bbHopeMap=arenas.length,bbHopeLimit=124,bbHopeBlocks=[],bbHopeHomes=[];
+const bbHopeMap=arenas.length,bbHopeLimit=224,bbHopeBlocks=[],bbHopeHomes=[];
 arenas.push({name:'Hope · Village Trail',sky:'#85bde5',fog:'#b9d2ca',floor:'#80a75c',wall:'#a49a85',panel:'#d3ccbd',accent:'#ead291',dark:'#43564a',blocks:bbHopeBlocks});
 const bbHopeSimMap=arenas.length,hopeSimBlocks=[];arenas.push({name:'Hope · Virtual Robot Academy',sky:'#26354a',fog:'#566b80',floor:'#65737d',wall:'#495362',panel:'#677785',accent:'#66ddd6',dark:'#303a46',blocks:hopeSimBlocks});
 const hopeSim=()=>map===bbHopeSimMap;
@@ -6440,7 +6440,9 @@ const hopeStops=[
  {x:-5.55,z:hopeCrossZ,label:'PELICAN CROSSING',detail:'Follow Hawarden Road to the crossing. Wait for the green pedestrian signal.'},
  {x:5.55,z:hopeCrossZ,label:'CROSS SAFELY',detail:'Cross the road while the pedestrian signal is green.'},
  {x:-5.55,z:hopeCrossZ,label:'RETURN ACROSS THE ROAD',detail:'Cross back towards the recreation field when the pedestrian signal is green.'},
- {x:-32,z:hopeCrossZ,label:'RECREATION FIELD',detail:'Follow the footpath to the playground and complete the village trail.'}
+ {x:-32,z:hopeCrossZ,label:'RECREATION FIELD',detail:'Follow the footpath to the playground.'},
+ {x:-6.2,z:129,label:'SOUTHERN VILLAGE TRAIL',detail:'Continue along the pavement towards the village greenway.'},
+ {x:-15,z:154,label:'THE WILLOW GREENWAY',detail:'Explore the new recreation area and finish the village trail.'}
 ].map(p=>({...p,y:hopeGrade(p.x,p.z)}));
 let hopeStep=0,hopeGreenUntil=0,hopeCrossWait=0;
 const hopeGreen=()=>matchElapsed<hopeGreenUntil;
@@ -6713,6 +6715,58 @@ function hopeChurchInteriorDetail(){
  for(const [a,len] of [[.85,.65],[2.7,.83]])roundSegment(V(-54,7.5,-36.14),V(-54+Math.sin(a)*len,7.5+Math.cos(a)*len,-36.14),.038,.026,'#e3ca82',5);
  // Larger original groups of varied old headstones around the exterior, away from the central walkway.
 }
+
+/* V84 — original scenic southern extension based on village-style reference imagery. */
+const hope84SouthRoads=[{x:0,z:123,X:0,Z:222,w:7.1},{x:-116,z:184,X:-3,Z:184,w:5.8},{x:5,z:151,X:77,Z:151,w:5.4},{x:77,z:151,X:77,Z:206,w:5.2},{x:77,z:206,X:12,Z:206,w:5.2}];
+function hope84Home(x,z,n,rot){hopeAddHome(x,z,n,rot)}
+// Reuse existing architecture, with varied original house placements rather than tracing private properties.
+for(let i=0;i<7;i++)if(i!==2&&i!==6)hope84Home(14,128+i*13,100+i,-Math.PI/2);
+for(let i=0;i<5;i++)hope84Home(31+i*10,140,120+i,0);
+for(let i=0;i<5;i++)hope84Home(29+i*10,164,130+i,Math.PI);
+for(let i=0;i<5;i++)hope84Home(-20-i*14,197,150+i,Math.PI);
+for(let i=0;i<4;i++)hope84Home(91,158+i*14,160+i,-Math.PI/2);
+const hope84Trees=[];
+for(const [x,z] of [[-11,128],[-14,140],[-45,128],[-46,153],[-48,171],[-72,126],[-76,151],[-82,170],[-101,137],[-114,161],[-123,192],[-96,214],[-50,214],[-13,215],[9,192],[48,185],[100,137],[107,180],[112,212],[136,152],[147,190],[168,211]]){hope84Trees.push({x,z});hopeCollider(x,z,.62,3,.62,0,'hope84Tree')}
+for(const [x,z,w,d] of [[-9,138,.45,20],[-9,170,.45,18],[-40,144,.45,22],[-40,171,.45,20],[-63,155,.42,30]])hopeCollider(x,z,w,1.0,d,0,'hope84Fence');
+hopeCollider(-54,204,13,3.1,7.5,0,'hope84Hall');
+// Railings are spaced with an open pedestrian access into the recreation area.
+function hope84Fence(x,z,len,axis='z',style='wood'){
+ const wood=style==='wood',c=wood?'#a49a79':'#9aa6a6',post=wood?.12:.07;
+ const at=(v)=>axis==='z'?[x,z+v]:[x+v,z],n=Math.ceil(len/(wood?2.1:.48));
+ for(let j=0;j<=n;j++){const [X,Z]=at(-len/2+j*len/n);box(X,.035,Z,post,.97,post,c)}
+ for(const y of wood?[.38,.72]:[.12,.91])box(x,y,z,axis==='z'?.085:len,.075,axis==='z'?len:.085,c);
+}
+function hope84Lamp(x,z,side){box(x,.04,z,.13,5.0,.13,'#717b7a');box(x-side*.58,4.91,z,1.28,.11,.15,'#737c79');box(x-side*1.08,4.86,z,.42,.13,.34,'#c1bda9')}
+function hope84Roads(){
+ for(const r of hope84SouthRoads){if(r.x===0&&r.X===0){box(0,.015,(r.z+r.Z)/2,8.5,.032,r.Z-r.z,'#c5bda9');box(0,.055,(r.z+r.Z)/2,7.1,.025,r.Z-r.z,'#777d7e');for(let z=126;z<222;z+=6)box(0,.085,z,.10,.019,2.7,'#deddd0')}else bbGresRoadMesh(r)}
+ for(const side of [-1,1]){
+  for(const [z,len] of side<0?[[153,56],[204,35]]:[[136,23],[177,42],[215,15]]){
+   box(side*4.7,.035,z,1.95,.065,len,'#aaa9a0');box(side*3.58,.05,z,.11,.09,len,'#c4bfb2');
+   for(const k of [0,.17])box(side*(3.26-k),.086,z,.078,.016,len,'#d9ad50');
+   for(let p=z-len/2+2;p<z+len/2;p+=3.2)box(side*4.7,.102,p,1.95,.008,.032,'#92948e');
+  }
+  for(let z=130;z<219;z+=20)hope84Lamp(side*5.8,z,side)
+ }
+ // Side-road give-way markings and dropped kerbs.
+ for(const [x,z,side] of [[-3.5,184,-1],[3.5,151,1],[3.5,206,1]]){for(let i=0;i<5;i++)box(x,.092,z-2.15+i*.98,.36,.018,.54,'#e7e5d8');for(const k of [-1,1])box(x+side*1.6,.108,z+k*3.25,1.8,.045,.83,'#cbbc99')}
+ for(const z of [169,174]){box(0,.091,z,6.45,.028,1.6,'#86634b');for(const side of [-1,1])for(let i=0;i<3;i++)box(side*1.65,.126,z-.37+i*.36,1.1-i*.31,.012,.13,'#ebe8db')}
+ // Original roadside housing, verges, driveways, low walls and garden hedges.
+ for(let i=0;i<7;i++){if(i===2||i===6)continue;const z=128+i*13;box(9.1,.027,z,5.6,.05,6.4,'#b5b1a6');box(7.3,.028,z+5,2.0,.62,3.5,'#4b6c40');if(i%2===0)hopeParkCar(9.7,z,1,i%5)}
+ for(const [x,z,len,style] of [[-9,138,20,'wood'],[-9,170,18,'wood'],[-40,144,22,'wood'],[-40,171,20,'wood'],[-63,155,30,'wood'],[9,133,8,'metal'],[9,164,8,'metal'],[9,187,8,'metal']])hope84Fence(x,z,len,'z',style);
+ for(const a of hope84Trees){const st=vertices.length;bbGresTreeMesh(a.x,a.z);hopeShift(st,a.x,a.z,a.x,a.z,0)}
+ // Broad open recreation area: a fictional local skate plaza and riverside-style greenway.
+ box(-25,.012,156,27,.035,31,'#87a960');box(-26,.053,155,18,.06,13,'#b4b4aa');box(-16,.031,154,16,.047,1.7,'#c5bfae');box(-6.3,.033,154,4,.047,1.7,'#c5bfae');
+ for(const side of [-1,1]){const x=-26+side*7.1;for(let i=0;i<6;i++){const y=.12+(i+1)*(i+1)*.024;box(x+side*i*.33,.11,155,.35,y,4.4,'#8c989b')}box(x+side*2.1,.11,155,.45,1.07,4.5,'#68777a')}
+ for(const z of [151.6,159]){box(-26,.07,z,3.4,.16,.55,'#7b8888');for(const x of [-27.2,-24.8])box(x,.23,z,.085,.62,.085,'#53646a');box(-26,.86,z,3.2,.07,.075,'#697878')}
+ for(const z of [145,165]){box(-35,.48,z,2.25,.13,.60,'#9c7a54');box(-35,.68,z-.25,2.25,.36,.13,'#8b6b49');for(const k of [-1,1])box(-35+k*.8,.08,z,.16,.40,.47,'#53615e')}
+ hopeSign(-8,1.3,155,'THE WILLOW',Math.PI/2);box(-8,.04,155,.13,1.3,.13,'#52635b');
+ hopeSign(-6.5,1.35,187,'FELLOWS LANE',Math.PI/2);box(-6.5,.05,187,.13,1.35,.13,'#59665b');
+ // Small generic community hall; not an identifiable real commercial premises.
+ box(-54,0,204,13,3.1,7.5,'#d3c6b1');cityGabledRoof(-54,3.1,204,13,7.5,'#5d5752');for(const x of [-58,-51]){box(x,.85,200.22,2.4,1.25,.1,'#e4e1d4');box(x,.96,200.14,2.15,1.03,.075,'#7798a3');for(let j=-1;j<=1;j++)box(x+j*.55,.96,200.08,.054,1.03,.045,'#e0e0d5')}box(-54,.05,200.18,1.42,2.30,.12,'#465f60');
+ // Low-detail wooded hills evoke the valley without expensive extra geometry.
+ for(let i=0;i<9;i++){const x=-170+i*40,z=218-((i%3)*4),col=['#729252','#78985b','#68874a'][i%3];box(x,-.05,z,38,.28,14,col)}
+}
+
 function hopeLandscape(){
  box(0,-.17,0,bbHopeLimit*2,.17,bbHopeLimit*2,'#80a75c');
  // Heightfield is rendered as matching triangles; at the path the gradient is tan(15°).
@@ -6725,7 +6779,7 @@ function hopeLandscape(){
  const start=vertices.length,cap=wallCaptureRanges.length;bbGresChurchMesh();hopeChurchInteriorDetail();wallCaptureRanges.length=cap;hopeShift(start,-37,-40,hopeChurch.x,hopeChurch.z,hopeHillY,-Math.PI/2);
  for(const z of [-87,-60]){box(18,hopeHillY,z,.47,1.3,.47,'#99978c');for(let x=19;x<=39;x+=1.1){box(x,hopeHillY,z,.07,1.1,.07,'#4a5650');box(x,hopeHillY+.68,z,1.15,.07,.07,'#4a5650')}}
  hopeSign(15.9,hopeHillY+.95,-76.4,'HOPE CHURCH',-Math.PI/2);box(16,hopeHillY,-76.4,.15,1.0,.17,'#696155');
- hopeShop();hopeSchool();hopePark();hopeCrossStatic();hopeChurchside();hopeStreetDetail();hopeFaglLane();
+ hopeShop();hopeSchool();hopePark();hopeCrossStatic();hopeChurchside();hopeStreetDetail();hopeFaglLane();hope84Roads();
  for(const a of hopeTrees){const start=vertices.length;bbGresTreeMesh(a.x,a.z);hopeShift(start,a.x,a.z,a.x,a.z,a.y)}
  for(const x of [-4.9,4.9])for(let z=-108;z<112;z+=17){box(x,.04,z,.12,3.8,.12,'#66716c');box(x*.82,3.74,z,1.0,.11,.13,'#666d66');box(x*.75,3.7,z,.37,.09,.30,'#b8b7a0')}
  for(const [z,label] of [[-96,'HAWARDEN ROAD'],[55,'HAWARDEN ROAD']]){box(5.9,.04,z,.11,1.35,.11,'#647267');hopeSign(5.9,1.28,z,label,-Math.PI/2)}
