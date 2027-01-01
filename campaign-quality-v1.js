@@ -6945,8 +6945,14 @@ const bb62CityButton=document.querySelector('[data-map="'+CITY_MAP+'"]');if(bb62
  const a=document.createElement('a');a.id='bb62-wrexham-link';a.href=bb62GuestLink.href;a.target='_blank';a.rel='noopener noreferrer';a.textContent='PLAY WREXHAM AS GUEST ↗';bb62CityButton.after(a)
 }
 function bb62Direct(){
- const q=new URLSearchParams(location.search);if(q.get('mission')!=='wrexham'||q.has('room')||q.has('academy')||mode!=='menu')return;
+ const q=new URLSearchParams(location.search),mission=q.get('mission');
+ if(!['wrexham','gresford'].includes(mission)||q.has('room')||q.has('academy')||mode!=='menu')return;
  if(briefingState)briefingClose(false);
+ if(mission==='gresford'){
+  selectLocationGame(bbGresMap);if(map!==bbGresMap)return;
+  if(briefingOpen('shared-gresford')){$('briefingTitle').textContent='Gresford campaign · '+(q.get('guest')==='1'?'Guest play':'Heritage Defence');$('briefingStart').textContent='▶ START GRESFORD CAMPAIGN'}
+  return;
+ }
  cityChoose();if(!cityContract()||map!==CITY_MAP)return;
  if(briefingOpen('shared-wrexham')){$('briefingTitle').textContent='Wrexham campaign · '+(q.get('guest')==='1'?'Guest play':'Derby District');$('briefingStart').textContent='▶ START WREXHAM CAMPAIGN'}
 }
