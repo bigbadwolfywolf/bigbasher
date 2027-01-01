@@ -5881,8 +5881,8 @@ const bb53CityGeo=cityGeometry;cityGeometry=function(...a){
 const bb53FactReadout=document.createElement('div');bb53FactReadout.hidden=true;bb53FactReadout.setAttribute('role','status');
 Object.assign(bb53FactReadout.style,{position:'absolute',left:'50%',bottom:'23%',transform:'translateX(-50%)',width:'max-content',maxWidth:'min(350px,76vw)',padding:'9px 13px',border:'1px solid #d6bd80',borderRadius:'9px',background:'rgba(19,35,39,.94)',color:'#ffefd0',font:'600 13px system-ui',textAlign:'center',pointerEvents:'none',zIndex:'6'});$('hud').appendChild(bb53FactReadout);
 function bb53GuideLabels(c){
- let near=null,nearD=6;bb53FactReadout.hidden=true;if((!cityRunActive()&&!bbGresActive())||!player)return;
- for(const g of bb53Guides()){const distance=dist(player,g);if(distance>32)continue;
+ let near=null,nearD=6;bb53FactReadout.hidden=true;if((!cityRunActive()&&!bbGresActive()&&!hopeHeritageActive())||!player)return;
+ for(const g of (hopeHeritageActive()?hopeHeritageGuides():bb53Guides())){const distance=dist(player,g);if(distance>32)continue;
   const center=bb53GuidePoint(g,0,1.15,.455),p=project(center,c),L=project(bb53GuidePoint(g,-.73,1.15,.455),c),R=project(bb53GuidePoint(g,.73,1.15,.455),c);
   if(!p||!L||!R||p.x<0||p.x>W||p.y<0||p.y>H||!lineClear(eye(),center))continue;
   const width=Math.abs(R.x-L.x);if(width<13)continue;
@@ -6622,6 +6622,45 @@ function hopeLandscape(){
 for(const b of bbHopeBlocks){b[0]+=hopeRoadX(b[1]);b[5]=(b[5]||0)+hopeRoadY(b[1]);b[1]=-b[1]}for(const p of hopeStops){p.x+=hopeRoadX(p.z);p.y+=hopeRoadY(p.z);p.z=-p.z}
 const hopeWorldGrade=(x,z)=>hopeGrade(x-hopeRoadX(-z),-z)+hopeRoadY(-z);
 
+/* V78 — Josh Page heritage guides: optional facts, independent of mission progression. */
+const hopeHistorySource='https://en.wikipedia.org/wiki/Hope,_Flintshire',hopeChurchSource='https://en.wikipedia.org/wiki/St_Cyngar%27s_Church,_Hope';
+const hopeHeritageFacts=[
+ {title:'Hope in the Domesday Book',at:[-8.0,-84],lines:['HOPE WAS RECORDED','IN THE DOMESDAY','BOOK IN 1086'],fact:'The Domesday survey recorded Hope as a small settlement in 1086, then listed within Cheshire.'},
+ {title:'Yr Hôb · the village name',at:[6.1,-58],lines:['YR HOB MEANS','ENCLOSED LAND','IN A MARSH'],fact:'The names Hope and Yr Hôb come from the Old English word hop, meaning enclosed land in a marsh.'},
+ {title:'Medieval Wales',at:[-6.4,-25],lines:['YR HOB WAS PART','OF THE MEDIEVAL','KINGDOM OF POWYS'],fact:'Yr Hôb was a medieval district within Maelor, in the historic kingdom of Powys.'},
+ {title:'The River Alyn',at:[6.3,0],lines:['THE RIVER ALYN','ONCE DIVIDED','THE OLD PARISH'],fact:'The River Alyn formerly divided the parish into Hope Medachied and Hope Owen districts.'},
+ {title:'Hope and Caergwrle',at:[-5.8,17],lines:['LIVE IN HOPE','DIE IN CAERGWRLE','A LOCAL SAYING'],fact:'The close links between the neighbouring villages inspired the traditional saying, “Live in Hope, die in Caergwrle.”'},
+ {title:'Hope Mountain',at:[-19,35],lines:['MYNYDD YR HOB','HOPE MOUNTAIN','LIES TO THE WEST'],fact:'Hope Mountain is a conspicuous landmark west of the village, known in Welsh as Mynydd yr Hôb.'},
+ {title:'Hope railway',at:[7.0,62],lines:['THE BORDERLANDS','RAILWAY LINKS HOPE','WITH WREXHAM'],fact:'Hope railway station is on the Borderlands Line between Wrexham and Bidston, with onward links towards Liverpool.'},
+ {title:'Park in the Past',at:[-11,58],lines:['A ROMAN FORT','REPLICA PROJECT','BEGAN IN 2017'],fact:'In 2017 a community project began creating a reconstructed Roman fort in a former quarry near Hope.'},
+ {title:'St Cynfarch and St Cyngar',at:[13.6,-78],lines:['DEDICATED TO TWO','CELTIC SAINTS','CYNFARCH & CYNGAR'],fact:'Hope parish church honours the Celtic saints Cynfarch and Cyngar and stands within a raised ancient church enclosure.',church:true},
+ {title:'An ancient place of worship',at:[20,-76.5],lines:['CHURCH ORIGINS','GO BACK TO THE','TWELFTH CENTURY'],fact:'The church contains masonry dating to about 1180. Celtic cross fragments suggest worship at this site may go back to the ninth or tenth century.',church:true},
+ {title:'The church tower',at:[35.8,-87.5],lines:['THE CHURCH TOWER','WAS COMPLETED','IN 1568'],fact:'The battlemented tower was built in stages from around 1500 and completed in 1568.',church:true},
+ {title:'Grade I listed church',at:[36.8,-59.5],lines:['THIS CHURCH IS','GRADE I LISTED','HISTORIC HERITAGE'],fact:'Hope parish church has Grade I listed status, recognising its exceptional architectural and historic importance.',church:true},
+ {title:'The six memorial bells',at:[29.0,-69.6],lines:['SIX BELLS HONOUR','THE FIRST WORLD','WAR · 1921'],fact:'A ring of six bells was installed in 1921 as a memorial to the First World War.',church:true,indoor:true},
+ {title:'The east window',at:[29,-56],lines:['EAST WINDOW','GLASS REASSEMBLED','IN 1730'],fact:'The east window depicts the Te Deum and incorporates old stained-glass fragments reassembled in 1730.',church:true,indoor:true}
+];
+let hopeHeritageCache=null;
+function hopeHeritageActive(){return map===bbHopeMap&&mode==='play'&&!finishResult}
+function hopeHeritageGuides(){
+ if(!hopeHeritageActive())return [];
+ if(hopeHeritageCache)return hopeHeritageCache;
+ const result=[];
+ for(const h of hopeHeritageFacts){
+  const [u,v]=h.at;
+  let point=null;
+  for(const [dx,dz] of [[0,0],[.6,0],[-.6,0],[0,1],[0,-1],[1.25,1],[-1.25,-1],[1.8,0],[-1.8,0],[0,2.1],[0,-2.1],[2.8,1],[-2.8,-1]]){
+   const z=-(v+dz),x=u+dx+hopeRoadX(-z),ground=hopeWorldGrade(x,z),y=ground+(h.indoor?.16:0);
+   if(Math.abs(x-hopeRoadX(-z))<5.3||blocked(x,z,y,.48,1.85)||result.some(p=>dist(p,{x,z})<3.1))continue;
+   point={x,y,z};break
+  }
+  if(point)result.push({...h,...point,source:h.church?hopeChurchSource:hopeHistorySource,yaw:0,walk:0,scale:1,moving:false,name:'Josh Page · History Buff'});
+ }
+ hopeHeritageCache=result;return result
+}
+function hopeDrawHeritage(){if(!player||!hopeHeritageActive())return;for(const g of hopeHeritageGuides())if(dist(player,g)<=34)bb53DrawGuide(g)}
+
+
 /* V76 — fictional simulation, friendly operators, dog, and replayable learning. */
 let hopePhase='village',hopeWave=0,hopeQuizState=null,hopeQuizToken=0,hopeTeam=[],hopeCart=null,hopeReturn=null,hopeRoadQuizDone=false,hopeRewarded=false,hopeAssistT=0;
 const hopeFight=()=>hopeSim()&&hopePhase==='fight'&&mode==='play';
@@ -6688,7 +6727,7 @@ queueMicrotask(()=>{
   const move=(x,z)=>{const from=hopeWorldGrade(a.x,a.z),to=hopeWorldGrade(x,z),y=Math.abs(a.y-from)<.24&&(a.vy||0)<=.2?to:a.y;if(!blocked(x,z,y,r,h)){a.x=x;a.z=z;a.y=y;return true}return false};for(let i=0;i<n;i++){if(!move(a.x+dx/n,a.z+dz/n)){move(a.x+dx/n,a.z);move(a.x,a.z+dz/n)}}};
  const spawn=spawnPlayer;spawnPlayer=function(...a){const p=spawn(...a);if(hopeSim())Object.assign(p,{x:0,z:19,y:0,yaw:Math.PI,pitch:0});else if(hopeOn())Object.assign(p,{x:12.3,z:73.8,y:hopeWorldGrade(12.3,73.8),yaw:Math.PI/2,pitch:0});return p};
  const priorDemo=demo;demo=function(...a){const result=priorDemo(...a);if(hopeOn()){bots=[];Object.assign(player,{x:7,z:73.8,y:hopeWorldGrade(7,73.8),yaw:Math.PI/2,pitch:0})}return result};
- const mission=initMission;initMission=function(...a){if(!hopeOn())return mission(...a);hopeQuizClear();hopePhase='village';hopeWave=0;hopeCart=null;hopeRoadQuizDone=false;hopeRewarded=false;hopeDoorProgress=0;hopeStep=0;hopeGreenUntil=0;hopeCrossWait=0;hopeTeamReset();checkpoint=0;missionPoints=hopeStops.map(p=>({...p,done:false}));bots=[];pickups=[];arenaGadgets=[];captureAssets=[];clock=0;score=rivalScore=0;};
+ const mission=initMission;initMission=function(...a){if(!hopeOn())return mission(...a);hopeQuizClear();hopePhase='village';hopeWave=0;hopeCart=null;hopeRoadQuizDone=false;hopeRewarded=false;hopeDoorProgress=0;hopeHeritageCache=null;hopeStep=0;hopeGreenUntil=0;hopeCrossWait=0;hopeTeamReset();checkpoint=0;missionPoints=hopeStops.map(p=>({...p,done:false}));bots=[];pickups=[];arenaGadgets=[];captureAssets=[];clock=0;score=rivalScore=0;};
  const updateM=updateMission;updateMission=function(dt){if(!hopeOn())return updateM(dt);matchElapsed+=dt;if(hopeSim())return hopeTrainingTick(dt);hopeDoorTick(dt);hopeTeamTick(dt);const p=missionPoints[hopeStep];if(!p)return false;
   if(hopeCrossWait>0){hopeCrossWait-=dt;if(hopeCrossWait<=0)hopeGreenUntil=matchElapsed+20}
   if([2,3,4].includes(hopeStep)&&Math.abs(player.z+hopeCrossZ)<3.0&&Math.abs(player.x)<8&&!hopeGreen()&&hopeCrossWait<=0)hopeRequestCross();
@@ -6699,7 +6738,7 @@ queueMicrotask(()=>{
  const guide=missionGuide;missionGuide=function(){if(!hopePlay())return guide();if(hopeSim())return ['hope-sim-'+hopePhase+hopeWave,hopePhase==='escort'?'ESCORT TO THE VIRTUAL ACADEMY':hopePhase==='quiz'?'KNOWLEDGE CHALLENGE':'SIMULATION WAVE '+hopeWave+'/2',hopePhase==='escort'?'The fictional antagonist refuses to learn. Take the training cart to the simulated academy.':'Disable the virtual robots. The two operators will assist you.'];const p=hopeStops[hopeStep];return p&&!finishResult?['hope-'+hopeStep,p.label,p.detail]:null};
  const sky=skyState;skyState=function(...a){return hopeSim()?{phase:.4,top:'#263c59',horizon:'#9aaeb8',fog:'#8395a5',night:0,day:1,name:'VIRTUAL TRAINING'}:hopeOn()?{phase:.83,top:'#79b6de',horizon:'#e0e7d6',fog:'#a6c3ac',night:0,day:1,name:'HOPE DAYLIGHT'}:sky(...a)};
  const render=renderWorld;renderWorld=function(c){if(!hopeOn())return render(c);ensureBattleMesh();if(contextLost(gl||soft)){requestRendererRepair('Graphics context lost');return}
-  c.farClip=gl?(bb46MobileAuto()?52:80):47;c.fogNear=gl?22:12;c.fogFar=c.farClip-2;const state=skyState(),skyOK=drawSky(c,state),fog=state.fog,tiles=cityVisibleTiles(c);worldDaylight=1;worldLightDirection=unit(V(-.46,.84,.28));const base=hopeSim()?dynamicGeometry():null,gun=hopeFight()?firstPersonStrikeGeometry():null,old=vertices;vertices=[];if(hopeSim()){bb74DrawRoofs()}else{hopeLights();if(player&&Math.abs(player.x+12)<40&&Math.abs(player.z-73.8)<36)hopeDoorMesh();hopeWarpMesh();for(let i=2;i<vertices.length;i+=6)vertices[i]=-vertices[i]}hopeDrawTeam();const mark=hopePlay()&&!finishResult&&!hopeSim()?missionPoints[hopeStep]:null;if(mark){const q=mark.y+.09;for(let i=0;i<12;i++){const a=i*Math.PI/6,b=(i+1)*Math.PI/6;roundSegment(V(mark.x+Math.sin(a)*.95,q,mark.z+Math.cos(a)*.95),V(mark.x+Math.sin(b)*.95,q,mark.z+Math.cos(b)*.95),.045,.045,'#e8cf72',4)}}const dy=new Float32Array((base?.length||0)+vertices.length);if(base)dy.set(base);dy.set(vertices,base?.length||0);vertices=old;
+  c.farClip=gl?(bb46MobileAuto()?52:80):47;c.fogNear=gl?22:12;c.fogFar=c.farClip-2;const state=skyState(),skyOK=drawSky(c,state),fog=state.fog,tiles=cityVisibleTiles(c);worldDaylight=1;worldLightDirection=unit(V(-.46,.84,.28));const base=hopeSim()?dynamicGeometry():null,gun=hopeFight()?firstPersonStrikeGeometry():null,old=vertices;vertices=[];if(hopeSim()){bb74DrawRoofs()}else{hopeLights();if(player&&Math.abs(player.x+12)<40&&Math.abs(player.z-73.8)<36)hopeDoorMesh();hopeWarpMesh();for(let i=2;i<vertices.length;i+=6)vertices[i]=-vertices[i];hopeDrawHeritage()}hopeDrawTeam();const mark=hopePlay()&&!finishResult&&!hopeSim()?missionPoints[hopeStep]:null;if(mark){const q=mark.y+.09;for(let i=0;i<12;i++){const a=i*Math.PI/6,b=(i+1)*Math.PI/6;roundSegment(V(mark.x+Math.sin(a)*.95,q,mark.z+Math.cos(a)*.95),V(mark.x+Math.sin(b)*.95,q,mark.z+Math.cos(b)*.95),.045,.045,'#e8cf72',4)}}const dy=new Float32Array((base?.length||0)+vertices.length);if(base)dy.set(base);dy.set(vertices,base?.length||0);vertices=old;
   if(gl){if(skyOK)gl.clearColor(0,0,0,0);else gl.clearColor(...rgb(state.top),1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);glDraw(staticMesh,bufStatic,c,fog,true,true,tiles);glDraw(dy,bufDynamic,c,fog,true);if(gun){gl.clear(gl.DEPTH_BUFFER_BIT);glDraw(gun,bufDynamic,gameCameraScale(makeCamera(V(0,0,0),0,0,false)),fog,false)}}else if(soft){if(skyOK)soft.clearRect(0,0,W,H);else{soft.fillStyle=state.top;soft.fillRect(0,0,W,H)}softDraw([...tiles.map(t=>staticMesh.subarray(t.start,t.start+t.count)),dy],c,fog,true);if(gun)softDraw([gun],gameCameraScale(makeCamera(V(0,0,0),0,0,false)),fog,false)}};
  const take=shoot;shoot=function(...a){if(!hopeOn()||hopeFight())return take(...a)};
  const grenade=throwGrenade;throwGrenade=function(...a){if(!hopeOn()||hopeFight())return grenade(...a)};
@@ -6720,7 +6759,7 @@ queueMicrotask(()=>{
  const startPrior=start;start=function(...a){if(!hopeOn())return startPrior(...a);const previousVehicle=vehicleOn;vehicleOn='';const result=startPrior(...a);if(!hopePlay()){vehicleOn=previousVehicle;return result}loanVehicle=previousVehicle;if(hopePlay()){bots=[];academySquad=[];shots=[];arenaGadgets=[];pickups=[];captureAssets=[];document.documentElement.classList.add('bbhope-play');announce('HOPE · COMMUNITY RESCUE · START AT THE CHURCH');refreshMissionGuide();updateHUD()}return result};
  const hud=updateHUD;updateHUD=function(...a){const result=hud(...a);if(hopePlay()){$('roundLabel').textContent=hopeSim()?'VIRTUAL ROBOT ACADEMY':'HOPE · COMMUNITY RESCUE';$('objective').textContent=hopeSim()?(hopePhase==='escort'?'ESCORT TO VIRTUAL ACADEMY':hopePhase==='quiz'?'KNOWLEDGE CHALLENGE':'WAVE '+hopeWave+'/2 · '+bots.filter(b=>b.hp>0).length+' ROBOTS LEFT'):hopeStep+'/'+hopeStops.length+' · '+(hopeStops[hopeStep]?.label||'COMPLETE');$('clock').textContent=Math.floor(matchElapsed/60)+':'+String(Math.floor(matchElapsed)%60).padStart(2,'0');$('rivalLabel').textContent='CHECKPOINTS';$('rivalScore').textContent=hopeStep;$('shopOpen').disabled=true;$('pauseShop').disabled=true}return result};
  const nav=objectiveNavHUD;objectiveNavHUD=function(...a){const r=nav(...a);if(hopePlay()&&!finishResult&&hopeSim())$('objectiveNavName').textContent=hopePhase==='escort'?'VIRTUAL ACADEMY':'ROBOT SIMULATOR';else if(hopePlay()&&!finishResult&&hopeStops[hopeStep])$('objectiveNavName').textContent=[2,3,4].includes(hopeStep)&&!hopeGreen()?'WAIT FOR GREEN':hopeStops[hopeStep].label;return r};
- const lobbyPrior=lobby;lobby=function(...a){if(hopeSim()){hopeQuizClear();paused=false;hopeCart=null;hopePhase='village';map=bbHopeMap;menuMeshPending=true;bots=[]}const r=lobbyPrior(...a);if(mode!=='play'){hopeQuizClear();document.documentElement.classList.remove('bbhope-play','bbhope-combat')}return r};
+ const lobbyPrior=lobby;lobby=function(...a){if(hopeOn())bb53FactReadout.hidden=true;if(hopeSim()){hopeQuizClear();paused=false;hopeCart=null;hopePhase='village';map=bbHopeMap;menuMeshPending=true;bots=[]}const r=lobbyPrior(...a);if(mode!=='play'){hopeQuizClear();document.documentElement.classList.remove('bbhope-play','bbhope-combat')}return r};
  const victory=settleVictory;settleVictory=function(...a){const r=victory(...a);if(hopeOn())r.match='Hope · Village Trail';return r};
  const css=document.createElement('style');css.textContent='.bbhope-play:not(.bbhope-combat) #fire,.bbhope-play:not(.bbhope-combat) #reloadBtn,.bbhope-play:not(.bbhope-combat) #swap,.bbhope-play:not(.bbhope-combat) #rocketQuick,.bbhope-play:not(.bbhope-combat) .hud-ammo,.bbhope-play #shopOpen,.bbhope-play #grenadeBtn,.bbhope-play #rocketBtn{display:none!important}';document.head.append(css);
  const choose=()=>{selectMatch('parkour');map=bbHopeMap;lastBattleMap=map;buildMap();demo();syncMapChoices();lobbyFoldLabels()};
