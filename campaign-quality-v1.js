@@ -4819,7 +4819,7 @@ function bbMayorEscortNav(m){
 const bbMayorUpdatePrior=updateMission;
 updateMission=function(dt){
  const ret=bbMayorUpdatePrior(dt),r=bbGresRun;if(!bbGresActive()||!r||finishResult||r.tour||r.tourDone||paused||r.praying||r.roaming||r.roamPrompt)return ret;
- if(!r.mayor&&(dist(player,bbMayorClub)<35||r.restored&&r.collected&&!bots.some(b=>b.gresKind==='church'&&b.hp>0)))bbMayorStart(r);
+ if(!r.mayor&&r.restored&&r.collected&&!bots.some(b=>b.gresKind==='church'&&b.hp>0))bbMayorStart(r);
  if(r.mayor&&!r.mayor.delivered)bbMayorTick(r,dt);
  return ret
 };
@@ -7104,5 +7104,96 @@ start=function(...a){const was=mode,ret=bb64Start(...a);if(was!=='play'&&mode===
 const bb64Insertion=beginInsertion;beginInsertion=function(...a){const result=bb64Insertion(...a);if(map===JUNGLE_MAP&&insertionActive()&&Math.random()<.5){const origin={x:48,z:92};finishInsertion();bb64Deployment(true,origin)}return result};
 const bb64Chute=tickPlayerChute;tickPlayerChute=function(dt){const q=playerChute;if(!q?.bb64Zip)return bb64Chute(dt);q.t+=dt;const u=clamp(q.t/q.duration,0,1);Object.assign(player,{x:q.origin.x+(q.goal.x-q.origin.x)*u,z:q.origin.z+(q.goal.z-q.origin.z)*u,y:q.origin.y+(q.goal.y-q.origin.y)*u,vy:0});if(u>=1){bb44RestoreFoot(q.goal,'',4);announce('ZIPLINE LANDING COMPLETE · ON FOOT')}return true};
 const bb64Geo=dynamicGeometry;dynamicGeometry=function(...a){const base=bb64Geo(...a),q=playerChute;if(!q?.bb64Zip)return base;const old=vertices;vertices=[];try{roundSegment(V(q.origin.x,q.origin.y+3,q.origin.z),V(q.goal.x,q.goal.y+1.4,q.goal.z),.035,.035,'#b7c3bf',6);const out=new Float32Array(base.length+vertices.length);out.set(base);out.set(vertices,base.length);return out}finally{vertices=old}};
+
+
+/* V66 — stable Gresford entrance guidance and shared campaign-stage notices. */
+const bb66Style=document.createElement('style');
+bb66Style.textContent=`
+@media(min-width:768px) and (min-height:481px) and (pointer:fine){
+ html:not(.mobile-fps-layout) #hud.single-wayfinder #objectiveNavArrow{width:80.5px!important;height:80.5px!important;min-width:80.5px!important;min-height:80.5px!important}
+ html:not(.mobile-fps-layout) #hud.single-wayfinder #objectiveNavName{font-size:28.75px!important}
+ html:not(.mobile-fps-layout) #hud.single-wayfinder #objectiveNav.nav-boost #objectiveNavArrow{width:98.9px!important;height:98.9px!important;min-width:98.9px!important;min-height:98.9px!important}
+ html:not(.mobile-fps-layout) #hud.single-wayfinder #objectiveNav.nav-boost #objectiveNavName{font-size:34.5px!important}
+ html:not(.mobile-fps-layout) #hud.single-wayfinder #objectiveNav:not([hidden]){min-height:101px!important}
+}
+`;document.head.append(bb66Style);
+function bb66Entrance(r,p){
+ const g=bbGresYard;
+ // Keep one gate selected until the player has passed its railing. No nearest-gate oscillation.
+ if(!r.bb66Gate)r.bb66Gate=p.z>=g.F-2||p.x<g.R-2?'front':'side';
+ const goal=r.bb66Gate==='front'?{x:g.front,z:g.F-1.55,y:0}:{x:g.R-1.55,z:g.side,y:0};
+ const name=r.bb66Gate==='front'?'CHURCHYARD FRONT GATE':'CHURCHYARD SIDE GATE';
+ let q=r.bb66Route;
+ // Calculate the route only when needed, never on every rendered frame.
+ const recheck=q&&matchElapsed>=q.nextCheck;
+ const obstructed=recheck&&!bbJoshClearPath(p,q.points[q.i]||goal,.38);
+ if(!q||q.gate!==r.bb66Gate||(recheck&&(dist(p,q.from)>12||obstructed))){
+  let points=[];
+  if(!bbJoshClearPath(p,goal,.38)){try{points=cachedPathfind(p,goal,{r:.38,h:1.82})||[]}catch{}}
+  q=r.bb66Route={gate:r.bb66Gate,from:{x:p.x,z:p.z},nextCheck:matchElapsed+2,points:points.map(a=>({x:a.x,z:a.z,y:0})),i:0};
+ }
+ if(recheck)q.nextCheck=matchElapsed+2;
+ while(q.i<q.points.length&&dist(p,q.points[q.i])<1.35)q.i++;
+ // The last segment must guide through the actual opening, not stop at the outside edge.
+ if(q.i>=q.points.length)return{p:goal,name};
+ return{p:q.points[q.i],name};
+}
+const bb66ObjectivePrior=objectiveTarget;
+objectiveTarget=function(...a){
+ if(!bbGresActive()||!bbGresRun||!player||finishResult)return bb66ObjectivePrior(...a);
+ const r=bbGresRun;
+ if(r.tour||r.roaming||r.roamPrompt||r.mayor)return bb66ObjectivePrior(...a);
+ if(!r.restored&&!r.praying){
+  const g=bbGresYard,inside=player.x>g.L+.65&&player.x<g.R-.65&&player.z>g.B+.65&&player.z<g.F-.65;
+  if(!inside)return bb66Entrance(r,player);
+  r.bb66Gate=null;r.bb66Route=null;
+  // Start with the yew, even if the church door happens to be closer.
+  return{p:bbGresTree,name:'PROTECT THE ANCIENT YEW'};
+ }
+ return bb66ObjectivePrior(...a)
+};
+function bb66Stage(r){
+ if(r.mayor?.delivered)return ['complete','MAYOR SAFE AT THE ALTAR','Mission complete. Josh can offer the optional church history tour.'];
+ if(r.mayor?.released)return ['escort','MAYOR RESCUED','Escort the mayor to the church bells beside the altar.'];
+ if(r.mayor)return r.mayor.guards.some(b=>b.hp>0)?['mayor','NEXT OBJECTIVE · RESCUE THE MAYOR','Follow This Way to the cricket club changing rooms. Defeat the guards.']:['untie','GUARDS CLEARED','Approach the mayor and untie him.'];
+ if(!r.restored)return ['yew','FIRST OBJECTIVE · PROTECT THE YEW','Follow This Way through the churchyard gate and stop the loggers.'];
+ const guards=bots.some(b=>b.gresKind==='church'&&b.hp>0);
+ if(!r.collected)return guards?['bells','YEW RESTORED · RECOVER THE BELLS','Enter the church, defeat the bosses and recover the bells.']:['bells-clear','CHURCH GUARDS CLEARED','Recover the bells beside the altar.'];
+ if(guards)return ['bosses','BELLS RECOVERED','Defeat the remaining church bosses.'];
+ return ['cricket','CHURCH SECURED','Next objective: rescue the mayor at the cricket club.'];
+}
+const bb66UpdatePrior=updateMission;
+updateMission=function(dt){
+ const out=bb66UpdatePrior(dt),r=bbGresRun;
+ if(!bbGresActive()||!r||r.tour||r.roaming||r.roamPrompt||finishResult||paused||r.praying||!modal.hidden)return out;
+ const [key,title,detail]=bb66Stage(r);if(r.bb66Stage!==key){r.bb66Stage=key;showOrderNotice(title,detail)}
+ return out;
+};
+
+
+/* V66 — complete first-person parachute/zipline body rig. */
+const bb66FP=firstPersonGeometry;
+firstPersonGeometry=function(...a){
+ if(!playerChute||mode!=='play')return bb66FP(...a);
+ const old=vertices;vertices=[];
+ try{
+  const sleeve=uniformColor(),skin=accountLayer?.appearance()?.skinColor||'#c89a76',strap='#424b45',edge='#76826e';
+  // Connected shoulders and chest sit at the bottom of the view, not suspended hand blocks.
+  box(0,-.98,.80,.91,.42,.48,sleeve);box(0,-.86,1.025,.75,.29,.11,'#485a4d');
+  box(0,-.83,1.09,.68,.075,.045,strap);box(0,-.79,1.12,.18,.14,.055,'#7e8c84');
+  for(const k of [-1,1]){
+   const shoulder=V(k*.37,-.70,.76),elbow=V(k*.54,-.52,.91),wrist=V(k*.45,-.28,1.06);
+   roundSegment(shoulder,elbow,.16,.135,sleeve,8);
+   roundSegment(elbow,wrist,.135,.097,sleeve,8);
+   roundSegment(V(k*.47,-.35,1.00),wrist,.106,.09,skin,8);
+   box(k*.44,-.31,1.05,.19,.23,.24,skin);
+   box(k*.44,-.19,1.16,.18,.085,.09,'#aa805e');
+   box(k*.47,-.16,.91,.039,.82,.045,'#b7b091',k*.21);
+   box(k*.29,-.94,1.07,.115,.39,.07,strap,k*.13);
+   box(k*.29,-.72,1.12,.13,.08,.06,edge);
+  }
+  return new Float32Array(vertices)
+ }finally{vertices=old}
+};
 
 })();
