@@ -5478,7 +5478,7 @@ function bb52ClearPlots(){
 function bb52Init(j){
  bb52ClearPlots();j.parts=[];j.courseBook=bb52ChooseCourse();j.key=bb47Exact(JUNGLE_SUPPLY,'RECOVER FACTORY ACCESS KEY');
  const f=j.factory={x:86,z:-155,y:0,label:'WEAPONS FACTORY · ACADEMY TERMINAL'},h=j.fortress={x:86,z:-248,y:0};
- j.pad=bb47Point(h.x,h.z+32,'ULTIMATE LAUNCHER · FIRING PLATFORM');j.core={x:h.x,y:5.2,z:h.z+13.2};j.integrity=3;j.pulse=null;j.delay=0; 
+ j.pad=bb47Point(h.x,h.z+32,'MORFIA MEGA HQ · ONE HIT');j.core={x:h.x,y:5.2,z:h.z+13.2};j.integrity=1;j.pulse=null;j.delay=0;j.bb54Crater=[];j.bb54Bursts=[];j.bb54Final=null; 
  const P=(g,x,y,z,w,hh,d,col,solid=false)=>bb52Part(j,g,x,y,z,w,hh,d,col,solid),F=(x,y,z,w,hh,d,col,solid=false)=>P('factory',f.x+x,y,f.z+z,w,hh,d,col,solid),H=(x,y,z,w,hh,d,col,solid=false)=>P('hq',h.x+x,y,h.z+z,w,hh,d,col,solid);
  // Factory: corrugated industrial hall, open doorway, control screens, perimeter rails and roof vents.
  F(0,.01,0,18,.12,15,'#94958a');F(0,0,-6.8,16,5.1,.42,'#626e70',true);
@@ -5517,33 +5517,34 @@ function bb52Init(j){
 }
 function bb52Target(j){
  if(j.step===1){const a=j.guards.find(q=>q.hp>0);if(a&&dist(player,j.factory)<30)return{p:a,name:'CLEAR FACTORY GUARDS'};if(dist(player,j.factory)<22&&player.z>j.factory.z+6.6)return{p:{x:j.factory.x,z:j.factory.z+7.5,y:0},name:'ENTER WEAPONS FACTORY'}}
- if(j.step===2&&dist(player,j.pad)<8)return{p:j.core,name:'AIM AT THE GLOWING CORE · '+j.integrity+' SHIELDS'};
+ if(j.step===2)return{p:j.core,name:'MEGA HQ · HIT ANY PART'};if(j.step===3)return{p:j.core,name:'MEGA HQ DESTROYED'};
  return null
 }
 function bb52Tick(j,dt){
  if(j.step===0&&bb47Reach(j.key)){bb47Collect(j,j.key);j.step=1;bb47Set(j,j.factory,'ACCESS KEY COLLECTED · SECURE WEAPONS FACTORY')}
  if(j.step===1&&bb47Reach(j.factory)&&j.guards.every(a=>a.hp<=0)&&modal.hidden){
-  const b=j.courseBook;bb47Course(j,b.title.toUpperCase(),b.lessons,b.bb52Bank,()=>{const fresh=bb52CourseAward(b);bb47Collect(j,j.factory);j.step=2;bb47Set(j,j.pad,(fresh?'NEW ACADEMY BADGE · +20 SCHOLAR POINTS · ':'COURSE REVIEW COMPLETE · ')+'ULTIMATE LAUNCHER UNLOCKED · REACH THE FIRING PLATFORM')});return true
+  const b=j.courseBook;bb47Course(j,b.title.toUpperCase(),b.lessons,b.bb52Bank,()=>{const fresh=bb52CourseAward(b);bb47Collect(j,j.factory);j.step=2;bb47Set(j,j.pad,(fresh?'NEW ACADEMY BADGE · +20 SCHOLAR POINTS · ':'COURSE REVIEW COMPLETE · ')+'ULTIMATE MEGA LAUNCHER UNLOCKED · FIRE ANYWHERE · ONE HIT DESTROYS THE HQ')});return true
  }
- if(j.step===2&&j.pulse){const q=j.pulse;q.t+=dt;if(q.t>=.8){j.pulse=null;j.integrity--;visualBlast(j.core,3.0,true,'academy_bazooka');announce(j.integrity?'FORTRESS SHIELD DOWN · '+j.integrity+' REMAINING':'MORFIA FORTRESS DESTROYED');if(!j.integrity){j.step=3;j.delay=2.8;for(const p of j.parts)if(p.group==='hq'&&p.collider){const a=arenas[JUNGLE_MAP].blocks,i=a.indexOf(p.collider);if(i>=0)a.splice(i,1);const k=bb47Blocks.indexOf(p.collider);if(k>=0)bb47Blocks.splice(k,1)}navCache.clear();for(const x of [-16,0,16])visualBlast({x:j.fortress.x+x,y:5,z:j.fortress.z},3.5,true,'academy_bazooka')}}}
- if(j.step===3){j.delay-=dt;if(j.delay<=0){bb47Collect(j,j.pad);finishMission(true,'IRON HORIZON COMPLETE · MORFIA MEGA HQ DESTROYED');return true}}
+ if(j.step===2&&j.pulse){const q=j.pulse;q.t+=dt;if(q.t>=q.flight){j.pulse=null;if(q.hq)bb54StartFinale(j,q.point);else bb54Impact(j,q.point,q.hit)}}
+ if(j.step===3&&j.bb54Final){const f=j.bb54Final;f.t+=dt;while(f.next<f.events.length&&f.t>=f.events[f.next].at){const e=f.events[f.next++];bb54FinalEvent(j,e)}
+  if(f.t>=7.0){bb47Collect(j,j.pad);finishMission(true,'IRON HORIZON COMPLETE · MORFIA MEGA HQ DESTROYED');return true}}
+ if(j.bb54Bursts)j.bb54Bursts=j.bb54Bursts.filter(b=>matchElapsed-b.born<3.6);
  return false
 }
-function bb52FireReady(){return bb47Active()&&jobRun.kind==='bbultimate'&&jobRun.step===2&&dist(player,jobRun.pad)<8&&!vehicleOn&&!hqRide&&!capturedAirborne()}
+function bb52FireReady(){return bb47Active()&&jobRun.kind==='bbultimate'&&jobRun.step===2&&!vehicleOn&&!hqRide&&!capturedAirborne()}
 const bb52Shoot=shoot;shoot=function(...a){
- if(!bb52FireReady())return bb52Shoot(...a);const j=jobRun;if(paused||finishResult||insertionActive()||j.pulse||(j.fireAt||0)>matchElapsed)return false;
- const o=eye(),d=look(player.yaw,player.pitch),p=j.core,hit=rayBox(o,d,V(p.x-3.3,p.y-2.1,p.z-.6),V(p.x+3.3,p.y+2.1,p.z+.6),70);
- if(!Number.isFinite(hit)){if((j.warnAt||0)<matchElapsed){j.warnAt=matchElapsed+1;announce('AIM AT THE GLOWING FORTRESS CORE');}return false}
- j.fireAt=matchElapsed+1.4;j.pulse={from:{...o},t:0};gunSound(item(guns,'academy_bazooka'));kick=Math.max(kick,.25);shake=Math.max(shake,.12);return true
+ if(!bb52FireReady())return bb52Shoot(...a);const j=jobRun;if(paused||finishResult||insertionActive()||rendererBlocked||playerPitRescue||playerChute||player.rollT>0||j.pulse||(j.fireAt||0)>matchElapsed)return false;
+ const o=eye(),d=look(player.yaw,player.pitch),aim=bb54Aim(j,o,d);
+ j.fireAt=matchElapsed+.95;j.pulse={from:{...o},point:aim.point,hit:aim.hit,hq:aim.hq,t:0,flight:clamp(aim.distance/155,.14,1.8)};gunSound(item(guns,'academy_bazooka'));kick=Math.max(kick,.25);shake=Math.max(shake,.12);return true
 };
 const bb52RocketFire=fireAttachedRocket;fireAttachedRocket=function(...a){return bb52FireReady()?shoot(false):bb52RocketFire(...a)};
 const bb52First=firstPersonGeometry;firstPersonGeometry=function(...a){if(!bb52FireReady())return bb52First(...a);vertices=[];box(.32,-.53,.81,.38,.35,.90,'#3a545d');box(.32,-.43,1.19,.43,.43,.58,'#283e48');box(.32,-.43,1.49,.46,.39,.13,'#6d8d91');box(.32,-.33,1.36,.27,.15,.25,'#69dfd5');box(.32,-.22,.91,.24,.12,.26,'#a6b9b3');box(.52,-.65,.72,.20,.25,.35,'#b98e71');return new Float32Array(vertices)};
 function bb52Geometry(j){
- for(const p of j.parts){if(p.hidden||p.group==='hq'&&j.integrity===0)continue;const center=p.group==='factory'?j.factory:p.group==='hq'?j.fortress:j.pad;if(dist(player,center)>115)continue;box(p.x,p.y,p.z,p.w,p.h,p.d,p.col)}
+ for(const p of j.parts){if(p.hidden||p.bb54Ruined||p.group==='hq'&&j.integrity===0)continue;const center=p.group==='factory'?j.factory:p.group==='hq'?j.fortress:j.pad;const distance=dist(player,center);if(distance>(p.group==='hq'?300:115)||p.group==='hq'&&distance>115&&!p.collider)continue;box(p.x,p.y,p.z,p.w,p.h,p.d,p.col)}
  if(dist(player,j.factory)<45)bbGriffinSign(j.factory.x,3.10,j.factory.z+7.20,'WEAPONS FACTORY',1);
- if(dist(player,j.fortress)<85&&j.integrity>0)bbGriffinSign(j.fortress.x,9.0,j.fortress.z+13.04,'MORFIA MEGA HQ',1);
- if(dist(player,j.fortress)<115){const p=j.core;if(j.integrity>0){box(p.x,p.y-1.6,p.z,5.7,3.2,.27,j.step<2?'#667d82':'#43d8cc');for(let n=-1;n<=1;n++)box(p.x+n*1.63,p.y+.10,p.z+.17,1.3,1.3,.12,n+2<=j.integrity?'#ffcf68':'#36535c');}else for(let i=0;i<15;i++){const dx=(i%5-2)*7,dz=(Math.floor(i/5)-1)*6;box(j.fortress.x+dx,0,j.fortress.z+dz,5.5,.4+(i%3)*.65,4.6,['#404e53','#5d6764','#777c74'][i%3])}}
- if(j.pulse){const f=j.pulse.from,t=Math.min(1,j.pulse.t/.8),p=j.core,x=f.x+(p.x-f.x)*t,y=f.y+(p.y-f.y)*t,z=f.z+(p.z-f.z)*t;box(x,y,z,.42,.42,.42,'#e8fff3');box(x,y,z+.45,.22,.22,.75,'#5bdfd5')}
+ if(dist(player,j.fortress)<85&&j.integrity>0&&!j.bb54Final)bbGriffinSign(j.fortress.x,9.0,j.fortress.z+13.04,'MORFIA MEGA HQ',1);
+ if(dist(player,j.fortress)<115){const p=j.core;if(j.integrity>0&&!j.bb54Final){box(p.x,p.y-1.6,p.z,5.7,3.2,.27,j.step<2?'#667d82':'#43d8cc');for(let n=-1;n<=1;n++)box(p.x+n*1.63,p.y+.10,p.z+.17,1.3,1.3,.12,n+2<=j.integrity?'#ffcf68':'#36535c');}else if(j.integrity===0)for(let i=0;i<15;i++){const dx=(i%5-2)*7,dz=(Math.floor(i/5)-1)*6;box(j.fortress.x+dx,0,j.fortress.z+dz,5.5,.4+(i%3)*.65,4.6,['#404e53','#5d6764','#777c74'][i%3])}}
+ if(j.pulse){const q=j.pulse,f=q.from,t=Math.min(1,q.t/q.flight),p=q.point,delta=sub(p,f),d=unit(delta),tip=add(f,mul(delta,t));roundSegment(sub(tip,mul(d,.70)),tip,.20,.25,'#e8fff3',6);roundSegment(sub(tip,mul(d,2.1)),sub(tip,mul(d,.65)),.05,.17,'#5bdfd5',5);box(tip.x,tip.y-.15,tip.z,.31,.31,.31,'#fff6b8')} bb54CraterGeometry(j);
 }
 
 
@@ -5828,6 +5829,120 @@ const bb53WildHit=hitWildlife;hitWildlife=function(a,...rest){
  if(!a?.bb53Elder)return bb53WildHit(a,...rest);if(a.down)return;
  const i=Math.floor(Math.random()*4),side=i<2,angle=(i%2?-1:1)*Math.PI/2,dir=a.yaw+(side?(i%2?-Math.PI/2:Math.PI/2):(i%2?Math.PI:0));
  a.down={x:a.x,z:a.z,t:0,side,angle,dir};a.moving=false;a.goal=null;a.walk=0;announce('CIVILIAN DOWN · NO SCORE AWARDED')
+};
+
+
+/* V54 — fictional mega launcher: free aim, instant structure destruction, cinematic impacts. */
+function bb54Aim(j,o,d){
+ const max=Math.hypot(LIMIT*2,LIMIT-worldMinZ())+30;
+ const hit=raycast(o,d,max,bots,true),h=j.fortress;
+ // Include every visible roof, wall, tower, and decorative block, even if not a collider.
+ let nearest=Infinity;
+ for(const p of j.parts){if(p.group!=='hq'||p.hidden||p.bb54Ruined)continue;
+  const q=rayBox(o,d,V(p.x-p.w/2-.16,p.y-.16,p.z-p.d/2-.16),V(p.x+p.w/2+.16,p.y+p.h+.16,p.z+p.d/2+.16),max);
+  if(q<nearest)nearest=q
+ }
+ if(Number.isFinite(nearest)&&nearest<=hit.distance+.8){
+  return{point:add(o,mul(d,nearest)),distance:nearest,hq:true,hit:null}
+ }
+ // No aim rejection: open terrain, objects and the arena boundary all accept a shot.
+ const point={...hit.point};point.x=clamp(point.x,-LIMIT+.10,LIMIT-.10);point.z=clamp(point.z,worldMinZ()+.10,LIMIT-.10);
+ if(hit.zone==='air'||point.y>40){const ground=bb54Ground(point.x,point.z);point.y=ground+.22}
+ return{point,distance:Math.max(.5,len(sub(point,o))),hq:false,hit}
+}
+function bb54Ground(x,z){return realCanyon()&&canyonInsideXZ({x,z})?-CANYON.depth:jungleGrade(x,z)}
+function bb54RemoveHq(j,section){
+ const all=arenas[JUNGLE_MAP].blocks;
+ for(const p of j.parts){if(p.group!=='hq'||p.bb54Ruined||!section(p))continue;p.bb54Ruined=true;
+  if(p.collider){const i=all.indexOf(p.collider);if(i>=0)all.splice(i,1);const k=bb47Blocks.indexOf(p.collider);if(k>=0)bb47Blocks.splice(k,1)}
+ }
+ navCache.clear();
+}
+function bb54FellTrees(p,r){
+ let count=0;for(const t of jungleTrees){
+  if(t.felled||Math.hypot(t.x-p.x,t.z-p.z)>r+(t.w||0)*.5)continue;
+  const riders=treePlatformActors(t),dx=t.x-p.x,dz=t.z-p.z;
+  t.fallPivot=.62;t.fallYaw=Math.abs(dx)+Math.abs(dz)>.1?Math.atan2(dx,dz):t.side*Math.PI/2;
+  t.hits=Math.max(21,t.hits||0);t.felled=true;t.fallT=0;t.bent=true;t.branchGone=true;
+  if(junglePerches[t.index])junglePerches[t.index].broken=true;treesDestroyed++;count++;treeReplaceColliders(t);
+  bulletMarks=bulletMarks.filter(m=>m.tree!==t.index);for(const a of riders)treePlatformFallStart(a,t);
+ }
+ if(count){navCache.clear();buildMap();ensurePlayerTreeClear()}return count
+}
+function bb54Burst(j,p,r){
+ const loc={zone:'area',point:{...p},normal:null};
+ visualBlast(p,r,true,'academy_bazooka',false,loc);
+ j.bb54Bursts.push({p:{...p},r,born:matchElapsed,seed:Math.random()*800});
+ if(dist(player,p)<95)shake=Math.max(shake,.65*(1-dist(player,p)/110));
+}
+function bb54Crater(j,p,r=10){
+ const q={x:p.x,z:p.z,r,born:matchElapsed,seed:Math.random()*6.28};
+ j.bb54Crater.push(q);if(j.bb54Crater.length>100)j.bb54Crater.shift();return q
+}
+function bb54Impact(j,p,hit){
+ bb54Crater(j,p,10);bb54Burst(j,p,10);const count=bb54FellTrees(p,10);
+ // A direct hit on ordinary destructible terrain still uses the normal game interaction.
+ if(hit?.wallBlock&&wallKey(hit.wallBlock)&&hit.wallBlock[6]!=='tree'&&hit.wallBlock[6]!=='branch')breachPiece(hit.wallBlock,p);
+ for(const a of [...bots,...heliPilots.filter(a=>!a.landed)]){if(a.hp<=0||a.ally||a.escort||dist(a,p)>10||Math.abs(a.y+1-p.y)>11)continue;hitBot(a,Math.max(150,a.hp*1.3),false,false,'academy_bazooka',false,{zone:'area',point:V(a.x,a.y+1,a.z),normal:null})}
+ hqVehiclesBlast(p,10,250,hit?.vehicle,'academy_bazooka');
+ announce('MEGA IMPACT · 20 m CRATER'+(count?' · '+count+' TREES DOWN':''));
+}
+function bb54StartFinale(j,p){
+ const h=j.fortress;j.step=3;j.bb54Final={t:0,next:0,events:[
+  {at:.18,x:-12,y:6,z:8,r:6.4,section:'left'},
+  {at:.78,x:13,y:7,z:6,r:6.4,section:'right'},
+  {at:1.55,x:-18,y:15,z:-2,r:7.3,section:'left'},
+  {at:2.26,x:18,y:16,z:-3,r:7.3,section:'right'},
+  {at:3.05,x:0,y:8,z:0,r:9.6,section:'center'},
+  {at:4.08,x:0,y:3,z:0,r:14.5,section:'all'}
+ ]};
+ bb54Burst(j,p,8.0);bb54Crater(j,p,10);announce('DIRECT HIT · MORFIA HQ COLLAPSING');
+}
+function bb54FinalEvent(j,e){
+ const h=j.fortress,p=V(h.x+e.x,e.y,h.z+e.z);bb54Burst(j,p,e.r);
+ if(e.at===1.55)bb54RemoveHq(j,q=>q.x<h.x-14&&q.y>1.0);
+ if(e.at===2.26)bb54RemoveHq(j,q=>q.x>h.x+14&&q.y>1.0);
+ if(e.section==='center')bb54RemoveHq(j,q=>q.y>1.05);
+ if(e.section==='all'){bb54RemoveHq(j,()=>true);j.integrity=0;bb54Crater(j,{x:h.x,z:h.z},10);bb54FellTrees(h,12);announce('MORFIA MEGA HQ DESTROYED')}
+}
+function bb54CraterGeometry(j){
+ if(!j.bb54Crater?.length)return;
+ const n=lite()?20:32;
+ for(const c of j.bb54Crater){if(dist(player,c)>150)continue;
+  const point=(i,r,lift)=>{const a=i*Math.PI*2/n,rough=1+.025*Math.sin(i*2.15+c.seed)+.025*Math.cos(i*3.1-c.seed),x=clamp(c.x+Math.cos(a)*r*rough,-LIMIT+.02,LIMIT-.02),z=clamp(c.z+Math.sin(a)*r*rough,worldMinZ()+.02,LIMIT-.02);return V(x,bb54Ground(x,z)+lift,z)};
+  const mid=V(c.x,bb54Ground(c.x,c.z)+.09,c.z);
+  for(let i=0;i<n;i++){
+   const a=point(i,c.r*.48,.092),b=point(i+1,c.r*.48,.092),d=point(i,c.r*.83,.095),e=point(i+1,c.r*.83,.095),f=point(i,c.r,.105),g=point(i+1,c.r,.105);
+   triangle(mid,b,a,rgb(['#171719','#1c1c1c','#20201d'][i%3]));
+   raceQuad(a,b,e,d,['#232322','#292722','#242320'][i%3]);raceQuad(d,e,g,f,['#433629','#372e27','#302c27'][i%3]);
+  }
+  for(let k=0;k<(lite()?7:15);k++){const a=k*2.399+c.seed,r=c.r*(.14+.66*((k*17%19)/19)),x=c.x+Math.cos(a)*r,z=c.z+Math.sin(a)*r;if(Math.abs(x)>LIMIT-.2||z<worldMinZ()+.2||z>LIMIT-.2)continue;
+   box(x,bb54Ground(x,z)+.12,z,.15+(k%3)*.10,.06,.22+(k%4)*.07,k%4===0?'#a14624':'#131516',a)
+  }
+ }
+}
+function bb54Glow(x,y,r,stops){
+ if(r<1||x<-r||y<-r||x>W+r||y>H+r)return;
+ const g=fx.createRadialGradient(x,y,0,x,y,r);for(const [at,col] of stops)g.addColorStop(at,col);fx.fillStyle=g;fx.fillRect(x-r,y-r,r*2,r*2)
+}
+const bb54DrawExplosions=drawExplosions;drawExplosions=function(c){
+ const result=bb54DrawExplosions(c);if(!bb47Active()||jobRun.kind!=='bbultimate'||!player)return result;const j=jobRun;
+ fx.save();
+ // Rising rolling, soft-edged black smoke, capped by view distance and quality.
+ const marks=(j.bb54Crater||[]).filter(q=>dist(player,q)<160).sort((a,b)=>dist(player,a)-dist(player,b)).slice(0,lite()?4:9);
+ for(const q of marks){const age=Math.max(0,matchElapsed-q.born),base=bb54Ground(q.x,q.z),n=lite()?5:10;if(age<.45||!lineClear(eye(),V(q.x,base+7,q.z)))continue;
+  for(let i=n-1;i>=0;i--){const t=(age+i*1.22)%12,phase=q.seed+i*2.31,x=q.x+Math.sin(phase+t*.43)*(1.3+t*.19)+t*.16,z=q.z+Math.cos(phase+t*.39)*(1.2+t*.14),p=project(V(x,base+.5+t*.94,z),c);
+   if(!p)continue;const r=Math.min(Math.max(W,H)*.34,p.scale*(.52+t*.29)),alpha=Math.min(.67,(1-t/12)*.88)*Math.min(1,age/.9);
+   bb54Glow(p.x,p.y,r,[[0,'rgba(13,15,16,'+alpha+')'],[.46,'rgba(23,24,24,'+(alpha*.78)+')'],[1,'rgba(40,40,39,0)']])
+  }
+ }
+ // One expanding fireball and pressure ring per impact, layered over the voxel blast.
+ for(const b of j.bb54Bursts||[]){const t=matchElapsed-b.born;if(t<0||t>1.35)continue;const p=project(b.p,c);if(!p)continue;
+  const grow=1-Math.exp(-t*7),r=Math.min(Math.max(W,H)*.95,p.scale*b.r*(.15+.93*grow)),alpha=Math.max(0,1-t/1.35);
+  bb54Glow(p.x,p.y,r*1.15,[[0,'rgba(255,255,212,'+alpha*.9+')'],[.27,'rgba(255,225,129,'+alpha*.66+')'],[.56,'rgba(255,114,25,'+alpha*.45+')'],[.81,'rgba(151,47,18,'+alpha*.18+')'],[1,'rgba(70,23,14,0)']]);
+  fx.strokeStyle='rgba(255,201,125,'+(alpha*.42)+')';fx.lineWidth=Math.max(1,r*.032);fx.beginPath();fx.ellipse(p.x,p.y,r*(.65+t*.62),r*(.43+t*.37),0,0,Math.PI*2);fx.stroke()
+ }
+ fx.restore();return result
 };
 
 })();
