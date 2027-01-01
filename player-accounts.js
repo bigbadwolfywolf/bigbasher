@@ -4,18 +4,19 @@
 const CONFIG={url:'https://vporjusdujltdivigemm.supabase.co',publishableKey:'sb_publishable_yuKHqE3wzZC_WfhJw1r4pw_93F5RTgt',redirect:'https://bigbadwolfywolf.github.io/bigbasher/'};
 const KEYS=['clash-first-strike-v1','clash-arena-career-v2','clash-academy-v1','clash-clay-scores-v1','clash-math-clay-scores-v1','clash-learning-v1','clash-companion-v1','clash-avatar-v1'];
 let sessionStore;try{sessionStore=window.sessionStorage}catch{}if(!sessionStore){sessionStore={getItem(){return null},setItem(){throw new Error('Session storage unavailable')},removeItem(){}}}
+const forcedGuest=new URLSearchParams(location.search).get('guest')==='1';
 const AV=KEYS[7], AUTH='bb.session.v1', GUEST='bb.guest.name', PREFIX='bb.player.', uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
 const read=(k,store=localStorage)=>{try{return JSON.parse(store.getItem(k)||'null')}catch{return null}};
 const write=(k,v,store=localStorage)=>{try{store.setItem(k,JSON.stringify(v));return true}catch{return false}};
 const remove=(k,store=localStorage)=>{try{store.removeItem(k)}catch{}};
 const raw=(k)=>{try{return localStorage.getItem(k)}catch{return null}};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const configured=()=>/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(CONFIG.url)&&/^sb_publishable_[A-Za-z0-9_-]+$/.test(CONFIG.publishableKey);
-let session=read(AUTH,sessionStore),uid=null,meta=null,owner=false,ownerUnlocked=false,ready=false,syncing=null,refreshing=null,syncTimer=null,conflict=null,bridge=null,view='home',draft=null,busy=false,panel=null,status='Guest · saved on this browser',recoveryToken=null;
+const configured=()=>!forcedGuest&&/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(CONFIG.url)&&/^sb_publishable_[A-Za-z0-9_-]+$/.test(CONFIG.publishableKey);
+let session=forcedGuest?null:read(AUTH,sessionStore),uid=null,meta=null,owner=false,ownerUnlocked=false,ready=false,syncing=null,refreshing=null,syncTimer=null,conflict=null,bridge=null,view='home',draft=null,busy=false,panel=null,status=forcedGuest?'Guest · separate guest save':'Guest · saved on this browser',recoveryToken=null;
 const validSession=(s)=>s&&uuid(s.id)&&typeof s.access==='string'&&typeof s.refresh==='string';
 if(!configured()||!validSession(session))session=null;
 if(session){const m=read(PREFIX+session.id+'.meta');if(m&&Number.isInteger(m.revision)&&m.revision>0){uid=session.id;meta=m;status='Checking online save…'}}
-const keyFor=(k,id=uid)=>id&&KEYS.includes(k)?PREFIX+id+'.'+k:k;
+const keyFor=(k,id=uid)=>forcedGuest?'bb.quickguest.'+k:id&&KEYS.includes(k)?PREFIX+id+'.'+k:k;
 function setMeta(){if(uid&&meta)write(PREFIX+uid+'.meta',meta)}
 function snapshot(id=uid){const out={};for(const k of KEYS){const v=read(keyFor(k,id));if(v!==null)out[k]=v}return out}
 function saveDirty(){if(!uid||!meta)return;meta.dirty=true;setMeta();status='Changes saved on this device · syncing…';refreshLabel();if(ready&&!conflict){clearTimeout(syncTimer);syncTimer=setTimeout(()=>syncNow(),1400)}}
@@ -28,7 +29,7 @@ function avatar(){return cleanAvatar(read(keyFor(AV)))}
 function appearance(a=avatar()){a=cleanAvatar(a);return {...a,hair:palettes.hair[a.hairColor],skinColor:palettes.skin[a.skin],eye:palettes.eyes[a.eyeColor]}}
 function setAvatar(a){storage.setItem(AV,JSON.stringify(cleanAvatar(a)));if(bridge)bridge.refreshAvatar()}
 const safeName=n=>typeof n==='string'&&/^[A-Za-z][A-Za-z0-9]{3,27}$/.test(n);
-function name(){return uid&&safeName(meta?.username)?meta.username:safeName(read(GUEST))?read(GUEST):'Guest'}
+function name(){if(forcedGuest)return 'Guest';return uid&&safeName(meta?.username)?meta.username:safeName(read(GUEST))?read(GUEST):'Guest'}
 function refreshLabel(){if(!bridge)return;bridge.label(name(),status,!!uid,configured(),owner)}
 const questions=[
  {q:'Which arena would you explore?',o:['Frozen mountain','Space station','Football stadium','Neon city'],p:[['Frost','Glacier','Ice','Snow'],['Nova','Cosmic','Lunar','Star'],['Titan','Stadium','Goal','Arena'],['Neon','Volt','Pixel','Turbo']]},
