@@ -4071,7 +4071,7 @@ let bbRCPadFrame=0,bbRCPadIndex=0,bbRCPadPrev=[];
 function bbRCPadTick(){
  if(!bbRCModal||modal.hidden){bbRCPadFrame=0;bbRCPadPrev=[];return}
  const pad=navigator.getGamepads?.()&&Array.from(navigator.getGamepads()).find(Boolean);
- if(pad){const now=[!!pad.buttons[0]?.pressed,!!(pad.buttons[12]?.pressed||pad.axes[1]<-.55),!!(pad.buttons[13]?.pressed||pad.axes[1]>.55)],bs=[...options.querySelectorAll('button')];if(bbRCPadPrev.length&&bs.length){if(now[1]&&!bbRCPadPrev[1])bbRCPadIndex=(bbRCPadIndex+bs.length-1)%bs.length;if(now[2]&&!bbRCPadPrev[2])bbRCPadIndex=(bbRCPadIndex+1)%bs.length;bbRCPadIndex=Math.min(bbRCPadIndex,bs.length-1);if((now[1]&&!bbRCPadPrev[1])||(now[2]&&!bbRCPadPrev[2]))bs[bbRCPadIndex].focus();if(now[0]&&!bbRCPadPrev[0])bs[bbRCPadIndex].click()}bbRCPadPrev=now}
+ if(pad){const now=[!!pad.buttons[0]?.pressed,!!(pad.buttons[12]?.pressed||pad.axes[1]<-.55),!!(pad.buttons[13]?.pressed||pad.axes[1]>.55)],bs=[...options.querySelectorAll('button:not(:disabled)')];if(bbRCPadPrev.length&&bs.length){if(now[1]&&!bbRCPadPrev[1])bbRCPadIndex=(bbRCPadIndex+bs.length-1)%bs.length;if(now[2]&&!bbRCPadPrev[2])bbRCPadIndex=(bbRCPadIndex+1)%bs.length;bbRCPadIndex=Math.min(bbRCPadIndex,bs.length-1);if((now[1]&&!bbRCPadPrev[1])||(now[2]&&!bbRCPadPrev[2]))bs[bbRCPadIndex].focus();if(now[0]&&!bbRCPadPrev[0])bs[bbRCPadIndex].click()}bbRCPadPrev=now}
  bbRCPadFrame=requestAnimationFrame(bbRCPadTick)
 }
 function bbRCScreen(title,sub,copy){bbRCModal=true;bbRCPadIndex=0;screen(title,sub,copy);if(!bbRCPadFrame)bbRCPadFrame=requestAnimationFrame(bbRCPadTick)}
@@ -5459,7 +5459,7 @@ const bb47Tick=updateJob;updateJob=function(dt){
  if(j.kind==='bbultimate')return bb52Tick(j,dt);
  if(j.kind==='bbrocket'){
   if(j.step===0&&bb47Reach(t)){bb47Collect(j,t);j.step=1;bb47Set(j,j.factory,'ACCESS KEY COLLECTED · TAKE OVER THE FACTORY')}
-  else if(j.step===1&&bb47Reach(t)&&j.guards.every(a=>a.hp<=0)&&modal.hidden){bb47Course(j,'FICTIONAL DEFENCE SYSTEM DESIGN',bb47RocketPages,bb47RocketQuiz,()=>{bb47Collect(j,j.factory);j.step=2;bb47Set(j,j.exit,'FACTORY SECURED · VIRTUAL DEFENCE SYSTEM READY · RETURN TO BASE')});return true}
+  else if(j.step===1&&bb47Reach(t)&&j.guards.every(a=>a.hp<=0)&&modal.hidden){bb58StartCourse(j,j.courseBook||(j.courseBook=bb52ChooseCourse()),()=>{bb47Collect(j,j.factory);j.step=2;bb47Set(j,j.exit,'FACTORY SECURED · ACADEMY COURSE COMPLETE · RETURN TO BASE')});return true}
   else if(j.step===2&&bb47Reach(t)){bb47Collect(j,t);finishMission(true,'ROCKET FACTORY SECURED · DEFENCE SIMULATION COMPLETE');return true}
  }
  if(j.kind==='bbvalues'){
@@ -5543,7 +5543,7 @@ const bb52Subjects=[["Newton's Laws & Sports Projectile Motion","⚽","Physics",
 const bb52Books=bb52Subjects.map(([title,icon,subject,bank],i)=>({id:'iron_stem_'+i,title:'Field Academy · '+title,author:'Clash Academy original learning course',category:subject,tier:i<6?'intro':'intermediate',studyIcon:icon,art:11,color:'#57c9ca',style:title,skill:title,weapon:'Academy field badge',desc:'General STEM learning, using ordinary classroom and everyday examples.',lessons:bank.map((q,k)=>['Lesson '+(k+1),q[3]]),questions:bank.map(q=>q.slice(0,3)),bb52Bank:bank}));
 for(const b of bb52Books)if(!academyBooks.some(q=>q.id===b.id))academyBooks.push(b);
 academyMergeStoredProgress();academyStatus();
-function bb52ChooseCourse(){academyMergeStoredProgress();return bb52Books.find(b=>!learned(b.id))||[...bb52Books].sort((a,b)=>(reviewed[a.id]||0)-(reviewed[b.id]||0))[0]}
+function bb52ChooseCourse(){return bb58ChooseCourse()}
 function bb52CourseAward(b){const fresh=!learned(b.id);mastery[b.id]=Math.max(5,mastery[b.id]||0);reviewed[b.id]=Date.now();const rec=academyHistoryRow(b.id);rec.passed=true;rec.at=rec.updated=Date.now();rec.pages=b.lessons.map((_,i)=>i);rec.pendingStudy=false;rec.pendingPace=false;owned.add('book_'+b.id);academySyncGear();learningRecord('book:'+b.id,fresh?20:5);if(fresh){creditCoins(750,'mission');if(eligibleCareer())gainXP(40)}academySave();save();academyStatus();return fresh}
 function bb52Part(j,group,x,y,z,w,h,d,col,solid=false){let p={group,x,y,z,w,h,d,col};j.parts.push(p);if(solid){const b=[x,z,w,h,d,y,'hq52Compound'];arenas[JUNGLE_MAP].blocks.push(b);bb47Blocks.push(b);p.collider=b}return p}
 
@@ -5604,7 +5604,7 @@ function bb52Target(j){
 function bb52Tick(j,dt){
  if(j.step===0&&bb47Reach(j.key)){bb47Collect(j,j.key);j.step=1;bb47Set(j,j.factory,'ACCESS KEY COLLECTED · SECURE WEAPONS FACTORY')}
  if(j.step===1&&bb47Reach(j.factory)&&j.guards.every(a=>a.hp<=0)&&modal.hidden){
-  const b=j.courseBook;bb47Course(j,b.title.toUpperCase(),b.lessons,b.bb52Bank,()=>{const fresh=bb52CourseAward(b);bb47Collect(j,j.factory);j.step=2;bb47Set(j,j.pad,(fresh?'NEW ACADEMY BADGE · +20 SCHOLAR POINTS · ':'COURSE REVIEW COMPLETE · ')+'ULTIMATE MEGA LAUNCHER UNLOCKED · FIRE ANYWHERE · ONE HIT DESTROYS THE HQ')});return true
+  const b=j.courseBook;bb58StartCourse(j,b,(fresh)=>{bb47Collect(j,j.factory);j.step=2;bb58HQGuards(j);bb47Set(j,j.pad,(fresh?'NEW ACADEMY BADGE · ':'COURSE REVIEW COMPLETE · ')+'ULTIMATE MEGA LAUNCHER UNLOCKED · MEGA HQ GUARDED BY PREDATORS & SOLDIERS')});return true
  }
  if(j.step===2&&j.pulse){const q=j.pulse;q.t+=dt;if(q.t>=q.flight){j.pulse=null;if(q.hq)bb54StartFinale(j,q.point);else bb54Impact(j,q.point,q.hit)}}
  if(j.step===3&&j.bb54Final){const f=j.bb54Final;f.t+=dt;while(f.next<f.events.length&&f.t>=f.events[f.next].at){const e=f.events[f.next++];bb54FinalEvent(j,e)}
@@ -6273,4 +6273,224 @@ const bb57AcademyCSS=document.createElement('style');bb57AcademyCSS.textContent=
  #academy #academySub{font-size:13px!important}
 }
 `;document.head.append(bb57AcademyCSS);
+
+/* V58 — original classroom STEM: separate from fictional combat mechanics. */
+const bb58Extra=[
+ ['Mechanics Maths · Speed & Units','📐','Maths Mechanics',[
+ ['A walker covers 60 m in 20 s. Average speed?','3 m/s','12 m/s','Speed = distance ÷ time. 60 ÷ 20 = 3 m/s.','Average speed'],
+ ['A bike travels 5 m each second for 4 s at steady speed. Distance?','20 m','9 m','At constant speed, distance = speed × time.','Distance'],
+ ['Convert 2.5 metres to centimetres.','250 cm','25 cm','One metre equals 100 centimetres.','Units'],
+ ['A toy cart travels 10 m in 5 s. Another travels 12 m in 6 s. Which is faster?','They have the same average speed','The second cart','Both average 2 m/s.','Compare rates'],
+ ['A distance-time graph is flat. What does it show?','No change in distance','Increasing speed','A horizontal line means the measured distance stays the same.','Graphs'],
+ ['A walker travels 30 m and then 20 m. What is the total distance?','50 m','10 m','Distance travelled adds the lengths of both parts of the journey.','Add distances'],
+ ['Convert 90 seconds to minutes.','1.5 minutes','9 minutes','Divide seconds by 60.','Time conversion'],
+ ['A runner averages 4 m/s for 10 s. Distance?','40 m','14 m','Multiply speed by elapsed time.','Rates in sport']
+ ]],
+ ['Mechanics Maths · Balance & Measurement','⚖️','Maths Mechanics',[
+ ['A classroom balance has two 100 g weights on one side. Equal mass on the other?','200 g','100 g','Equal total masses balance on equal-length arms.','Balance'],
+ ['A 4 kg object and a 2 kg object are both on a shelf. Total mass?','6 kg','2 kg','Add masses when finding the combined mass.','Mass'],
+ ['A ruler has 10 mm in each centimetre. 80 mm equals?','8 cm','80 cm','Divide millimetres by ten.','Metric units'],
+ ['Three readings are 12, 14 and 16 cm. Mean?','14 cm','16 cm','Add the readings and divide by three.','Mean'],
+ ['Which way does a seesaw turn if equal masses sit at equal distances either side of the centre?','Neither way','Always clockwise','The turning effects are balanced.','Balanced turns'],
+ ['A graph increases by 3 units each step. Next after 4, 7, 10?','13','12','A constant pattern increases by the same amount.','Patterns'],
+ ['A 1 m ruler is cut into four equal lengths. Each length?','25 cm','40 cm','100 cm divided by four equals 25 cm.','Fractions'],
+ ['Why repeat a measurement?','To check consistency','To make the ruler longer','Repeated observations help identify variation.','Measurement']
+ ]],
+ ['Programming · Sequences & Loops','💻','Programming',[
+ ['What does an algorithm describe?','A sequence of steps','A physical computer cable','An algorithm is a set of instructions for solving a problem.','Algorithms'],
+ ['A loop repeats a drawing step four times. How many times does it run?','Four','One','A counted loop repeats its body the chosen number of times.','Loops'],
+ ['A variable called score starts at 2 and increases by 3. New value?','5','6','Variables hold values that can change.','Variables'],
+ ['Which is a condition?','If the light is on','Draw a circle','A condition asks whether something is true or false.','Conditions'],
+ ['What is debugging?','Finding and correcting errors','Deleting every program','Debugging helps identify and fix mistakes in code.','Debugging'],
+ ['Which is an input to a spelling app?','A typed answer','The result displayed on screen','Inputs are information supplied to the program.','Inputs'],
+ ['A program says repeat until done. When should the loop stop?','When done becomes true','Never','A condition can control when a loop ends.','Ending loops'],
+ ['Why use a meaningful variable name?','It helps people understand the code','It doubles computer speed','Clear names make code easier to read.','Readable code']
+ ]],
+ ['Programming · Decisions & Testing','🧩','Programming',[
+ ['A program displays a star if points are at least 10. Points are 12. What happens?','A star is displayed','Nothing is displayed','12 satisfies the condition points ≥ 10.','Decision logic'],
+ ['What does a Boolean value represent?','True or false','Any colour','A Boolean has two possible logical values.','Booleans'],
+ ['Which is a good test case for a calculator?','An ordinary calculation with a known answer','An unknown calculation with no expected answer','Compare the output with a known expected result.','Testing'],
+ ['A simple list is [apple, pear, plum]. How many items?','Three','Two','A list holds an ordered collection of values.','Lists'],
+ ['Why split a program into small functions?','To make it easier to understand and reuse','To make all code longer','Functions group related instructions.','Functions'],
+ ['What happens if an input is missing in a classroom app?','Ask for a valid input','Invent a private answer','Validation checks that supplied data is usable.','Validation'],
+ ['What does AND require of two conditions?','Both must be true','Either can be true','Logical AND is true only when both inputs are true.','AND'],
+ ['What does OR require of two conditions?','At least one is true','Both must be false','Logical OR is true if either or both inputs are true.','OR']
+ ]],
+ ['Robotics · Sensors & Movement','🤖','Robotics',[
+ ['Which part of a classroom robot detects light?','A light sensor','A wheel','Sensors measure the surroundings.','Sensors'],
+ ['Which part turns a toy robot wheel?','A motor','A display','An electric motor converts electrical energy into motion.','Motors'],
+ ['A line-following toy detects that it is off the line. What should the program do?','Compare the sensor reading with its rule','Ignore every reading','A controller uses sensor information to make decisions.','Feedback'],
+ ['Which is an output from a classroom robot?','A flashing LED','A light reading','Outputs are actions or signals produced by the system.','Outputs'],
+ ['What powers a small classroom toy robot?','An appropriate battery pack','A microphone','The battery supplies electrical energy.','Energy'],
+ ['What is a useful first step when a toy robot does not move?','Check the instructions and power with an adult','Force the wheels to turn','Safe troubleshooting starts with simple checks.','Troubleshooting'],
+ ['Why can a robot need more than one sensor?','Different sensors measure different things','All sensors measure only temperature','Multiple observations can provide different information.','Sensor types'],
+ ['What should a classroom robot do if a stop button is pressed?','Stop safely','Move faster','A stop control lets a person pause movement.','Safe stop']
+ ]],
+ ['Robotics · Control & Design','🦾','Robotics',[
+ ['What is a prototype?','An early model for testing','A guaranteed final product','Prototypes help designers test and improve ideas.','Prototypes'],
+ ['A robot needs to sort coloured counters. Which sensor helps?','A colour sensor','A speaker','A colour sensor can distinguish colours.','Colour sensing'],
+ ['What is a feedback loop?','Measure, compare, adjust and measure again','Move without checking','Feedback uses measurements to refine a response.','Feedback loop'],
+ ['Why document how a classroom robot works?','So others can understand and improve it','So its purpose stays secret','Documentation explains how a system works.','Documentation'],
+ ['A robot arm needs to hold a sponge. Which part holds it?','A gripper','A battery','A gripper holds an object.','Actuators'],
+ ['Why test a robot in a clear supervised space?','To help keep people and objects safe','To make it impossible to stop','Clear test areas and supervision support safer experiments.','Testing safely'],
+ ['What is a controller?','The part that processes instructions','A decorative sticker','A controller runs instructions and communicates with inputs and outputs.','Control'],
+ ['When a design fails a test, what is a good response?','Record the result and revise the design','Hide the result','Evidence guides improvement.','Iterative design']
+ ]]
+];
+const bb58NewBooks=bb58Extra.map(([title,icon,subject,bank],i)=>({id:'factory_stem58_'+i,title:'Field Academy · '+title,author:'Clash Academy original learning course',category:subject,tier:i%2?'intermediate':'intro',studyIcon:icon,art:11,color:'#57c9ca',style:title,skill:title,weapon:'Academy field badge',desc:'General classroom STEM with ordinary everyday examples.',lessons:bank.map(q=>[q[4],q[3]]),questions:bank.slice(0,6).map(q=>q.slice(0,3)),bb52Bank:bank}));
+for(const b of bb58NewBooks)if(!academyBooks.some(q=>q.id===b.id))academyBooks.push(b);
+const bb58Eligible=[...bb52Books.filter(b=>['Physics','Chemistry','Materials Science'].includes(b.category)),...bb58NewBooks];
+const bb58TopicNames={
+ 'iron_stem_0':['First law · inertia','Second law · force and acceleration','Third law · force pairs','Motion at the highest point','Friction and drag','Free fall'],
+ 'iron_stem_1':['Balanced forces','Horizontal graphs','Vectors and scalars','Average speed','Units of force','Graph gradients'],
+ 'iron_stem_3':['Elements','Water molecules','Mixtures','Atomic charge','Physical changes','Conservation of mass'],
+ 'iron_stem_4':['Transparency','Elasticity','Thermal insulation','Corrosion','Material properties','Density'],
+ 'iron_stem_6':['Stored energy','Kinetic energy','Simple machines','Renewable energy','Power','Energy transfer'],
+ 'iron_stem_8':['Melting','Gases','Condensation','Evaporation','Reversible changes','Diffusion'],
+ 'iron_stem_10':['Voltage','Conductors','Open switches','Lamps','Resistance','Electrical safety'],
+ 'iron_stem_11':['Composites','Sorting materials','Life cycles','Expansion','Durability','Reuse']
+};
+for(const b of bb58Eligible)if(bb58TopicNames[b.id])b.lessons=b.bb52Bank.map((q,i)=>[bb58TopicNames[b.id][i],q[3]]);
+academyMergeStoredProgress();academyStatus();
+function bb58ChooseCourse(){
+ academyMergeStoredProgress();
+ const unlearned=bb58Eligible.filter(b=>!learned(b.id)),last=[...bb58Eligible].sort((a,b)=>(reviewed[b.id]||0)-(reviewed[a.id]||0))[0];
+ let pool=unlearned.length?unlearned:bb58Eligible.filter(b=>b!==last);
+ if(!pool.length)pool=bb58Eligible;
+ if(last&&reviewed[last.id]&&pool.some(b=>b.category!==last.category))pool=pool.filter(b=>b.category!==last.category);
+ // Equal chance per available subject, rather than favouring subjects with larger banks.
+ const subjects=[...new Set(pool.map(b=>b.category))],subject=pick(subjects);
+ return pick(pool.filter(b=>b.category===subject))
+}
+const bb58Mastered=()=>bb58Eligible.filter(b=>learned(b.id));
+function bb58CertificateGroup(){
+ const done=bb58Mastered(),books=done.slice(0,3).concat(bb58Eligible.filter(b=>!learned(b.id)).slice(0,Math.max(0,3-done.length)));
+ return {key:'factory-stem',label:'Field Academy STEM · 3 courses',tier:'intro',books,done:Math.min(3,done.length)}
+}
+const bb58CertGroups=certGroups;certGroups=function(){return [...bb58CertGroups(),bb58CertificateGroup()]};
+const bb58CertView=certView;certView=function(){const r=bb58CertView();$('academySub').textContent='Earn a Field Academy STEM certificate after three different STEM courses, or complete an entire difficulty tier for other certificates.';return r};
+
+/* High-resolution, original science diagrams. The illustrated examples are sports & classroom objects. */
+const bb58CourseCSS=document.createElement('style');bb58CourseCSS.textContent=`
+#bb-case.bb58-course article{width:min(100%,720px);max-height:92dvh;padding:clamp(12px,2.4vw,24px)}
+#bb-case.bb58-course .bb-status{margin:4px 0;color:#a6ddd8;font-weight:800;font-size:13px}
+#bb-case.bb58-course .bb-question{font-size:clamp(15px,2.2vw,19px);line-height:1.40;margin:8px 0}
+#bb-case.bb58-course .bb-options{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+#bb-case.bb58-course button{margin:0;min-height:44px}
+#bb-case .bb58-diagram{display:block;width:100%;height:auto;max-height:36dvh;object-fit:contain;box-sizing:border-box;border:1px solid #416878;border-radius:12px;background:#102533}
+#bb-case .bb58-name{display:block;box-sizing:border-box;width:100%;padding:12px;border:1px solid #88b5bd;border-radius:8px;background:#102431;color:white;font:16px system-ui}
+#bb-case .bb58-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#bb-case .bb58-nav button:last-child{background:#e8bc5c;color:#15232b;border-color:#ffe6a1}
+@media(max-width:600px){#bb-case.bb58-course article{padding:10px;width:min(100%,510px)}#bb-case.bb58-course h2{font-size:18px}#bb-case.bb58-course .bb-question{font-size:15px}#bb-case .bb58-diagram{max-height:34dvh}}
+`;document.head.append(bb58CourseCSS);
+function bb58Diagram(b,i){
+ if(b.id!=='iron_stem_0')return null;
+ const cv=document.createElement('canvas');cv.className='bb58-diagram';cv.width=1440;cv.height=600;cv.setAttribute('role','img');cv.setAttribute('aria-label',b.lessons[i][0]+'. '+b.lessons[i][1]);
+ const g=cv.getContext('2d');if(!g)return null;g.scale(2,2);
+ const W=720,H=300,ink='#ecf8fa',muted='#a3c4ce',gold='#ffd074',teal='#62e0ca',blue='#78b7ff',pink='#ff8d8c';
+ const bg=g.createLinearGradient(0,0,W,H);bg.addColorStop(0,'#1c3446');bg.addColorStop(1,'#0e202e');g.fillStyle=bg;g.fillRect(0,0,W,H);
+ const line=(x,y,X,Y,col='#7295a1',w=2,dash=[])=>{g.save();g.strokeStyle=col;g.lineWidth=w;g.setLineDash(dash);g.lineCap='round';g.beginPath();g.moveTo(x,y);g.lineTo(X,Y);g.stroke();g.restore()};
+ const txt=(s,x,y,sz=23,col=ink,align='center',weight='600')=>{g.fillStyle=col;g.font=weight+' '+sz+'px system-ui';g.textAlign=align;g.textBaseline='middle';g.fillText(s,x,y)};
+ const rr=(x,y,w,h,r,col,stroke=null)=>{g.beginPath();if(g.roundRect)g.roundRect(x,y,w,h,r);else g.rect(x,y,w,h);g.fillStyle=col;g.fill();if(stroke){g.strokeStyle=stroke;g.lineWidth=1.5;g.stroke()}};
+ const disk=(x,y,r,col,edge=null)=>{g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fillStyle=col;g.fill();if(edge){g.strokeStyle=edge;g.lineWidth=2;g.stroke()}};
+ const arrow=(x,y,X,Y,col=teal,w=5)=>{line(x,y,X,Y,col,w);const a=Math.atan2(Y-y,X-x);g.beginPath();g.moveTo(X,Y);g.lineTo(X-14*Math.cos(a-.53),Y-14*Math.sin(a-.53));g.lineTo(X-14*Math.cos(a+.53),Y-14*Math.sin(a+.53));g.closePath();g.fillStyle=col;g.fill()};
+ const ground=(x,X,y)=>{line(x,y,X,y,'#7f9da8',2);for(let n=x;n<X;n+=16)line(n,y,n-7,y+6,'#426276',1)};
+ const ball=(x,y,r=26)=>{const grad=g.createRadialGradient(x-r*.35,y-r*.4,2,x,y,r);grad.addColorStop(0,'#fffceb');grad.addColorStop(1,'#b1c9d0');disk(x,y,r,grad,'#f3f5e9');g.beginPath();for(let n=0;n<5;n++){const a=n*Math.PI*2/5-Math.PI/2,px=x+Math.cos(a)*r*.42,py=y+Math.sin(a)*r*.42;n?g.lineTo(px,py):g.moveTo(px,py)}g.closePath();g.fillStyle='#283948';g.fill();for(let n=0;n<5;n++){const a=n*Math.PI*2/5-Math.PI/2;line(x+Math.cos(a)*r*.42,y+Math.sin(a)*r*.42,x+Math.cos(a)*r*.91,y+Math.sin(a)*r*.91,'#334453',2)}};
+ const cart=(x,y,colour)=>{rr(x-49,y-42,98,33,7,colour,'#bdd6d9');rr(x-29,y-61,58,18,4,'#87a9ac');disk(x-30,y-6,13,'#172431','#9ab6be');disk(x+30,y-6,13,'#172431','#9ab6be');disk(x-30,y-6,4,'#c1d5d9');disk(x+30,y-6,4,'#c1d5d9')};
+ for(let x=0;x<=W;x+=36)line(x,0,x,H,'#456277',.35);for(let y=0;y<=H;y+=36)line(0,y,W,y,'#456277',.35);
+ rr(14,12,692,42,10,'#0b202e');txt(['NEWTON’S FIRST LAW','NEWTON’S SECOND LAW','NEWTON’S THIRD LAW','VERTICAL MOTION','FRICTION & DRAG','GRAVITY & MASS'][i]||'PHYSICS',360,33,25,gold);
+ if(i===0){
+  rr(21,67,326,181,12,'#233d4d');rr(373,67,326,181,12,'#233d4d');txt('AT REST',184,89,22,ink);txt('STEADY MOTION',536,89,22,ink);
+  ground(39,327,197);ground(391,681,197);ball(185,169);ball(500,169);arrow(532,151,648,151,teal);txt('velocity',590,130,19,teal);
+  txt('No change in motion',184,226,19,muted);txt('No change in velocity',536,226,19,muted);txt('A net force is needed to change velocity.',360,274,24,gold)
+ }else if(i===1){
+  rr(21,69,678,85,11,'#233d4d');rr(21,162,678,85,11,'#233d4d');cart(272,141,'#4e8d9f');cart(272,234,'#4e8d9f');
+  txt('Same mass',98,107,21,muted);txt('Same mass',98,200,21,muted);
+  arrow(327,104,412,104,teal);arrow(327,197,522,197,teal);txt('Smaller push',560,107,22);txt('Larger push',604,199,22);txt('F = m × a   ·   Greater net force = greater acceleration',360,274,23,gold)
+ }else if(i===2){
+  rr(21,68,678,180,12,'#233d4d');for(let n=0;n<13;n++){const x=25+n*54;g.beginPath();g.moveTo(x,177);g.quadraticCurveTo(x+13,165,x+27,177);g.quadraticCurveTo(x+41,189,x+54,177);g.strokeStyle='#5eabcb';g.lineWidth=3;g.stroke()}
+  disk(433,142,24,'#dabb91');line(408,157,327,168,'#e2ab62',21);line(346,167,278,149,'#e2ab62',12);line(350,164,309,190,'#e2ab62',12);line(412,158,466,177,'#e2ab62',12);
+  arrow(330,112,150,112,pink);arrow(405,214,585,214,teal);txt('Push on water',240,91,21,pink);txt('Push on swimmer',495,239,21,teal);txt('Equal and opposite forces on different objects.',360,274,24,gold)
+ }else if(i===3){
+  rr(21,68,678,180,12,'#233d4d');ground(49,671,229);
+  g.beginPath();g.moveTo(106,218);g.quadraticCurveTo(360,-9,614,218);g.strokeStyle=blue;g.setLineDash([6,7]);g.lineWidth=3;g.stroke();g.setLineDash([]);
+  ball(106,218,14);ball(360,104,18);ball(614,218,14);arrow(360,130,360,195,pink);arrow(385,103,457,103,teal);txt('horizontal motion',516,82,19,teal);txt('gravity',412,183,19,pink);txt('At the top: vertical velocity is zero',360,274,24,gold)
+ }else if(i===4){
+  rr(21,68,678,180,12,'#233d4d');ground(60,660,208);ball(359,178,30);arrow(397,142,570,142,teal);arrow(321,142,151,142,pink);txt('Motion',484,116,22,teal);txt('Resistance',237,116,22,pink);txt('Friction at the surface',360,235,21,muted);txt('Resistance acts against motion.',360,274,24,gold)
+ }else{
+  rr(21,68,678,180,12,'#233d4d');ball(230,107,19);ball(490,107,31);
+  arrow(230,146,230,207,pink);arrow(490,146,490,207,pink);ground(55,665,222);txt('Lighter ball',230,82,20);txt('Heavier ball',490,82,20);txt('Same gravitational acceleration*',360,274,23,gold);txt('*Ignoring air resistance',360,240,17,muted)
+ }
+ return cv
+}
+function bb58LoadCertificate(input,onSuccess){
+ let name=input.value.trim().normalize('NFC').replace(/[\x00-\x1f\x7f]/g,'').trim();input.value='';
+ const group=bb58CertificateGroup();if(!name){feedback.textContent='Enter the name to print on the certificate.';return false}if(!certReady(group))return false;
+ try{
+  const issued=new Date().toLocaleDateString('en-GB',{day:'2-digit',month:'long',year:'numeric'});const url=URL.createObjectURL(new Blob([certPDF(group,name,issued,certNameImage(name))],{type:'application/pdf'}));
+  name='';const link=document.createElement('a');link.href=url;link.download='Clash-Academy-STEM-Certificate.pdf';link.rel='noopener';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);onSuccess();return true
+ }catch{name='';feedback.textContent='Could not download the PDF. You can try again from Academy Certificates.';return false}
+}
+window.addEventListener('pagehide',()=>{const el=modal.querySelector('.bb58-name');if(el)el.value=''});
+const bb58DismissPrior=bbRCDismiss;bbRCDismiss=function(){const el=modal.querySelector('.bb58-name');if(el)el.value='';modal.classList.remove('bb58-course');return bb58DismissPrior()};
+function bb58StartCourse(j,b,done){
+ let pages=shuffle(b.lessons.map((_,i)=>i)),questions=shuffle([...b.bb52Bank]).slice(0,5),page=0,index=0,locked=false,completed=false,advanced=false;
+ j.course=true;modal.classList.add('bb58-course');const title=b.title.toUpperCase();
+ const screen58=(sub,copy)=>{bbRCScreen(title,sub,copy);modal.querySelector('article').scrollTop=0};
+ const valid=()=>jobRun===j&&j.course&&!modal.hidden;
+ function read(){
+  if(jobRun!==j)return;const i=pages[page],p=b.lessons[i];screen58(b.category.toUpperCase()+' · SLIDE '+(page+1)+' / '+pages.length,p[0]+' — '+p[1]);
+  const diagram=bb58Diagram(b,i);if(diagram)options.append(diagram);
+  const nav=document.createElement('div');nav.className='bb58-nav';options.append(nav);
+  const prev=button('◀ PREVIOUS',()=>{if(page>0){page--;read()}});prev.disabled=page===0;nav.append(prev);
+  const next=button(page===pages.length-1?'START QUIZ ▶':'NEXT SLIDE ▶',()=>{if(!valid())return;if(++page<pages.length)read();else quiz()});nav.append(next)
+ }
+ function quiz(){
+  if(!valid())return;locked=false;const q=questions[index];screen58(b.category.toUpperCase()+' · QUESTION '+(index+1)+' / '+questions.length,q[0]);
+  for(const a of shuffle([q[1],q[2]]))button(a,()=>{
+   if(!valid()||locked)return;
+   if(a!==q[1]){feedback.textContent='Not quite. '+q[3]+' Try again.';return}
+   locked=true;options.replaceChildren();feedback.textContent='✓ Correct! '+q[3];
+   const expected=index;setTimeout(()=>{if(!valid()||!locked||index!==expected)return;if(++index<questions.length)quiz();else complete()},950)
+  })
+ }
+ function complete(){
+  if(!valid()||completed)return;completed=true;const before=learningTotal(),fresh=bb52CourseAward(b),points=Math.max(0,learningTotal()-before),count=bb58Mastered().length;
+  function resume(){if(!valid()||advanced)return;advanced=true;bbRCDismiss();j.course=false;done(fresh)}
+  function recap(message=''){
+   if(!valid())return;screen58('COURSE COMPLETE · '+questions.length+' / '+questions.length+' CORRECT', (fresh?'New course credit and badge earned. ':'Course review completed. ')+'+'+points+' learning points. '+Math.min(3,count)+' / 3 distinct courses towards STEM certificate.'+(message?' '+message:''));
+   if(count>=3)button('DOWNLOAD STEM CERTIFICATE (PDF)',nameScreen);button('CONTINUE MISSION ▶',resume)
+  }
+  function nameScreen(){
+   if(!valid())return;screen58('STEM CERTIFICATE · PRIVATE NAME','Enter the name to print on your certificate. It is not saved to game storage or sent to the server. Only the downloaded PDF contains it.');
+   const input=document.createElement('input');input.className='bb58-name';input.type='text';input.autocomplete='off';input.autocapitalize='words';input.spellcheck=false;input.maxLength=80;input.placeholder='Full name for certificate';input.setAttribute('aria-label','Full name for certificate');options.append(input);
+   const download=()=>bb58LoadCertificate(input,()=>recap('PDF ready. Check your downloads.'));button('DOWNLOAD PDF ↓',download);button('CONTINUE WITHOUT DOWNLOAD',()=>{input.value='';resume()});input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();download()}};input.focus?.()
+  }
+  recap()
+ }
+ read()
+}
+
+/* Seven fictional Mega HQ defenders, independent of the factory guard requirement. */
+function bb58HQGuards(j){
+ if(j.bb58HQGuards)return;j.bb58HQGuards=[];const h=j.fortress;
+ const offsets=[[0,21],[-15,20],[15,20],[0,29],[-23,20],[23,20],[12,31]];
+ for(let i=0;i<offsets.length;i++){
+  const hunter=i<4,big=i===0,sc=hunter?(big?1.59:1.06):infantryScale(5850+i),[dx,dz]=offsets[i];let p=null;
+  outer:for(const r of [0,2,4,6,8,12,16])for(let n=0;n<12;n++){
+   const a=n*Math.PI/6,x=h.x+dx+r*Math.cos(a),z=h.z+dz+r*Math.sin(a),y=floorAt(x,z,3,.4);
+   if(x<-LIMIT+2||x>LIMIT-2||z<worldMinZ()+2||z>LIMIT-2||!Number.isFinite(y)||y>1.3||inRiver(x,z)||blocked(x,z,y,.44*sc,2.05*sc)||j.bb58HQGuards.some(q=>dist(q,{x,z})<3))continue;
+   p={x,y,z};break outer
+  }
+  if(!p)continue;
+  const b=makeBot(5850+i),hp=Math.round((big?360:hunter?178:115)*diffSpec().hp);
+  Object.assign(b,p,{bb58HQGuard:true,hunter,humanEnemy:!hunter,boss:big,objectiveBoss:false,giantHunter:false,camouflage:false,scale:sc,hp,maxHp:hp,name:big?'MEGA PREDATOR BOSS':hunter?'PREDATOR HQ GUARD':'MEGA HQ SOLDIER',armor:hunter?'#879d79':'#75816c',enemyWeapon:hunter?'plasma':'rifle',personality:hunter?'skirmisher':'guardian',hunterCD:1.5,hunterVoiceCD:5+i,perchHistory:[],cooldown:2+i*.18,safePose:{...p},yaw:0});
+  bots.push(b);j.bb58HQGuards.push(b)
+ }
+}
+const bb58BotPrior=updateBot;updateBot=function(b,dt){
+ if(b.bb58HQGuard&&b.hp>0&&bb47Active()&&jobRun.kind==='bbultimate'&&jobRun.step===2&&dist(player,jobRun.fortress)>65){b.moving=false;return}
+ return bb58BotPrior(b,dt)
+};
+
 })();
