@@ -4022,9 +4022,9 @@ const bbRCBotPrior=updateBot;updateBot=function(b,dt){
 };
 function bbRCLiving(r){return r.guards.filter(b=>b.hp>0)}
 function bbRCTarget(r){
- const s=r.scientist,guards=bbRCLiving(r),inside=bbRCInsideLab(player,r),dx=player.x-r.site.x,dz=player.z-r.site.z;
- let goal=guards.length?guards.slice().sort((a,b)=>dist(player,a)-dist(player,b))[0]:s,p=goal;
- const name=guards.length?'CLEAR GUARDS · '+guards.length+' LEFT':s.bbRCCaptured?'ACCESS MAIN COMPUTER':'CAPTURE THE SCIENTIST';
+ const s=r.scientist,inside=bbRCInsideLab(player,r),dx=player.x-r.site.x,dz=player.z-r.site.z;
+ let goal=r.console,p=goal;
+ const name='ACCESS MAIN COMPUTER';
  if(Math.abs(dx)>11.65||Math.abs(dz)>11.65)p={x:r.site.x,z:r.site.z+(dz<0?-12:12),y:0};
  else if(inside&&!bbRCInsideLab(goal,r))p={x:r.site.x,z:r.site.z+4.65,y:r.floorY};
  else if(!inside&&bbRCInsideLab(goal,r)){
@@ -4037,9 +4037,9 @@ function bbRCTarget(r){
 }
 const bbRCObjectivePrior=objectiveTarget;objectiveTarget=function(...args){const r=bbRC;return bbRCEligible()&&r?.phase==='raid'?bbRCTarget(r):bbRCObjectivePrior(...args)};
 const bbRCNavPrior=objectiveNavHUD;objectiveNavHUD=function(...args){
- const v=bbRCNavPrior(...args),r=bbRC;if(bbRCEligible()&&r?.phase==='raid'){const n=bbRCLiving(r).length;$('objectiveNavName').textContent=n?'Guards: '+n+' left':r.scientist.bbRCCaptured?'Computer':'Scientist · approach'}return v
+ const v=bbRCNavPrior(...args),r=bbRC;if(bbRCEligible()&&r?.phase==='raid'){$('objectiveNavName').textContent='Computer lab'}return v
 };
-const bbRCGuidePrior=missionGuide;missionGuide=function(...args){const r=bbRC;if(bbRCEligible()&&r?.phase==='raid'){const n=bbRCLiving(r).length;return ['bb-robot:'+n+':'+!!r.scientist.bbRCCaptured,'ROBOT CONTROL CENTRE',n?'Defeat the '+n+' remaining human guards. The scientist will surrender automatically.':r.scientist.bbRCCaptured?'Access the main computer and crack the code.':'All guards defeated. Approach the scientist to capture him and access the computer.']}return bbRCGuidePrior(...args)};
+const bbRCGuidePrior=missionGuide;missionGuide=function(...args){const r=bbRC;if(bbRCEligible()&&r?.phase==='raid'){return ['bb-robot:console','ROBOT CONTROL CENTRE','Reach the main computer inside the lab. Guards are optional; the questions start automatically.']}return bbRCGuidePrior(...args)};
  // Normal assets stay collectible and their usual receipt is preserved even while the lab is active.
 const bbRCAssetAwardPrior=awardAsset;awardAsset=function(p){
  const before=!!p.done,n=assetNumber(p),v=bbRCAssetAwardPrior(p);
@@ -4065,27 +4065,18 @@ function bbRCCapturePrompt(r){
 function bbRCRaidTick(r){
  const s=r.scientist;
  if(!bots.includes(s)&&!s.bbRCCaptured)bots.push(s);
- for(const b of r.guards)if(b.hp>0&&!bots.includes(b))bots.push(b);
  if(s.hp<=0&&!s.bbRCCaptured){s.hp=1;s.bbRCSurrender=true}
- const n=bbRCLiving(r).length,inside=bbRCInsideLab(player,r);
- if(n){
-  if(inside&&dist(player,s)<4.5&&r.lastGuardHint!==n){r.lastGuardHint=n;announce('SCIENTIST PROTECTED · '+n+' GUARDS LEFT');showOrderNotice('CLEAR THE CONTROL CENTRE GUARDS','Defeat the '+n+' remaining human guards. Follow the waypoint to find them.');refreshMissionGuide();objectiveNavHUD()}
-  return false
- }
- // Surrender does not require shooting the scientist, and interaction is available from either the scientist or the main console.
- if(!s.bbRCSurrender){s.bbRCSurrender=true;s.hp=Math.max(1,s.hp);s.cooldown=999;announce('ALL GUARDS DEFEATED · SCIENTIST SURRENDERED');refreshMissionGuide();objectiveNavHUD()}
- if(inside&&(dist(player,s)<3.3||dist(player,r.console)<2.7)&&modal.hidden){
-  if(!s.bbRCCaptured)return bbRCCapturePrompt(r);
-  if(!r.capturePrompt&&!r.off){bbRCQuiz(r);return true}
- }
- return false
+ if(bbRCInsideLab(player,r)&&dist(player,r.console)<2.7&&modal.hidden&&!r.off){
+  s.bbRCSurrender=true;s.bbRCCaptured=true;s.hp=0;s.cooldown=999;r.capturePrompt=false;
+  announce('COMPUTER ACCESS GRANTED · CRACK THE CODE');bbRCQuiz(r);return true
+ }return false
 }
 const bbRCUpdatePrior=updateMission;updateMission=function(dt){
  if(bbRCEligible())bbRCDisable();
  const result=bbRC?.pendingWin&&!bbRC.off?(matchElapsed+=dt,false):bbRCUpdatePrior(dt);
  if(!bbRCEligible()||paused)return result;
  if(bbRC?.blocks){for(const o of bbRC.blocks)if(!arenas[JUNGLE_MAP].blocks.includes(o))arenas[JUNGLE_MAP].blocks.push(o);for(const g of bbRC.gates)if(!fortGates.includes(g))fortGates.push(g)}
- if(!result&&!bbRC&&matchElapsed>=bbRCNextTry&&bbRCReady()){bbRCNextTry=matchElapsed+8;const site=bbRCFind();if(site){bbRCOffer(site);showOrderNotice('NEW ASSET · ROBOT CONTROL CENTRE','Follow the waypoint, defeat the guards, then speak to the scientist.');return false}}
+ if(!result&&!bbRC&&matchElapsed>=bbRCNextTry&&bbRCReady()){bbRCNextTry=matchElapsed+8;const site=bbRCFind();if(site){bbRCOffer(site);showOrderNotice('NEW ASSET · ROBOT CONTROL CENTRE','Follow the waypoint into the lab. Reach the computer to start the questions. Guards are optional.');return false}}
  const r=bbRC;if(r?.phase==='raid'&&bbRCRaidTick(r))return true;
  bbRCDisable();return r?.pendingWin&&!r.off?false:result
 };
@@ -5118,5 +5109,173 @@ const bb46AcademyActionBase=academyAction;
 academyAction=function(action){if(bb46AcademyReturn&&action==='practice'){bb46AcademyReturn=null;$('academyClose').textContent='×  CLOSE'}if(bb46AcademyReturn&&action==='progress'){bb46AcademyClose();if(!learningOpenPanel())bb46ReturnAcademy();return}return bb46AcademyActionBase(action)};
 const bb46LearningClose=learningClosePanel;learningClosePanel=function(goLibrary=false){const out=bb46LearningClose(goLibrary);if(bb46AcademyReturn){if(goLibrary&&!$('academy').hidden)$('academyClose').textContent='× BACK TO SECRET ACADEMY';else if(!goLibrary)bb46ReturnAcademy()}return out};
 $('secretAcademyOpen').onclick=bb46AcademyOpen;
+
+
+/* V47: four additional replayable Jungle contracts, using existing arena buildings and crossings. */
+const bb47Jobs={
+ bbsurvival:{name:'Operation Jungle Survival',desc:'Find shelter, locate safe drinking water and collect three food supplies. Return to the shelter.',pay:2200,time:600,stat:'salvages'},
+ bbpuppies:{name:'Operation Puppy Rescue',desc:'Rescue four dogs from a fictional illegal puppy farm. Both crossings collapse behind you. Study the ten-page bridge guide, pass five questions, repair the rope bridge and escort the dogs home.',pay:4200,time:850,stat:'rescues'},
+ bbrocket:{name:'Operation Rocket Factory',desc:'Recover an access key, take over the existing factory and finish the fictional defence-system simulation with safety and programming questions.',pay:3800,time:800,stat:'salvages'},
+ bbvalues:{name:'Operation Respect · Andrew Late',desc:'A wholly fictional influencer character voluntarily surrenders in the mansion. Complete a respectful relationships course together, then escort him to the base for rehabilitation.',pay:3500,time:800,stat:'rescues'}
+};
+for(const [id,j] of Object.entries(bb47Jobs))JOBS[id]={...j,kind:id,map:JUNGLE_MAP};
+const bb47Selected=()=>match==='contract'&&!!bb47Jobs[jobSelected?.kind];
+const bb47Active=()=>mode==='play'&&map===JUNGLE_MAP&&match==='contract'&&!!bb47Jobs[jobRun?.kind];
+let bb47Blocks=[];
+function bb47Cleanup(){if(!bb47Blocks.length)return;for(const b of bb47Blocks){const a=arenas[JUNGLE_MAP].blocks,i=a.indexOf(b);if(i>=0)a.splice(i,1)}bb47Blocks=[];navCache.clear();menuMeshPending=true}
+for(const [id,j] of Object.entries(bb47Jobs)){
+ const b=document.createElement('button');b.type='button';b.className='choice';b.dataset.bb47job=id;b.textContent='EARN CASH · '+j.name;
+ const small=document.createElement('small');small.textContent=j.desc;b.append(small);
+ bridgeButton.parentNode.append(b);b.onclick=()=>{if(mode==='play'||accountLayer?.isOpen())return;selectMatch('contract');jobSelected=JOBS[id];map=JUNGLE_MAP;lastBattleMap=map;buildMap();demo();syncMapChoices();document.querySelectorAll('[data-match],[data-bb47job]').forEach(x=>x.classList.toggle('active',x===b));$('menuEyebrow').textContent='JUNGLE CAMPAIGN';$('title').textContent=j.name.toUpperCase();$('menuSub').textContent=j.desc;$('play').innerHTML='START CAMPAIGN · EARN CASH ▶';};
+}
+const bb47Brief=briefingGoals;briefingGoals=function(){return bb47Selected()?{title:jobSelected.name,gps:true,steps:[jobSelected.desc,'Follow This Way to each marked objective. The new courses pause the action while you learn.']}:bb47Brief()};
+const bb47Point=(x,z,label,extra={})=>({...safeGround(x,z),label,done:false,...extra});
+const bb47Exact=(p,label,extra={})=>({x:p.x,z:p.z,y:p.y||0,label,done:false,...extra});
+function bb47Set(j,p,notice){j.target=p;missionPoints=p?[p]:[];if(notice){announce(notice);showOrderNotice('OBJECTIVE UPDATED',notice)}refreshMissionGuide();objectiveNavHUD()}
+function bb47Collect(j,p){if(!p.done)jobCollect(p)}
+function bb47DogState(i){return {...makeDog('Rescue '+(i+1)),breed:['labrador','boxer','shepherd','collie'][i],coat:i%4,armor:'',clothes:'',weapon:'',gun:''}}
+function bb47Animals(j){j.dogs=Array.from({length:4},(_,i)=>({x:j.farm.x+(i%2?1:-1)*1.25,z:j.farm.z+(i<2?-1:1)*1.10,y:j.farm.y,yaw:0,walk:0,modelScale:.70,stateData:bb47DogState(i)}));}
+function bb47Guard(j,x,z,id){const b=makeBot(id);for(const r of [0,1.4,2.8,4.2,6]){let found=false;for(let i=0;i<12;i++){const a=i*Math.PI/6,xx=x+Math.sin(a)*r,zz=z+Math.cos(a)*r,y=floorAt(xx,zz,8,.35);if(inRiver(xx,zz)||blocked(xx,zz,y,.42,1.8))continue;Object.assign(b,{x:xx,z:zz,y,humanEnemy:true,hunter:false,boss:false,objectiveBoss:false,name:'FACTORY GUARD',hp:110,maxHp:110,cooldown:2,enemyWeapon:'rifle',safePose:{x:xx,z:zz,y}});found=true;break}if(found){bots.push(b);j.guards.push(b);return}}}
+const bb47Init=initJob;initJob=function(){
+ if(!bb47Selected())return bb47Init();bb47Cleanup();const kind=jobSelected.kind;clock=jobSelected.time;
+ const j=jobRun={kind,step:0,collectedZones:[],guards:[],target:null,dogs:[],trail:[],course:false};bots=[];
+ const spawn=kind==='bbsurvival'?safeGround(48,31):kind==='bbvalues'?safeGround(JUNGLE_HQ.x,JUNGLE_HQ.z+67):safeGround(48,93);
+ Object.assign(player,spawn,{yaw:Math.PI,vy:0,inv:Math.max(player.inv||0,5)});
+ if(kind==='bbsurvival'){j.shelter=bb47Exact(JUNGLE_SUPPLY,'FIND SHELTER');j.water=bb47Point(75,21,'SEALED DRINKING WATER');j.food=[bb47Point(53,15,'FOOD CRATE 1'),bb47Point(67,19,'FOOD CRATE 2'),bb47Point(76,6,'FOOD CRATE 3')];j.exit=bb47Exact(JUNGLE_SUPPLY,'RETURN TO SHELTER');bb47Set(j,j.shelter,'FIND A SAFE SHELTER')}
+ if(kind==='bbpuppies'){j.farm=bb47Exact(JUNGLE_SUPPLY,'RESCUE FOUR DOGS');j.repair=bb47Point(ROPE_X,CANYON.north-CANYON.ramp-2,'REPAIR ROPE BRIDGE');j.exit=bb47Point(48,91,'FRIENDLY BASE · DOG RESCUE');bb47Animals(j);bb47Set(j,j.farm,'FIND THE PUPPY FARM')}
+ if(kind==='bbrocket'){j.key=bb47Exact(JUNGLE_SUPPLY,'RECOVER ACCESS KEY');j.factory=bb47Exact(BANK_FACTORY,'ROCKET FACTORY · CONTROL ROOM',{bankFactory:true});j.exit=bb47Point(48,91,'FRIENDLY BASE');for(let i=0;i<3;i++)bb47Guard(j,BANK_FACTORY.x+(i-1)*3,BANK_FACTORY.z+5,4700+i);bb47Set(j,j.key,'RECOVER FACTORY ACCESS KEY')}
+ if(kind==='bbvalues'){j.key=bb47Point(JUNGLE_HQ.x+8,JUNGLE_HQ.z+37,'COLLECT REHABILITATION FILE');j.mansion=bb47Exact(MORFIA_HALL,'ANDREW LATE · MANSION',{insideHQ:true});j.exit=bb47Point(JUNGLE_HQ.x,JUNGLE_HQ.z+67,'RETURN TO BASE');j.person={...j.mansion,yaw:0,walk:0,hp:100};bb47Set(j,j.key,'RECOVER THE CASE FILE')}
+};
+const bb47Assets=initAssets;initAssets=function(){if(bb47Active()){captureAssets=[];return}return bb47Assets()};
+const bb47Air=jungleAirEligible;jungleAirEligible=function(){return !bb47Active()&&bb47Air()};
+const bb47Rc=bbRCEligible;bbRCEligible=function(){return !bb47Active()&&bb47Rc()};
+const bb47Giant=giantHunterSpawn;giantHunterSpawn=function(...a){if(jobRun?.kind!=='bbsurvival')return bb47Giant(...a)};const bb47Canopy=addJungleCanopyHunters;addJungleCanopyHunters=function(...a){if(jobRun?.kind!=='bbsurvival')return bb47Canopy(...a)};const bb47Patrol=initJunglePatrols;initJunglePatrols=function(...a){if(jobRun?.kind!=='bbsurvival')return bb47Patrol(...a)};
+const bb47Infantry=initJungleInfantry;initJungleInfantry=function(...a){if(jobRun?.kind!=='bbsurvival')return bb47Infantry(...a)};
+const bb47Snipers=roamingSnipers;roamingSnipers=function(...a){if(jobRun?.kind!=='bbsurvival')return bb47Snipers(...a)};
+const bb47Fort=fortSpawnGunners;fortSpawnGunners=function(...a){if(jobRun?.kind!=='bbsurvival')return bb47Fort(...a)};
+const bb47Reset=resetWorld;resetWorld=function(...a){bb47Cleanup();return bb47Reset(...a)};
+const bb47Lobby=lobby;lobby=function(...a){const ret=bb47Lobby(...a);if(mode!=='play')bb47Cleanup();return ret};
+function bb47Break(j){j.logBroken=true;j.ropeBroken=true;const blocks=arenas[JUNGLE_MAP].blocks;
+ for(const x of [CANYON.x,ROPE_X])for(const z of [CANYON.north-1,CANYON.south+1]){const b=[x,z,8.0,3.8,.65,0,'bb47BridgeBarrier'];bb47Blocks.push(b);blocks.push(b)}
+ navCache.clear();buildMap(true);
+}
+function bb47Repair(j){j.ropeBroken=false;for(const b of [...bb47Blocks])if(Math.abs(b[0]-ROPE_X)<1){const a=arenas[JUNGLE_MAP].blocks,i=a.indexOf(b);if(i>=0)a.splice(i,1);bb47Blocks.splice(bb47Blocks.indexOf(b),1)}navCache.clear();buildMap(true)}
+const bb47Log=fallenLogCrossingGeometry;fallenLogCrossingGeometry=function(...a){if(bb47Active()&&jobRun.logBroken){for(const z of [CANYON.north-2,CANYON.south+2])box(CANYON.x,.05,z,6,1.3,4,'#78553a');return}return bb47Log(...a)};
+const bb47Rope=canyonBridgeGeometry;canyonBridgeGeometry=function(...a){if(bb47Active()&&jobRun.ropeBroken)return finaleRopeRuins();return bb47Rope(...a)};
+const bb47RouteBlock=canyonBlocked;canyonBlocked=function(x,z,r=0){if(bb47Active()&&z>CANYON.north-r&&z<CANYON.south+r&&(jobRun.logBroken&&Math.abs(x-CANYON.x)<CANYON.half+r||jobRun.ropeBroken&&Math.abs(x-ROPE_X)<CANYON.half+r))return true;return bb47RouteBlock(x,z,r)};
+function bb47Follow(j,dt,actors){
+ if(!actors.length||capturedAirborne()||playerChute)return;
+ const q={x:player.x,z:player.z,y:player.y||0,yaw:player.yaw},last=j.trail.at(-1);
+ if(!last||dist(last,q)>.55||Math.abs(last.y-q.y)>.35){j.trail.push(q);if(j.trail.length>90)j.trail.shift()}
+ for(let i=0;i<actors.length;i++){const a=actors[i],t=j.trail[Math.max(0,j.trail.length-3-i*2)]||q,d=dist(a,t),k=Math.min(1,dt*6.2/Math.max(.01,d));
+ if(d>.14){a.yaw=Math.atan2(t.x-a.x,t.z-a.z);a.x+=(t.x-a.x)*k;a.z+=(t.z-a.z)*k;a.y+=(t.y-a.y)*Math.min(1,dt*8);a.walk=(a.walk||0)+dt*7}else a.walk=0;
+ }
+}
+const bb47BridgePages=[
+ ['1 · Survey the crossing','Stay away from the broken span. Inspect the scene from a safe bank. A real bridge repair requires a qualified engineer.'],
+ ['2 · Understand the span','The span is the distance between its supports. A longer span needs a different engineered design.'],
+ ['3 · Foundations and anchors','These support the structure and transfer loads into suitable ground. Conditions must be assessed by specialists.'],
+ ['4 · Tension','Tension is a pulling force. Suspension bridge cables work in tension.'],
+ ['5 · Compression','Compression is a squeezing force. Supports can transfer compression to the ground.'],
+ ['6 · Deck and load','The deck carries people and equipment. Engineers specify its safe load rating.'],
+ ['7 · Water and weather','Flooding, erosion, wind and damaged materials can make a crossing unsafe.'],
+ ['8 · Safety barriers','Guardrails help protect crossing users. Never rely on damaged ropes or improvised repairs in real life.'],
+ ['9 · Inspection','Competent inspectors check the complete bridge before it is opened.'],
+ ['10 · Safe crossing','The game repair is simulated. Once the virtual engineer approves the crossing, escort the dogs across the repaired rope bridge.']
+];
+const bb47BridgeQuiz=[
+ ['What is the span?','Distance between supports','Colour of the deck','Span measures distance.'],
+ ['What force pulls on a cable?','Tension','Compression','Tension is pulling.'],
+ ['What is compression?','A squeezing force','A pulling force','Compression squeezes.'],
+ ['Why use guardrails?','Reduce the risk of falling','Make the bridge longer','Guardrails protect users.'],
+ ['Who approves a real repair?','Qualified engineers and inspectors','Anyone who finds a rope','Real bridges require professional assessment.'],
+ ['What can flooding cause?','Erosion and damage','Automatic strengthening','Floodwater may undermine supports.'],
+ ['What carries the users?','The deck','The paint','The deck is the crossing surface.']
+];
+const bb47RocketPages=[
+ ['Design brief','This is a fictional simulation: restore a protective early-warning network, not a real weapon.'],
+ ['Sensors','Inputs report the conditions around the simulated base. Test the sensor data before trusting it.'],
+ ['Safety logic','Use a safe default: when the system has incomplete information, stop and request human review.'],
+ ['Testing','Run a virtual test with no real-world equipment. Confirm safe states and an emergency stop.'],
+ ['Defence mode','Complete the simulator checks to restore the fictional base shield and alert network.']
+];
+const bb47RocketQuiz=[
+ ['What should a system do if data is missing?','Stop and ask for review','Act without checking','A safe default prevents mistakes.'],
+ ['Which is an input?','A sensor reading','A screen display','Inputs provide information.'],
+ ['What does testing help find?','Mistakes in logic','Secret fuel recipes','Tests identify bugs.'],
+ ['Who should approve a risky action?','A responsible human','Nobody','Human oversight is essential.'],
+ ['What is an emergency stop?','A way to safely halt a system','A way to remove safeguards','Safety controls protect people.']
+];
+const bb47ValuesPages=[
+ ['Respect','Partners are equals. Neither person owns or controls the other.'],
+ ['Consent','Consent must be freely given, clear and reversible. A person can say no at any time.'],
+ ['Boundaries','Respect privacy, personal space, friendships and choices.'],
+ ['Emotional strength','Being able to talk about feelings and ask for help is a strength.'],
+ ['Accountability','A sincere apology acknowledges harm and includes changed behaviour.'],
+ ['Conflict','Disagree without insults, threats or intimidation. Take a calm break if needed.'],
+ ['Independence','Each person has a right to their own interests, choices and goals.'],
+ ['Online influence','Question any influencer who promotes contempt, dominance or stereotypes.'],
+ ['Healthy masculinity','Courage, kindness, fairness, self-control and responsibility matter more than status.'],
+ ['Rehabilitation','People can learn and change. Respectful action over time matters more than promises.']
+];
+const bb47ValuesQuiz=[
+ ['A partner says no. What should happen?','Respect their decision','Keep pressuring them','No must be respected.'],
+ ['What shows healthy strength?','Asking for help when needed','Hiding all feelings','Emotional honesty can be courageous.'],
+ ['What is accountability?','Accepting responsibility and changing behaviour','Blaming someone else','Accountability involves action.'],
+ ['How should partners make decisions?','With mutual respect','One person controls everything','Partners are equal.'],
+ ['An influencer mocks women. What is a good response?','Question the message and reject contempt','Copy the behaviour','Think critically and respect people.'],
+ ['What should happen during a heated disagreement?','Pause and speak calmly','Use threats','Safety and respect come first.']
+];
+function bb47Course(j,title,pages,bank,done){
+ let page=0,questions=shuffle([...bank]).slice(0,5),index=0;j.course=true;
+ function read(){if(jobRun!==j)return;const p=pages[page];bbRCScreen(title,'READING · '+(page+1)+' / '+pages.length,p[0]+' — '+p[1]);if(page>0)button('PREVIOUS',()=>{page--;read()});button(page===pages.length-1?'START FIVE-QUESTION QUIZ':'NEXT PAGE ▶',()=>{if(++page<pages.length)read();else quiz()})}
+ function quiz(){if(jobRun!==j)return;const q=questions[index];bbRCScreen(title,'QUESTION '+(index+1)+' / 5',q[0]);for(const a of shuffle([q[1],q[2]]))button(a,()=>{if(a!==q[1]){feedback.textContent='Try again. '+q[3];return}options.replaceChildren();feedback.textContent='Correct! '+q[3];button(index===4?'COMPLETE COURSE':'NEXT QUESTION ▶',()=>{if(jobRun!==j)return;if(++index<5){quiz();return}bbRCDismiss();j.course=false;try{const key='bb47-course-'+j.kind;gameStorage.setItem(key,'1');academyStatus()}catch{}done()})})}
+ read()
+}
+function bb47Reach(p){return p&&collectionZoneContains(p)&&Math.abs(player.y-p.y)<1.4}
+const bb47Tick=updateJob;updateJob=function(dt){
+ if(!bb47Active())return bb47Tick(dt);const j=jobRun;contractClockTick(dt);if(j.course)return true;
+ const t=j.target;
+ if(j.kind==='bbsurvival'&&bb47Reach(t)){
+  bb47Collect(j,t);if(j.step===0){j.step=1;bb47Set(j,j.water,'SHELTER FOUND · FIND SEALED DRINKING WATER')}
+  else if(j.step===1){j.step=2;bb47Set(j,j.food[0],'SAFE WATER FOUND · COLLECT THREE FOOD CRATES')}
+  else if(j.step>=2&&j.step<5){j.step++;bb47Set(j,j.step===5?j.exit:j.food[j.step-2],j.step===5?'FOOD SECURED · RETURN TO SHELTER':'FOOD CRATE COLLECTED')}
+  else{finishMission(true,'JUNGLE SURVIVAL · SHELTER, WATER AND FOOD SECURED');return true}
+ }
+ if(j.kind==='bbpuppies'){
+  if(j.step>=1)bb47Follow(j,dt,j.dogs);
+  if(j.step===0&&bb47Reach(t)){bb47Collect(j,t);j.step=1;j.trail=[{x:player.x,z:player.z,y:player.y}];bb47Break(j);bb47Set(j,j.repair,'FOUR DOGS RESCUED · BOTH BRIDGES COLLAPSED · REPAIR THE ROPE BRIDGE');return false}
+  if(j.step===1&&bb47Reach(t)&&modal.hidden){bb47Course(j,'ROPE BRIDGE ENGINEERING',bb47BridgePages,bb47BridgeQuiz,()=>{bb47Collect(j,j.repair);bb47Repair(j);j.step=2;bb47Set(j,j.exit,'ROPE BRIDGE REPAIRED · ESCORT DOGS TO BASE')});return true}
+  if(j.step===2&&bb47Reach(j.exit)&&j.dogs.every(a=>dist(a,j.exit)<9)){bb47Collect(j,j.exit);finishMission(true,'ALL FOUR PUPPIES SAFELY RESCUED');return true}
+ }
+ if(j.kind==='bbrocket'){
+  if(j.step===0&&bb47Reach(t)){bb47Collect(j,t);j.step=1;bb47Set(j,j.factory,'ACCESS KEY COLLECTED · TAKE OVER THE FACTORY')}
+  else if(j.step===1&&bb47Reach(t)&&j.guards.every(a=>a.hp<=0)&&modal.hidden){bb47Course(j,'FICTIONAL DEFENCE SYSTEM DESIGN',bb47RocketPages,bb47RocketQuiz,()=>{bb47Collect(j,j.factory);j.step=2;bb47Set(j,j.exit,'FACTORY SECURED · VIRTUAL DEFENCE SYSTEM READY · RETURN TO BASE')});return true}
+  else if(j.step===2&&bb47Reach(t)){bb47Collect(j,t);finishMission(true,'ROCKET FACTORY SECURED · DEFENCE SIMULATION COMPLETE');return true}
+ }
+ if(j.kind==='bbvalues'){
+  if(j.step>=2)bb47Follow(j,dt,[j.person]);
+  if(j.step===0&&bb47Reach(t)){bb47Collect(j,t);j.step=1;bb47Set(j,j.mansion,'CASE FILE COLLECTED · MEET ANDREW LATE AT THE MANSION')}
+  else if(j.step===1&&bb47Reach(t)&&modal.hidden){bb47Course(j,'RESPECTFUL RELATIONSHIPS · REHABILITATION',bb47ValuesPages,bb47ValuesQuiz,()=>{bb47Collect(j,j.mansion);j.step=2;j.trail=[{x:player.x,z:player.z,y:player.y}];bb47Set(j,j.exit,'COURSE PASSED · ANDREW LATE AGREES TO RETURN TO BASE')});return true}
+  else if(j.step===2&&bb47Reach(t)&&dist(j.person,j.exit)<7){bb47Collect(j,t);finishMission(true,'OPERATION RESPECT · REHABILITATION ESCORT COMPLETE');return true}
+ }
+ return false
+};
+const bb47Objective=objectiveTarget;objectiveTarget=function(...args){
+ if(!bb47Active()||finishResult||!player||player.y<-.1)return bb47Objective(...args);const j=jobRun;let p=j.target;if(!p)return null;
+ if(j.kind==='bbrocket'&&j.step===1){const living=j.guards.find(a=>a.hp>0);if(living&&dist(player,j.factory)<20)return {p:living,name:'CLEAR FACTORY GUARDS'};const a=hqAssetTarget(j.factory);if(a&&dist(player,j.factory)>3)return a}
+ if(j.kind==='bbvalues'&&j.step===1&&player.y<5.7){const h=JUNGLE_HQ,x=h.x,z=h.z,k=player.x<x?-1:1,stairs=x+k*7.5;if(player.z>z+16.25||Math.abs(player.x-x)>11.7)return{p:{x,z:z+15.72,y:0},name:'ENTER MANSION'};const aligned=Math.abs(player.x-stairs)<3.1&&player.z>=z+.25&&player.z<=z+14.9;return{p:{x:stairs,z:z+(aligned?.35:14.75),y:aligned?6:0},name:'STAIRS'}}
+ if(j.kind==='bbpuppies'){if(j.step===0&&player.z>CANYON.north+1)return {p:{x:CANYON.x,z:player.z>CANYON.south+4?CANYON.south+CANYON.ramp:CANYON.north-CANYON.ramp,y:player.z>CANYON.south+4?0:1.6},name:'CROSS LOG BRIDGE'};if(j.step===2&&player.z<CANYON.south-1)return{p:{x:ROPE_X,z:player.z<CANYON.north-4?CANYON.north-CANYON.ramp:CANYON.south+CANYON.ramp,y:0},name:'CROSS REPAIRED ROPE BRIDGE'}}
+ if(j.kind==='bbrocket'&&(player.z>CANYON.north+1&&p.z<CANYON.north||player.z<CANYON.south-1&&p.z>CANYON.south)){const northbound=p.z<CANYON.north,near=northbound?CANYON.south+CANYON.ramp:CANYON.north-CANYON.ramp,far=northbound?CANYON.north-CANYON.ramp:CANYON.south+CANYON.ramp,align=Math.abs(player.x-CANYON.x)>2.1&&(northbound?player.z>CANYON.south:player.z<CANYON.north);return{p:{x:CANYON.x,z:align?near:far,y:0},name:'CROSS LOG BRIDGE'}}
+ return{p,name:p.label}
+};
+const bb47Guide=missionGuide;missionGuide=function(...a){if(bb47Active()&&!finishResult&&jobRun.target){const j=jobRun;return ['bb47:'+j.kind+':'+j.step,j.target.label,bb47Jobs[j.kind].desc]}return bb47Guide(...a)};
+const bb47HUD=jobHUD;jobHUD=function(){if(!bb47Active())return bb47HUD();const j=jobRun;$('roundLabel').textContent=jobSelected.name.toUpperCase();$('objective').textContent=j.target?.label||'MISSION COMPLETE';$('rivalLabel').textContent=j.kind==='bbpuppies'?'DOGS RESCUED':'OBJECTIVES';$('rivalScore').textContent=j.kind==='bbpuppies'?(j.step?4:0):j.collectedZones.length};
+const bb47Nav=objectiveNavHUD;objectiveNavHUD=function(...a){const out=bb47Nav(...a);if(bb47Active()&&!finishResult){const t=objectiveTarget();if(t)$('objectiveNavName').textContent=t.name}return out};
+const bb47Geo=jobGeometry;jobGeometry=function(){if(!bb47Active())return bb47Geo();const j=jobRun;if(j.target)collectionZone(j.target,false);if(j.kind==='bbsurvival'){for(const p of [j.water,...j.food])if(!p.done&&dist(player,p)<52){box(p.x,p.y+.02,p.z,.7,.55,.65,p===j.water?'#4c97b6':'#b08a55');box(p.x,p.y+.57,p.z,.7,.05,.65,'#d7cfa7')}}if(j.kind==='bbpuppies'){for(const a of j.dogs)if(dist(player,a)<70)dogModel(a,a.stateData);if(j.step===0&&dist(player,j.farm)<50){for(const z of [-2,2])for(let x=-2;x<=2;x+=.32)box(j.farm.x+x,j.farm.y,j.farm.z+z,.055,.9,.055,'#555c5d');for(const z of [-2,2])box(j.farm.x,j.farm.y+.8,j.farm.z+z,4,.07,.07,'#555c5d')}}
+ if(j.kind==='bbvalues'&&dist(player,j.person)<70)humanModel(j.person,{color:'#45515c',secondary:'#222c36',body:{fashion:8,build:1},appearance:{skinColor:'#ba896a',hair:'#483b31',hairStyle:2},stripes:0},j.person.walk||0,false);
+ if(j.kind==='bbrocket'&&dist(player,j.factory)<55){const p=j.factory;box(p.x+1.6,p.y,p.z,.75,1.0,.62,'#43565e');box(p.x+1.6,p.y+1.0,p.z,.7,.45,.12,j.step>=2?'#71d89e':'#d99a57')}
+ if(j.kind==='bbpuppies'&&j.logBroken)for(const b of bb47Blocks){if(dist(player,{x:b[0],z:b[1]})<80){box(b[0],.1,b[1],b[2],.18,.40,'#8e653e');box(b[0],.9,b[1],b[2],.13,.40,'#997552');for(const x of [-3,3])box(b[0]+x,0,b[1],.3,1.35,.3,'#765237')}}
+};
 
 })();
