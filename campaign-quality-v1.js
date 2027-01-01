@@ -5141,7 +5141,19 @@ hqArtCanvas=function(key){
  const rect=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)};
  const label=(s,x,y,sz=18,col='#e9e9d8',align='left')=>{g.fillStyle=col;g.font='bold '+sz+'px system-ui';g.textAlign=align;g.fillText(s,x,y,W-22)};
  rect(0,0,W,H,'#16242b');
- if(type.startsWith('monitor')){
+ if(type==='wallpanel'){
+  rect(0,0,W,H,'#665848');for(let i=0;i<5;i++){const x=i*88;rect(x+3,4,82,H-8,'#9b7955');rect(x+10,13,68,H-26,'#73573e');rect(x+15,19,58,H-38,'#a5845f');for(let n=0;n<6;n++)rect(x+20+n*8,24,1,H-48,'#8e6e4f')}
+  rect(0,0,W,7,'#c0a27a');rect(0,H-8,W,8,'#493c32')
+ }else if(type==='windowview'){
+  const sky=g.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#86bbd6');sky.addColorStop(1,'#e1e9d8');g.fillStyle=sky;g.fillRect(0,0,W,H);
+  g.fillStyle='#849f91';g.beginPath();g.moveTo(0,H*.70);for(let x=0;x<=W;x+=40)g.lineTo(x,H*.58-Math.sin(x*.021)*23-Math.sin(x*.047)*9);g.lineTo(W,H);g.lineTo(0,H);g.fill();
+  g.fillStyle='#65895c';g.beginPath();g.moveTo(0,H*.79);for(let x=0;x<=W;x+=35)g.lineTo(x,H*.74-Math.sin(x*.03)*12);g.lineTo(W,H);g.lineTo(0,H);g.fill();
+  for(let n=0;n<9;n++){const x=20+n*50,y=H*.65+Math.sin(n)*13;rect(x,y,5,50,'#596d48');g.fillStyle=n%2?'#477657':'#587f55';g.beginPath();g.arc(x+2,y,16,0,Math.PI*2);g.fill()}
+  rect(0,0,W,H*.012,'#b9d1da')
+ }else if(type==='noticeboard'){
+  rect(0,0,W,H,'#765c41');rect(7,7,W-14,H-14,'#ad936f');
+  for(let n=0;n<4;n++){const x=20+n%2*207,y=18+Math.floor(n/2)*110;rect(x,y,184,96,n%2?'#dce4d8':'#f1e6c6');rect(x+8,y+7,168,12,'#567678');for(let j=0;j<4;j++)rect(x+10,y+29+j*12,140-(j%2)*30,3,'#9c9b8e');rect(x+84,y+2,10,7,'#ad4946')}
+ }else if(type.startsWith('monitor')){
   const n=Number(type.slice(7))||0;rect(0,0,W,H,'#0c2434');rect(0,0,W,30,'#263f52');label(['ACADEMY / CODE','SCIENCE / LAB','MATHS / GRAPH'][n],13,22,17,'#a6e2eb');
   for(let i=0;i<3;i++)rect(W-14-i*13,10,7,7,['#e7bd72','#6bc6a8','#d47270'][i]);
   rect(0,30,87,H-30,'#162d3e');for(let r=0;r<6;r++){rect(9,43+r*23,8,8,'#e0ad65');rect(24,44+r*23,52-r%3*9,6,'#617d8a')}
@@ -5205,6 +5217,11 @@ function bb46AcademyScene(){
    B(r.x,.12,z,9.7,.045,hi-lo-.3,r.color);
    // Skirting, open doorway casing, ceiling luminaire and wall learning sign.
    B(k*11.79,.16,(lo+hi)/2,.08,.17,hi-lo-.24,'#514f45');
+   art(k*11.77,.34,(lo+hi)/2,.035,.67,hi-lo-.34,k<0?'xMax':'xMin','wallpanel');
+   B(k*11.74,1.02,(lo+hi)/2,.075,.08,hi-lo-.32,'#bca07c');
+   // Gallery-facing wall strips and inset noticeboards; the doorway stays open.
+   for(const a of [-1,1]){const edge=a<0?lo:hi,door=z+a*1.12,span=Math.abs(edge-door);if(span>.35){const mid=(edge+door)/2;art(k*1.855,.29,mid,.025,.66,span-.1,k<0?'xMax':'xMin','wallpanel')}}
+   art(k*1.84,1.25,z+2.0,.035,.67,1.02,k<0?'xMax':'xMin','noticeboard');
    for(const a of [-1,1])B(k*1.85,.13,z+a*1.12,.15,2.50,.11,'#c1ae83');
    B(k*1.85,2.56,z,.14,.12,2.28,'#c1ae83');
    B(r.x,3.12,z,2.30,.10,.52,'#43595c');B(r.x,3.07,z,2.13,.052,.42,'#fff2d6');
@@ -5212,7 +5229,7 @@ function bb46AcademyScene(){
    sign(k*1.83,2.60,z,.08,.63,2.18,k<0?'xMax':'xMin',r.name);
    B(r.x,3.2,z,7.6,.12,.17,'#e7dcb6');
   }
-  for(const z of [-8,-1,6.5]){B(k*11.83,1.26,z,.085,1.06,2.7,'#8dc0c8');for(const off of [-1.25,0,1.25])B(k*11.73,1.22,z+off,.10,1.14,.085,trim);B(k*11.74,1.75,z,.10,.08,2.7,trim)}
+  for(const z of [-8,-1,6.5]){B(k*11.83,1.26,z,.085,1.06,2.7,'#8dc0c8');art(k*11.765,1.29,z,.025,.98,2.57,k<0?'xMax':'xMin','windowview');B(k*11.72,1.20,z,.24,.08,2.83,'#d7c8aa');for(const off of [-1.25,0,1.25])B(k*11.73,1.22,z+off,.10,1.14,.085,trim);B(k*11.74,1.75,z,.10,.08,2.7,trim)}
   for(const x of [3.0,11.3])B(k*x,.12,10.32,.37,3.6,.42,trim,true)
  }
  B(0,3.45,-1,24.6,.34,22.7,'#45555b');B(0,3.79,-1,24.9,.15,23,'#2e3e44');
@@ -5258,6 +5275,10 @@ for(const z of [-6.4,-9.5]){for(const x of [4.2,5.5])B(x,.12,z,.10,.77,.10,'#d6a
  // More detailed meditation decking and planters, kept outside travel lanes.
  for(let z=-19.2;z<=-13.6;z+=.52)B(0,.135,z,5.8,.014,.025,'#92977d');
  for(const k of [-1,1]){B(k*4.6,.59,-13.75,2.02,.53,.10,'#916842');for(const x of [k*2.7,k*6.6]){B(x,.12,-19.2,.63,.44,.63,'#926d51',true);B(x,.56,-19.2,.72,.52,.72,'#668b57')}}
+ for(const k of [-1,1]){
+  for(const z of [-14.45,-18.95]){B(k*2.9,.13,z,.16,1.35,.16,'#3f504a',true);B(k*2.9,1.48,z,.34,.36,.34,'#d9c58b');B(k*2.9,1.84,z,.47,.12,.47,'#3a4b46')}
+  B(k*5.7,.12,-12.95,1.9,.28,.62,'#a19a82',true);B(k*5.7,.40,-12.95,1.94,.18,.66,'#75664c');for(const dx of [-.62,0,.62])B(k*5.7+dx,.57,-12.95,.49,.43,.48,'#61834f')
+ }
  for(let i=0;i<14;i++){const k=i%2?1:-1,x=k*(14+(i%3)*2.1),z=-19+Math.floor(i/2)*5;B(x,0,z,.42,2.7,.42,'#745d42',true);B(x,2.25,z,2.35,2.15,2.35,'#47784e')}
  return scene
 }
@@ -6491,6 +6512,49 @@ function bb58HQGuards(j){
 const bb58BotPrior=updateBot;updateBot=function(b,dt){
  if(b.bb58HQGuard&&b.hp>0&&bb47Active()&&jobRun.kind==='bbultimate'&&jobRun.step===2&&dist(player,jobRun.fortress)>65){b.moving=false;return}
  return bb58BotPrior(b,dt)
+};
+
+
+/* V59: prominent library entry and printable five-course Academy award. */
+const bb59UI=document.createElement('style');bb59UI.textContent=`
+#academy.bb59-library .academy-head{background:linear-gradient(115deg,#203f4b,#102631);border:1px solid #6b9b9e;border-bottom:3px solid #e8c67a;border-radius:12px;padding:12px 14px!important}
+#academy.bb59-library #academyTitle{color:#fff3cb!important;font-weight:950!important;letter-spacing:-.025em!important;font-size:clamp(29px,4.2vw,48px)!important;line-height:1.04!important;margin:6px 0!important;text-shadow:0 2px 6px #0005}
+#academy.bb59-library .library-feature .library-start{font-size:clamp(16px,2.2vw,22px)!important;font-weight:950!important;line-height:1.15!important;min-height:54px!important;white-space:normal!important;text-align:center!important;background:linear-gradient(#ffeb91,#ffbf46 65%,#f0a12b)!important;border:2px solid #fff0b5!important;border-bottom:4px solid #a56b20!important;color:#221b0b!important}
+#academy.bb59-secret #academyClose{background:linear-gradient(155deg,#1d8e94,#17516b)!important;color:#fff4d1!important;border:2px solid #ebd194!important;border-bottom:4px solid #142b3a!important;box-shadow:0 3px 8px #0007!important;font-weight:950!important;font-size:clamp(14px,1.7vw,18px)!important;min-height:43px!important;padding:9px 13px!important;border-radius:9px!important}
+@media(max-width:760px),(pointer:coarse){
+ #academy.bb59-library #academyTitle{font-size:clamp(27px,7vw,37px)!important;line-height:1.10!important}
+ #academy.bb59-library .academy-head{padding:10px!important}
+ #academy.bb59-library .library-feature .library-start{width:100%!important;font-size:17px!important}
+ #academy.bb59-secret #academyClose{font-size:13.2px!important;min-height:40px!important;padding:8px 11px!important}
+}
+`;document.head.append(bb59UI);
+const bb59Feature=academyNextFeature;academyNextFeature=function(...a){return bb59Feature(...a).replace(/START &(?:amp;)? EARN £[\d,.]+(?: game cash)? ▶/g,'Read Now For Power Ups &amp; Points ▶')};
+const bb59Render=renderAcademy;renderAcademy=function(...a){
+ const result=bb59Render(...a),el=$('academy'),shelf=academyView==='shelf';
+ el.classList.toggle('bb59-library',shelf);el.classList.toggle('bb59-secret',!!bb46AcademyReturn);
+ if(shelf)$('academyTitle').textContent='📚 Training Academy Library';
+ return result
+};
+function bb59FiveCourseGroup(){
+ const done=academyBooks.filter(b=>learned(b.id)),books=done.slice(0,5).concat(academyBooks.filter(b=>!learned(b.id)).slice(0,Math.max(0,5-done.length)));
+ return {key:'academy-five',label:'Clash Academy · Five Courses',tier:'intro',books,done:Math.min(5,done.length)}
+}
+const bb59CertGroups=certGroups;certGroups=function(){return [...bb59CertGroups(),bb59FiveCourseGroup()]};
+const bb59CertView=certView;certView=function(){
+ const out=bb59CertView();$('academySub').textContent='Complete any five different Academy courses to unlock a printable PDF. Three Field Academy STEM courses unlock a separate award. Full-stage certificates are still available.';
+ const intro=$('academyMain').querySelector('.cert-intro p');if(intro)intro.textContent='Complete five different Academy courses, three Field Academy STEM courses, or a full difficulty tier. Enter your chosen real name privately each time you download. It is not saved or uploaded. Awards are in-game achievements, not accredited qualifications.';
+ return out
+};
+// Mobile-friendly direct download; the form name is cleared synchronously and never persisted.
+certSaveNamedPDF=function(){
+ const group=certGroups().find(x=>x.key===certDraftKey),input=$('certRealName'),status=$('certNameStatus');if(!certReady(group)||!input)return false;
+ let name=input.value.trim().normalize('NFC').replace(/[\x00-\x1f\x7f]/g,'').trim();input.value='';
+ if(!name){status.textContent='Please enter your name.';return false}
+ try{
+  const issued=new Date().toLocaleDateString('en-GB',{day:'2-digit',month:'long',year:'numeric'});const url=URL.createObjectURL(new Blob([certPDF(group,name,issued,certNameImage(name))],{type:'application/pdf'}));name='';
+  const link=document.createElement('a');link.href=url;link.download='Clash-Academy-'+group.key+'-Certificate.pdf';link.rel='noopener';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  certNameClear();academyView='certificates';renderAcademy();$('certStatus').textContent='PDF prepared. Check your downloads.';return true
+ }catch{name='';status.textContent='Download unavailable in this browser. Re-enter your name and try again in Chrome or Edge.';return false}
 };
 
 })();
