@@ -2526,7 +2526,7 @@ updateMission=function(dt){
  for(const p of r.dust)p.age+=dt;r.dust=r.dust.filter(p=>p.age<.48);
  const treeGuards=bots.filter(b=>b.gresKind==='tree'&&b.hp>0),churchGuards=bots.filter(b=>b.gresKind==='church'&&b.hp>0);
  if(!r.restored&&!r.praying){
-  for(const b of treeGuards){if(!b.gresTool||b.freeze||b.captureT||b.dogStun||b.taserT||b.dogHolding)continue;b.hitCD-=dt;
+  for(const b of treeGuards){if(!bb61Allowed(b)||!b.gresTool||b.freeze||b.captureT||b.dogStun||b.taserT||b.dogHolding)continue;b.hitCD-=dt;
    if(b.hitCD<=0){b.hitCD=b.gresTool==='chainsaw'?.8:1.35;r.damage=Math.min(100,r.damage+(b.gresTool==='chainsaw'?.85:1.15));bbGresImpact(r,b)}
   }
   r.tree=100-r.damage;
@@ -2584,7 +2584,7 @@ dynamicGeometry=function(...args){
  const previous=vertices;vertices=[];
  try{const r=bbGresRun;if(!bb46MobileAuto()||dist(player,bbGresTree)<58){bbGresTreeMesh(bbGresTree.x,bbGresTree.z,true);if(r?.restored)bbGresFenceMesh()}
   if((!bb46MobileAuto()||dist(player,bbGresBells)<30)&&(!r?.collected||r?.tour||r?.mayor))bbGresHangingBells();
-  for(const b of bots)if(b.hp>0&&b.gresTool)bbGresLoggerTool(b);
+  for(const b of bots)if(b.hp>0&&b.gresTool&&bb61Allowed(b))bbGresLoggerTool(b);
   for(const p of r?.dust||[]){const s=p.size*(1+p.age*1.1);box(p.x+p.vx*p.age,p.y+p.age*.4,p.z+p.vz*p.age,s,s,s,'#c6a677')}
   const out=new Float32Array(base.length+vertices.length);out.set(base);out.set(vertices,base.length);return out;
  }finally{vertices=previous}
@@ -3062,7 +3062,7 @@ function bbJoshAim(p){player.yaw=Math.atan2(p.x-player.x,p.z-player.z);player.pi
 function bbJoshSpawn(r){const p=safeGround(-39.8,-22.3);r.josh={...p,name:'Josh Page - History Buff',scale:1,hp:100,yaw:0,walk:0,punchCD:0,strikeT:0,strikeSide:1,path:[],pathCD:0,moving:false}}
 function bbJoshDefend(r,dt){
  const a=r.josh;if(!a||r.restored||r.praying){if(a){a.moving=false;a.brawlPose=false}return}
- const b=bots.filter(x=>x.gresKind==='tree'&&x.hp>0).sort((x,y)=>dist(a,x)-dist(a,y))[0];if(!b){a.brawlPose=false;a.moving=false;return}
+ const b=bots.filter(x=>x.gresKind==='tree'&&x.hp>0&&bb61Allowed(x)).sort((x,y)=>dist(a,x)-dist(a,y))[0];if(!b){a.brawlPose=false;a.moving=false;return}
  a.punchCD=Math.max(0,a.punchCD-dt);a.strikeT=Math.max(0,a.strikeT-dt);
  const gap=dist(a,b);
  if(gap<1.4){bbJoshFace(a,b);a.brawlPose=true;if(a.punchCD<=0){a.punchCD=1.12;a.strikeT=.46;a.strikeKind='punch';a.strikeSide*=-1;if((b.bbJoshDamage||0)<4&&b.hp>1){b.hp=Math.max(1,b.hp-1);b.bbJoshDamage=(b.bbJoshDamage||0)+1}b.flash=.06}return}
@@ -5852,22 +5852,23 @@ function bb53Guides(){
  return jobRun.bb53Guides
 }
 function bb53GuidePoint(a,x,y,z){const s=Math.sin(a.yaw),c=Math.cos(a.yaw);return V(a.x+x*c+z*s,a.y+y,a.z-x*s+z*c)}
-const bb53CityGeo=cityGeometry;cityGeometry=function(...a){
- const result=bb53CityGeo(...a);if(!cityRunActive()||!player)return result;
- for(const g of bb53Guides()){if(dist(player,g)>46)continue;
+function bb53DrawGuide(g){
   g.yaw=Math.atan2(player.x-g.x,player.z-g.z);
   humanModel(g,bbJoshOutfit,0,false);
   // A real held placard with dark timber edge, cream front and finger grips.
   poseBox(g,0,.70,.37,1.60,.91,.095,'#5c4a31');poseBox(g,0,.746,.427,1.53,.81,.025,'#f1e4be');
   poseBox(g,0,.745,-.36,.015,.015,.02,'#5c4a31');
   for(const s of [-1,1]){poseBox(g,s*.30,.52,.34,.075,.29,.075,'#806d4d');poseBox(g,s*.32,.75,.32,.13,.14,.12,'#d1a38e')}
- }
+}
+const bb53CityGeo=cityGeometry;cityGeometry=function(...a){
+ const result=bb53CityGeo(...a);if(!cityRunActive()||!player)return result;
+ for(const g of bb53Guides())if(dist(player,g)<=46)bb53DrawGuide(g);
  return result
 };
 const bb53FactReadout=document.createElement('div');bb53FactReadout.hidden=true;bb53FactReadout.setAttribute('role','status');
 Object.assign(bb53FactReadout.style,{position:'absolute',left:'50%',bottom:'23%',transform:'translateX(-50%)',width:'max-content',maxWidth:'min(350px,76vw)',padding:'9px 13px',border:'1px solid #d6bd80',borderRadius:'9px',background:'rgba(19,35,39,.94)',color:'#ffefd0',font:'600 13px system-ui',textAlign:'center',pointerEvents:'none',zIndex:'6'});$('hud').appendChild(bb53FactReadout);
 function bb53GuideLabels(c){
- let near=null,nearD=6;bb53FactReadout.hidden=true;if(!cityRunActive()||!player)return;
+ let near=null,nearD=6;bb53FactReadout.hidden=true;if((!cityRunActive()&&!bbGresActive())||!player)return;
  for(const g of bb53Guides()){const distance=dist(player,g);if(distance>32)continue;
   const center=bb53GuidePoint(g,0,1.15,.455),p=project(center,c),L=project(bb53GuidePoint(g,-.73,1.15,.455),c),R=project(bb53GuidePoint(g,.73,1.15,.455),c);
   if(!p||!L||!R||p.x<0||p.x>W||p.y<0||p.y>H||!lineClear(eye(),center))continue;
@@ -6662,7 +6663,7 @@ const bb60ActionPrior=academyAction;academyAction=function(action){
 /* V61: campaign encounter budget, heavy impact rules and shared breathing guide. */
 const bb61Budget=5;
 let bb61Selected=new Set(),bb61Owner=null,bb61At=-Infinity,bb61Map=-1;
-const bb61On=()=>campaign()&&mode==='play'&&player&&!replay&&!replayDraw&&!insertionActive()&&!extractionMovie()&&!bridgeStandActive();
+const bb61On=()=>(campaign()||bbGresActive())&&mode==='play'&&player&&!replay&&!replayDraw&&!insertionActive()&&!extractionMovie()&&!bridgeStandActive();
 const bb61Hostile=b=>!!b&&b.hp>0&&!b.ally&&!b.escort&&!b.civilian&&!b.cityMayor&&!b.boundMayor&&!b.bbRCSurrender&&!b.bbRCCaptured;
 const bb61Boss=b=>!!(b?.boss||b?.objectiveBoss||b?.morfiaBoss||b?.tribeBoss||b?.bbGoldBoss||b?.cityStealthBoss||b?.giantHunter||b?.finaleReserved||b?.finaleHunter||b?.bbRCScientist||b?.gresKind==='church');
 function bb61Select(force=false){
@@ -6950,5 +6951,54 @@ function bb62Direct(){
  if(briefingOpen('shared-wrexham')){$('briefingTitle').textContent='Wrexham campaign · '+(q.get('guest')==='1'?'Guest play':'Derby District');$('briefingStart').textContent='▶ START WREXHAM CAMPAIGN'}
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bb62Direct,{once:true});else bb62Direct();
+
+
+/* V63: Gresford heritage placards during normal play and the village stroll. */
+const bb63History=[
+ {title:'Gresford · Gresffordd',anchors:[[-8,73],[-5,61],[3,80]],lines:['GRESFORD MEANS','GRASSY FORD IN','OLD ENGLISH'],fact:'The name is generally traced to the Old English words græs and ford, meaning grassy ford.'},
+ {title:'Domesday Book',anchors:[[38,49],[34,66],[46,68]],lines:['GRESFORD APPEARS','AS GRETFORD IN','THE 1086 DOMESDAY'],fact:'Gresford was recorded as Gretford in the Domesday Book of 1086.'},
+ {title:'Gresford’s ancient yews',anchors:[[-43,-19],[-30,-15],[-45,-18]],lines:['CHURCHYARD YEWS','DATED TO AROUND','AD 500'],fact:'The village was the site of an early Celtic church. Some churchyard yews have been dated to around AD 500.'},
+ {title:'All Saints’ Church',anchors:[[-26,-28],[-28,-30],[-24,-25]],lines:['GRADE I CHURCH','MEDIEVAL GLASS &','FAMOUS BELLS'],fact:'All Saints’ has more surviving medieval stained glass than any other Welsh church. Its bells are one of the Seven Wonders of Wales.'},
+ {title:'Roman finds',anchors:[[-54,-33],[-55,-42],[-52,-27]],lines:['ROMAN ALTAR FOUND','INSIDE THE CHURCH','IN 1908'],fact:'A Roman altar thought to depict Nemesis was discovered in the church in 1908. Roman coins from AD 150–300 have also been found locally.'},
+ {title:'All Saints’ Primary School',anchors:[[-42,12],[-38,7],[-59,12]],lines:['THE VILLAGE SCHOOL','STILL USES PART OF','ITS 1874 BUILDING'],fact:'Part of the original 1874 school building is still used, built in memory of former Bishop of St Asaph Thomas Vowler Short.'},
+ {title:'Historic village wells',anchors:[[33,48],[29,61],[5,32]],lines:['GRESFORD HAS TWO','HISTORIC WELLS','WITH LOCAL STORIES'],fact:'Parsonage Well has the carved initials A:E:M:N. All Saints’ Well, also called St Catherine’s Well, may have been a pilgrimage site.'},
+ {title:'Gresford mining heritage',anchors:[[1,116],[1,92],[22,98]],lines:['REMEMBERING THE','266 MINERS LOST','22 SEPTEMBER 1934'],fact:'The Gresford Colliery disaster claimed 266 lives on 22 September 1934. The mine began producing coal in 1911 and closed in 1973.'},
+ {title:'Gresford railway history',anchors:[[-55,-66],[-59,-69],[-72,-30]],lines:['GRESFORD HALT','CLOSED IN 1964','ON THE STEEP BANK'],fact:'The steep Gresford Bank sometimes required extra engines to assist trains. Gresford Halt closed in 1964.'},
+ {title:'Gresford Athletic FC',anchors:[[-37,134],[-34,145],[-64,135]],lines:['GRESFORD ATHLETIC','FOUNDED IN 1946','CLAPPERS LANE'],fact:'Founded in 1946, Gresford Athletic won league titles in 1996, 2001 and 2015. The club returned to Clappers Lane in April 2026.'},
+ {title:'Gresford Cricket Club',anchors:[[22,127],[25,137],[-15,119]],lines:['GRESFORD CRICKET','CLUB PLAYS AT','CLAPPERS LANE'],fact:'Gresford Cricket Club shares the Clappers Lane recreation area with the village football club.'},
+ {title:'Pant-yr-Ochain heritage',anchors:[[62,158],[67,148],[50,176]],lines:['PANT-YR-OCHAIN','HOUSE BUILT IN','THE 1550S'],fact:'Edward Almer built the original Pant-yr-Ochain house in the 1550s. Sir Foster Cunliffe bought and enlarged it in 1785.'}
+];
+const bb63Source='https://en.wikipedia.org/wiki/Gresford',bb63ClubSource='https://en.wikipedia.org/wiki/Gresford_Athletic_F.C.';
+function bb63GresGuidesActive(){return bbGresActive()&&!!bbGresRun&&!bbGresRun.tour&&!bbGresRun.roamPrompt&&!finishResult}
+function bb63GroundSpot(h,used){
+ for(const [x,z] of h.anchors){
+  for(const [dx,dz] of [[0,0],[2,0],[-2,0],[0,2],[0,-2],[4,3],[-4,3],[3,-4],[-3,-4]]){
+   const p=bb53OutdoorSpot(x+dx,z+dz,true);
+   if(!p||used.some(a=>dist(a,p)<6))continue;
+   // Avoid interiors, the football pitch, cricket oval, and the protected yew enclosure.
+   const f=bbGresFootball,c=bbGresCricket,k=bbGresChurch;
+   if(Math.abs(p.x-k.x)<k.w/2+.7&&Math.abs(p.z-k.z)<k.d/2+.7)continue;
+   if(Math.abs(p.x-f.x)<f.w/2+.5&&Math.abs(p.z-f.z)<f.d/2+.5)continue;
+   if(((p.x-c.x)/(c.rx+1))**2+((p.z-c.z)/(c.rz+1))**2<1)continue;
+   if(dist(p,bbGresTree)<6.1)continue;
+   return p
+  }
+ }
+ return null
+}
+const bb63GuidesPrior=bb53Guides;bb53Guides=function(){
+ if(!bbGresActive())return bb63GuidesPrior();
+ if(!bb63GresGuidesActive())return [];
+ const r=bbGresRun;
+ if(!r.bb63Guides){const guides=[];for(const h of bb63History){const p=bb63GroundSpot(h,guides);if(p)guides.push({...h,...p,source:h.title==='Gresford Athletic FC'?bb63ClubSource:bb63Source,yaw:0,walk:0,scale:1,moving:false,name:'Josh Page · History Buff'})}r.bb63Guides=guides}
+ return r.bb63Guides
+};
+const bb63Geometry=dynamicGeometry;dynamicGeometry=function(...a){
+ const base=bb63Geometry(...a);if(!bb63GresGuidesActive()||!player)return base;
+ const guides=bb53Guides().filter(g=>dist(player,g)<=46&&bb62Visible(g,3.2));if(!guides.length)return base;
+ const previous=vertices;vertices=[];
+ try{for(const g of guides)bb53DrawGuide(g);const out=new Float32Array(base.length+vertices.length);out.set(base);out.set(vertices,base.length);return out}
+ finally{vertices=previous}
+};
 
 })();
