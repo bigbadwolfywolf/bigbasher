@@ -1837,7 +1837,7 @@ for(const a of [
  [84,99,90,140,5.2],[90,140,124,171,4.9],
  [111,80,133,112,4.7],[133,112,170,134,4.7],
  [90,140,69,170,4.7],[69,170,60,192,4.7],
- [35,141,55,148,4.5],[55,148,70,154,4.5],[19,90,24,114,3.8],[24,114,11,114,3.8],[90,140,104,119,3.8]
+ [35,141,38,160,4.5],[38,160,53,168,4.5],[53,168,70,154,4.5],[19,90,24,114,3.8],[24,114,11,114,3.8],[90,140,104,119,3.8]
 ])bbGresRoad(...a);
 function bbGresHouse(x,z,w,d,h,face,seed){
  const sides=[bbGresCollider(x,z-d/2,w,h,.32,0,'gresHouseWall'),bbGresCollider(x,z+d/2,w,h,.32,0,'gresHouseWall'),bbGresCollider(x-w/2,z,.32,h,d,0,'gresHouseWall'),bbGresCollider(x+w/2,z,.32,h,d,0,'gresHouseWall')];
@@ -1862,7 +1862,7 @@ for(const r of bbGresRoads.slice(bbGresResidentialRoadStart)){
  const dx=r.X-r.x,dz=r.Z-r.z,len=Math.hypot(dx,dz);
  for(let t=10;t<len-5;t+=10.7)for(const s of [-1,1]){
   const x=r.x+dx*t/len+s*dz/len*9.3,z=r.z+dz*t/len-s*dx/len*9.3;
-  if(z<64||x<-86||x>178||z>188||((x+3)/38)**2+((z-151)/39)**2<1||Math.abs(x+52)<19&&Math.abs(z-165)<29||Math.abs(x-11)<17&&Math.abs(z-102)<20||Math.abs(x-104)<17&&Math.abs(z-108)<18||Math.abs(x-52)<14&&Math.abs(z-146)<12)continue;
+  if(z<64||x<-86||x>178||z>188||((x+3)/38)**2+((z-151)/39)**2<1||Math.abs(x+52)<19&&Math.abs(z-165)<29||Math.abs(x-11)<17&&Math.abs(z-102)<20||Math.abs(x-104)<17&&Math.abs(z-108)<18||Math.abs(x-52)<19&&Math.abs(z-146)<19)continue;
   if(bbGresRoads.some(v=>bbGresSegGap(x,z,v)<v.w/2+4.3)||bbGresHouses.some(h=>Math.abs(h.x-x)<8.1&&Math.abs(h.z-z)<9.1))continue;
   const seed=bbGresHouses.length,w=5.2+(seed%3)*.4,d=6.1+(seed%2)*.8,h=3.9+(seed%4)*.22;
   bbGresHouse(x,z,w,d,h,s>0?0:1,seed);bbGresSouthHomes.push({x,z});
@@ -2334,8 +2334,19 @@ function bbGresNewPubMesh(v){
 // Original cricket and football recreation grounds.
 const bbGresSportsProps=[];
 function bbGresSportsBlock(x,z,w,h,d,y=0){const b=bbGresCollider(x,z,w,h,d,y,'gresSportsProp');bbGresSportsProps.push(b);return b}
-bbGresSportsBlock(52,153,8,3.4,4.5);bbGresSportsBlock(52,143,10,.25,6,3.65);
-for(const x of [48.4,55.6])for(const z of [140.4,145.6])bbGresSportsBlock(x,z,.30,3.65,.30);
+
+/* Refined B5445 petrol station, aligned with the diagonal main road. */
+const bb53FuelYaw=Math.atan2(42,49),bb53FuelC=Math.cos(bb53FuelYaw),bb53FuelS=Math.sin(bb53FuelYaw);
+function bb53FuelPoint(u,v){return{x:bbGresFuel.x+u*bb53FuelC+v*bb53FuelS,z:bbGresFuel.z-u*bb53FuelS+v*bb53FuelC}}
+function bb53FuelCollider(u,v,w,h,d,y=0){const p=bb53FuelPoint(u,v);return bbGresSportsBlock(p.x,p.z,w*bb53FuelC+d*bb53FuelS,h,w*bb53FuelS+d*bb53FuelC,y)}
+// Approximate angled walls with short overlapping collision segments. The entrance stays open.
+function bb53FuelWall(u,v,U,V,h,y=0){const len=Math.hypot(U-u,V-v),n=Math.max(1,Math.ceil(len/.65));for(let i=0;i<n;i++){const t=(i+.5)/n,p=bb53FuelPoint(u+(U-u)*t,v+(V-v)*t);bbGresSportsBlock(p.x,p.z,Math.abs((U-u)*bb53FuelC+(V-v)*bb53FuelS)/n+.18,h,Math.abs(-(U-u)*bb53FuelS+(V-v)*bb53FuelC)/n+.18,y)}}
+for(const [u,v,U,V] of [[-1.6,4.6,2.4,4.6],[4.0,4.6,10.6,4.6],[-1.6,4.6,-1.6,10.3],[10.6,4.6,10.6,10.3],[-1.6,10.3,10.6,10.3],[-10.6,4.8,-10.6,10.3],[-3.4,4.8,-3.4,10.3],[-10.6,10.3,-3.4,10.3]])bb53FuelWall(u,v,U,V,3.3);
+bb53FuelCollider(3.2,4.6,1.7,.88,.25,2.42);
+bb53FuelCollider(4.5,7.45,12.5,.25,6.1,3.30);bb53FuelCollider(-7,7.55,7.5,.28,5.9,3.30);
+bb53FuelCollider(0,-2.8,19.5,.32,7.5,3.73);
+for(const u of [-6.6,0,6.6]){bb53FuelCollider(u,-2.8,.40,3.75,.43);bb53FuelCollider(u+1.05,-2.8,.70,1.52,.62)}
+bb53FuelCollider(9.8,-8.4,.74,4.9,.45);
 for(const z of [bbGresFootball.z-20.9,bbGresFootball.z+20.9])for(const s of [-1,1])bbGresSportsBlock(bbGresFootball.x+s*2.75,z,.13,1.95,.13);
 const bbGresSouthTrees=[];
 for(const [x,z] of [[-88,86],[-91,114],[-89,140],[-91,163],[-84,186],[-29,186],[-17,185],[10,184],[26,179],[48,185],[86,186],[110,190],[136,184],[164,172],[183,144],[174,96],[182,61],[150,18],[121,12],[100,15],[-14,85],[-21,112],[30,114],[27,119],[-33,128],[-71,151]]){
@@ -2363,11 +2374,7 @@ function bbGresSportsMesh(){
   for(let i=1;i<7;i++)box(f.x,i*.22,gz+s*1.45,5.5,.021,.021,'#b6c5b3')
  }
  bbGresClubMesh(bbGresClubs[1]);
- box(52,.02,145,16,.055,18,'#929494');box(52,0,153,8,3.4,4.5,'#d7d0bc');box(52,1.0,150.7,6.95,1.4,.14,'#788f98');box(52,0,150.62,1.05,2.15,.15,'#535d5a');
- box(52,3.65,143,10,.25,6,'#e6e4d9');box(52,3.83,140,10,.13,.10,'#c4ac5b');
- for(const x of [48.4,55.6])for(const z of [140.4,145.6])box(x,0,z,.30,3.65,.30,'#d1c9b5');
- for(const x of [49.5,54.5]){box(x,.06,143,.55,1.27,.55,'#d4c8ab');box(x,.80,143+.29,.38,.38,.045,'#343d3b')}
- bbGriffinSign(52,3.24,150.62,'FUEL',-1);
+ bb53FuelMesh();
  for(const p of bbGresSouthTrees){const start=vertices.length;bbGresTreeMesh(p.x,p.z);wallCaptureKey(p.block,start)}
 }
 function bbGresVillageExtension(){
@@ -5620,5 +5627,207 @@ const bb52JobDoor=jobGeometry;jobGeometry=function(...a){const ret=bb52JobDoor(.
  if(w.sideDoor){box(w.R,.05,z,.12,2.03,1.34,'#795b43');box(w.R-.09,1.04,z+.45,.075,.075,.15,'#ddc398');for(const t of [-.40,.40])box(w.R-.065,.19,z+t,.025,1.66,.08,'#a37e58')}
  else{box(x,.05,w.F,1.34,2.03,.12,'#795b43');box(x+.45,1.04,w.F-.09,.15,.075,.075,'#ddc398');for(const t of [-.40,.40])box(x+t,.19,w.F-.065,.08,1.66,.025,'#a37e58')}
  }return ret};
+
+
+/* V53 — reference-inspired Gresford forecourt and B5445 streetscape. */
+const bb53Digits={'0':[7,5,5,5,7],'1':[2,6,2,2,7],'2':[7,1,7,4,7],'3':[7,1,7,1,7],'4':[5,5,7,1,1],'5':[7,4,7,1,7],'6':[7,4,7,5,7],'7':[7,1,2,2,2],'8':[7,5,7,5,7],'9':[7,5,7,1,7],'.':[0,0,0,0,2]};
+function bb53FuelBox(u,y,v,w,h,d,col){const p=bb53FuelPoint(u,v);box(p.x,y,p.z,w,h,d,col,bb53FuelYaw)}
+function bb53FuelFace(u,y,v){const p=bb53FuelPoint(u,v);return V(p.x,y,p.z)}
+function bb53FuelText(u,y,v,text,size,col){
+ const base=u-text.length*size*2;for(let i=0;i<text.length;i++){const rows=bbGresGlyphs[text[i]]||bb53Digits[text[i]];if(!rows)continue;
+  for(let r=0;r<5;r++)for(let k=0;k<3;k++)if(rows[r]&(1<<(2-k))){const x=base+(i*4+k)*size,Y=y+(2-r)*size,w=size*.89;cityFaceQuad(bb53FuelFace(x,Y-w/2,v),bb53FuelFace(x+w,Y-w/2,v),bb53FuelFace(x+w,Y+w/2,v),bb53FuelFace(x,Y+w/2,v),col)}
+ }
+}
+function bb53FuelStar(u,y,v,r){
+ const center=bb53FuelFace(u,y,v);for(let i=0;i<20;i++){const a=i*Math.PI/10,b=(i+1)*Math.PI/10;triangle(center,bb53FuelFace(u+Math.cos(a)*r,y+Math.sin(a)*r,v),bb53FuelFace(u+Math.cos(b)*r,y+Math.sin(b)*r,v),rgb('#b93133'))}
+ for(let i=0;i<10;i++){const a=Math.PI/2+i*Math.PI/5,b=Math.PI/2+(i+1)*Math.PI/5,R=i%2?r*.32:r*.83,S=(i+1)%2?r*.32:r*.83;triangle(bb53FuelFace(u,y,v-.012),bb53FuelFace(u+Math.cos(a)*R,y+Math.sin(a)*R,v-.012),bb53FuelFace(u+Math.cos(b)*S,y+Math.sin(b)*S,v-.012),rgb('#f6f1db'))}
+}
+function bb53FuelMesh(){
+ const B=bb53FuelBox,sides=['#aca79a','#bcb7a9','#a8a598','#b5b1a3'];
+ // Large, jointed concrete forecourt. Two unobstructed driveway openings.
+ B(0,.026,0,23.5,.055,21.0,'#a9aaa0');
+ for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++)B(i*4.55,.082,j*4.08,4.49,.016,4.02,sides[((i+j)%4+4)%4]);
+ for(const x of [-8.4,8.4])B(x,.072,-10.0,5.1,.035,1.1,'#bbbdb3');
+ // Low brick-edged central island, gravel strip and flower pots.
+ B(0,.08,-9.6,9.3,.22,1.30,'#826854');B(0,.30,-9.6,9.5,.08,1.34,'#c4b8a1');B(0,.385,-9.6,9.15,.032,1.10,'#b7bda8');
+ for(let i=-4;i<=4;i++){const u=i*1.03;B(u,.41,-9.6,.37,.22,.38,i%2?'#a87851':'#749894');B(u,.61,-9.6,.31,.16,.32,'#4e773b');for(const off of [-.09,.09])B(u+off,.76,-9.6,.11,.08,.11,i%2?'#eec266':'#f0d7ad')}
+ // Broad charcoal canopy, red lettering, slatted underside and white support pillars.
+ B(0,3.72,-2.8,19.5,.32,7.5,'#c4c0af');B(0,4.04,-6.57,19.6,.66,.17,'#293a3e');B(0,4.04,.97,19.6,.66,.17,'#293a3e');
+ for(const u of [-9.74,9.74])B(u,4.04,-2.8,.17,.66,7.55,'#293a3e');
+ B(0,4.70,-2.8,19.6,.10,7.65,'#536065');B(0,4.01,-6.66,19.5,.06,.12,'#b7b19e');
+ bb53FuelText(1.0,4.35,-6.671,'TEXACO',.10,'#ef5d49');bb53FuelStar(-7.65,4.37,-6.681,.27);
+ for(let u=-9.2;u<=9.2;u+=.46)B(u,3.695,-2.8,.07,.027,7.23,'#9b9686');
+ for(const u of [-6.6,0,6.6]){
+  B(u,.04,-2.8,2.50,.17,1.18,'#8f9289');B(u,.21,-2.8,.45,3.53,.47,'#e1ded1');B(u,2.61,-2.8,.58,.76,.58,'#b92e31');
+  B(u,3.08,-2.8,2.12,.54,.75,'#bd3335');bb53FuelStar(u-.63,3.35,-3.19,.15);
+  // Pump body, display, grade buttons, rubber hoses and nozzle holders.
+  const x=u+1.05;B(x,.22,-2.8,.72,1.46,.65,'#b62d32');B(x,1.63,-2.8,.74,.12,.67,'#dcd5c7');
+  for(const s of [-1,1]){B(x,.95,-2.8+s*.339,.60,.56,.05,'#293b3e');B(x,1.07,-2.8+s*.374,.36,.25,.024,'#b8c5bb');for(const k of [-1,0,1])B(x+k*.155,.80,-2.8+s*.38,.10,.10,.04,k===-1?'#e3bc45':k===0?'#84a177':'#a32f33')}
+  for(const t of [-1,1]){const u0=x+t*.30,v=-3.16;const p=bb53FuelFace(u0,1.05,v),q=bb53FuelFace(u0+t*.15,.35,v-.15),r=bb53FuelFace(u0+t*.20,.79,v-.23);roundSegment(p,q,.033,.031,'#242b2c',5);roundSegment(q,r,.031,.035,'#242b2c',5);B(u0+t*.20,.77,v-.23,.095,.18,.09,'#423f37')}
+  for(const k of [-1,1])B(u+k*.95,.20,-2.22,.11,.68,.11,'#e2bb57');
+  B(u,3.675,-.8,1.20,.04,.32,'#f3edc8');B(u,3.675,-4.8,1.20,.04,.32,'#f3edc8');
+ }
+ // Shop with large period-style glass frontage, red fascia, door and interior shelves.
+ B(4.5,.02,7.45,12.25,.075,5.7,'#b7b4a4');
+ for(const u of [-1.6,10.6])B(u,.09,7.45,.21,3.22,5.7,'#a76d52');
+ B(4.5,.09,10.3,12.4,3.22,.22,'#ac765c');B(4.5,3.30,7.45,12.65,.25,6.10,'#687779');
+ B(4.5,2.65,4.43,12.55,.65,.25,'#b83232');bb53FuelText(4.5,2.96,4.29,'SHOP',.077,'#f4e3d3');
+ for(const [u,w] of [[.35,3.9],[7.3,6.6]]){B(u,.10,4.6,w,.60,.19,'#ded9cd');B(u,.70,4.60,w,1.90,.095,'#638a8d');for(let x=u-w/2+.06;x<u+w/2;x+=.95)B(x,.61,4.53,.068,2.05,.10,'#e6dfce');B(u,1.57,4.53,w,.065,.09,'#e6dfce');B(u,2.55,4.53,w,.065,.09,'#e6dfce')}
+ for(const u of [2.4,4.0])B(u,.09,4.55,.09,2.36,.18,'#e4e0d4');B(3.2,2.37,4.55,1.69,.13,.18,'#e4e0d4');
+ for(const u of [.25,6.0,8.8]){B(u,.12,8.95,1.9,1.72,.60,'#4d6260');for(let j=0;j<3;j++){B(u,.18+j*.49,8.57,1.91,.07,.55,'#c4b899');for(let i=-3;i<=3;i++)B(u+i*.24,.27+j*.49,8.47,.15,.28,.19,['#ad4e44','#bda85c','#668b72','#426d8b'][((i+j)%4+4)%4])}}
+ B(8.8,.12,6.2,2.35,.90,.70,'#8b6a51');B(8.8,1.02,6.2,2.48,.10,.80,'#c3b39c');B(8.5,1.12,6.2,.35,.30,.28,'#304046');
+ // Open car-wash bay, separate service wall and rotating brush-like detailing.
+ B(-7,.06,7.55,7.25,.08,5.55,'#949e99');B(-7,3.3,7.55,7.5,.28,5.9,'#667575');B(-7,2.66,4.75,7.45,.64,.24,'#b83232');bb53FuelText(-7,2.98,4.61,'CAR WASH',.073,'#f4e4cb');
+ for(const u of [-10.6,-3.4]){B(u,.10,7.55,.23,3.2,5.55,'#8e9287');B(u,.10,4.70,.30,2.55,.27,'#747f7c')}
+ B(-7,.09,10.25,7.15,3.2,.26,'#7c847d');for(const u of [-9.5,-4.6]){B(u,.12,8.15,.23,2.65,.26,'#344e57');B(u,.35,8.17,.77,2.11,.77,'#3f7790');for(let j=0;j<6;j++)B(u,.4+j*.34,8.17,.93,.055,.93,'#5b9296')}
+ B(-7,2.68,8.15,5.3,.18,.40,'#536971');
+ // Tall roadside sign with a stylised star and service panels, no invented live fuel prices.
+ B(9.8,.08,-8.4,.74,4.82,.45,'#858d90');B(9.8,2.05,-8.65,1.02,2.92,.17,'#26383e');B(9.8,4.23,-8.76,.94,.70,.07,'#b73537');bb53FuelStar(9.8,4.60,-8.805,.29);
+ bb53FuelText(9.8,4.03,-8.755,'TEXACO',.034,'#e6584e');bb53FuelText(9.8,3.45,-8.755,'SHOP',.042,'#f3e5cb');bb53FuelText(9.8,2.91,-8.755,'WASH',.042,'#f3e5cb');B(9.8,2.47,-8.77,.72,.10,.05,'#96bdb3');
+}
+const bb53MainRoad=r=>(r.x===35&&r.z===141&&r.X===1)||(r.x===84&&r.z===99&&(r.X===35||r.X===167));
+const bb53RoadPrior=bbGresRoadMesh;
+bbGresRoadMesh=function(r){
+ if(!bb53MainRoad(r))return bb53RoadPrior(r);
+ const dx=r.X-r.x,dz=r.Z-r.z,len=Math.hypot(dx,dz),a=Math.atan2(dx,dz),ux=Math.sin(a),uz=Math.cos(a),nx=uz,nz=-ux,x=(r.x+r.X)/2,z=(r.z+r.Z)/2;
+ const B=(u,v,y,w,h,d,col)=>box(x+ux*u+nx*v,y,z+uz*u+nz*v,w,h,d,col,a);
+ B(0,0,.013,r.w+2.7,.038,len,'#a5a49a');B(0,0,.052,r.w,.035,len+.10,'#424b4c');
+ for(let u=-len/2+2.8;u<len/2-1.6;u+=5.8)B(u,0,.091,.115,.014,2.65,'#e5e2ce');
+ for(const s of [-1,1]){
+  B(0,s*(r.w/2+.80),.056,1.38,.034,len,'#a8a59a');
+  for(let u=-len/2+.75;u<len/2;u+=1.5){const X=x+ux*u+nx*s*(r.w/2+.1),Z=z+uz*u+nz*s*(r.w/2+.1);
+   const p={x:X-bbGresFuel.x,z:Z-bbGresFuel.z},fu=p.x*bb53FuelC-p.z*bb53FuelS,fv=p.x*bb53FuelS+p.z*bb53FuelC;
+   // At the two forecourt access points keep a dropped kerb.
+   const dropped=Math.abs(fu)>5.2&&Math.abs(fu)<13.4&&fv< -8.7&&fv>-17.5;
+   B(u,s*(r.w/2+.065),.075,.15,dropped?.025:.095,1.46,dropped?'#b9b6aa':'#c6c1b4')
+  }
+ }
+ for(let u=-len/2+9;u<len/2-6;u+=19){const v=(Math.floor((u+len/2)/19)%2?1:-1)*(r.w/2+1.35),p={x:x+ux*u+nx*v,z:z+uz*u+nz*v};
+  if(Math.hypot(p.x-bbGresFuel.x,p.z-bbGresFuel.z)<17||bbGresRoads.some(q=>q!==r&&bbGresSegGap(p.x,p.z,q)<q.w/2+1.0))continue;
+  B(u,v,.09,.16,5.65,.16,'#7c8583');B(u,v,5.56,.20,.16,.19,'#708080');B(u,v*.80,5.67,Math.abs(v*.4),.15,.16,'#7c8583');B(u,v*.61,5.57,.48,.12,.29,'#536361');B(u,v*.61,5.54,.37,.033,.21,'#eee4c6')
+ }
+};
+const bb53HomePrior=bbGresHouseMesh;bbGresHouseMesh=function(h){bb53HomePrior(h);if(h.z<70||!bbGresRoads.some(r=>bb53MainRoad(r)&&bbGresSegGap(h.x,h.z,r)<14))return;
+ const s=h.face===0?1:-1,z=h.z+s*(h.d/2+3.03);for(const d of [-1,1]){const x=h.x+d*(h.w/2-.75);
+  for(let row=0;row<4;row++)for(let i=0;i<5;i++){const X=x-.58+i*.29+(row%2?.055:0);box(X,.055+row*.153,z+s*.151,.265,.123,.032,['#a05e48','#b27355','#925840'][(row+i)%3])}
+  box(x,.73,z,1.49,.071,.38,'#a27462');box(x+d*.08,.14,z-s*.43,1.25,.90,.62,'#3f6639');box(x+d*.08,.98,z-s*.43,1.32,.11,.68,'#517841')
+ }
+};
+const bb53CarsPrior=bbGresVehicleReset;bbGresVehicleReset=function(...a){const ret=bb53CarsPrior(...a);for(const [u,v,type,color] of [[-9.0,-.8,1,'#e4e1d6'],[8.9,3.1,2,'#b8c3c4']]){const p=bb53FuelPoint(u,v);bbGresCarAdd(p.x,p.z,bb53FuelYaw,type%CITY_CAR_TYPES.length,color)}return ret};
+
+
+/* V53 — stationary, non-combat Josh heritage guides, with in-world placards. */
+const bb53History=[
+ {sign:'WREXHAM UNITED FC GROUND',title:'Racecourse Ground',dx:9,dz:4.2,lines:['WALES FIRST HOME','INTERNATIONAL MATCH','WAS HERE IN 1877'],fact:'Wales played its first home international match here on 5 March 1877.',source:'https://faw.cymru/news/celebrating-150-years-of-the-football-association-of-wales/'},
+ {sign:'WREXHAM UNI',title:'Wrexham University',dx:5.0,dz:-4.2,lines:['ROOTS DATE TO 1887','SCHOOL OF SCIENCE','AND ART'],fact:'The university traces its origins to the Wrexham School of Science and Art, founded in 1887.',source:'https://wrexham.ac.uk/about/about-the-university/'},
+ {sign:'WREXHAM TOWN HALL',title:'Guildhall · Town Hall',dx:-5.5,dz:4.0,lines:['NEW GUILDHALL','OPENED BY PRINCESS','ALEXANDRA IN 1961'],fact:'Princess Alexandra opened the new Guildhall at Llwyn Isaf in 1961.',source:'https://www.casgliadywerin.cymru/sites/default/files/charter_booklet.pdf#page=13'},
+ {sign:'WREXHAM LIBRARY',title:'Wrexham Library',dx:-2.3,dz:3.3,lines:['THIS PUBLIC LIBRARY','OPENED ITS DOORS','IN DECEMBER 1972'],fact:'The purpose-built Wrexham Library opened in December 1972.',source:'https://news.wrexham.gov.uk/wrexham-library-is-50-years-old-what-are-your-memories/'},
+ {sign:'THE TURF',title:'The Turf Hotel',dx:5.1,dz:3.6,lines:['WREXHAM FOOTBALL','CLUB WAS FOUNDED','AT THE TURF IN 1864'],fact:'Wrexham Football Club was formed at the Turf Hotel in 1864.',source:'https://www.wrexhamafc.co.uk/'}
+];
+function bb53OutdoorSpot(x,z,gres=false,origin=null){
+ for(const rad of [0,.5,1,1.6,2.4,3.3,4.7,6,8,11])for(let i=0;i<(rad?16:1);i++){
+  const a=i*Math.PI/8,X=x+Math.sin(a)*rad,Z=z+Math.cos(a)*rad,y=floorAt(X,Z,2,.22);
+  if(y>.38||y<-.5||blocked(X,Z,y,.49,1.85))continue;
+  if(origin&&(Z-origin.z)*origin.side<.8)continue;
+  if(gres&&(bbGresRoads.some(r=>bbGresSegGap(X,Z,r)<r.w/2+.24)||bbGresHouses.some(h=>Math.abs(X-h.x)<h.w/2+.3&&Math.abs(Z-h.z)<h.d/2+.3)||bbGresPubs.some(p=>Math.abs(X-p.x)<p.w/2+.3&&Math.abs(Z-p.z)<p.d/2+.3)))continue;
+  return{x:X,z:Z,y};
+ }
+ return null
+}
+function bb53Guides(){
+ if(!cityRunActive()||!jobRun)return [];
+ if(!jobRun.bb53Guides)jobRun.bb53Guides=bb53History.map(h=>{
+  const q=CITY_SIGNS.find(s=>s.text===h.sign);if(!q)return null;
+  const p=bb53OutdoorSpot(q.x+h.dx,q.z+h.dz,false,{z:q.z,side:h.dz<0?-1:1});if(!p)return null;
+  return{...h,...p,yaw:h.dz<0?Math.PI:0,walk:0,scale:1,moving:false,name:'Josh Page · History Buff'}
+ }).filter(Boolean);
+ return jobRun.bb53Guides
+}
+function bb53GuidePoint(a,x,y,z){const s=Math.sin(a.yaw),c=Math.cos(a.yaw);return V(a.x+x*c+z*s,a.y+y,a.z-x*s+z*c)}
+const bb53CityGeo=cityGeometry;cityGeometry=function(...a){
+ const result=bb53CityGeo(...a);if(!cityRunActive()||!player)return result;
+ for(const g of bb53Guides()){if(dist(player,g)>46)continue;
+  g.yaw=Math.atan2(player.x-g.x,player.z-g.z);
+  humanModel(g,bbJoshOutfit,0,false);
+  // A real held placard with dark timber edge, cream front and finger grips.
+  poseBox(g,0,.70,.37,1.60,.91,.095,'#5c4a31');poseBox(g,0,.746,.427,1.53,.81,.025,'#f1e4be');
+  poseBox(g,0,.745,-.36,.015,.015,.02,'#5c4a31');
+  for(const s of [-1,1]){poseBox(g,s*.30,.52,.34,.075,.29,.075,'#806d4d');poseBox(g,s*.32,.75,.32,.13,.14,.12,'#d1a38e')}
+ }
+ return result
+};
+const bb53FactReadout=document.createElement('div');bb53FactReadout.hidden=true;bb53FactReadout.setAttribute('role','status');
+Object.assign(bb53FactReadout.style,{position:'absolute',left:'50%',bottom:'23%',transform:'translateX(-50%)',width:'max-content',maxWidth:'min(350px,76vw)',padding:'9px 13px',border:'1px solid #d6bd80',borderRadius:'9px',background:'rgba(19,35,39,.94)',color:'#ffefd0',font:'600 13px system-ui',textAlign:'center',pointerEvents:'none',zIndex:'6'});$('hud').appendChild(bb53FactReadout);
+function bb53GuideLabels(c){
+ let near=null,nearD=6;bb53FactReadout.hidden=true;if(!cityRunActive()||!player)return;
+ for(const g of bb53Guides()){const distance=dist(player,g);if(distance>32)continue;
+  const center=bb53GuidePoint(g,0,1.15,.455),p=project(center,c),L=project(bb53GuidePoint(g,-.73,1.15,.455),c),R=project(bb53GuidePoint(g,.73,1.15,.455),c);
+  if(!p||!L||!R||p.x<0||p.x>W||p.y<0||p.y>H||!lineClear(eye(),center))continue;
+  const width=Math.abs(R.x-L.x);if(width<13)continue;
+  fx.save();fx.textAlign='center';fx.textBaseline='middle';fx.fillStyle='#283638';
+  const lines=g.lines,size=Math.min(p.scale*.178,width/(Math.max(...lines.map(s=>s.length))*.61));
+  if(size>=3.5){fx.font='900 '+size+'px system-ui';for(let i=0;i<lines.length;i++){const q=project(bb53GuidePoint(g,0,1.40-i*.245,.455),c);if(q)fx.fillText(lines[i],q.x,q.y)}}
+  const head=project(bb53GuidePoint(g,0,2.06,0),c);if(head&&distance<14){fx.font='700 '+clamp(head.scale*.105,9,16)+'px system-ui';fx.strokeStyle='#17282e';fx.lineWidth=3;fx.strokeText('JOSH PAGE · HISTORY BUFF',head.x,head.y);fx.fillStyle='#ffe3a3';fx.fillText('JOSH PAGE · HISTORY BUFF',head.x,head.y)}
+  fx.restore();if(!paused&&distance<nearD&&Math.abs(p.x-W/2)<W*.37&&Math.abs(p.y-H/2)<H*.40){near=g;nearD=distance}
+ }
+ if(near){const msg=near.title+' — '+near.fact;if(bb53FactReadout.textContent!==msg)bb53FactReadout.textContent=msg;bb53FactReadout.hidden=false}
+}
+const bb53CitySigns=cityLandmarkLabels;cityLandmarkLabels=function(c){const out=bb53CitySigns(c);bb53GuideLabels(c);return out};
+const bb53VenueSigns=cityVenueSigns;cityVenueSigns=function(c){const out=bb53VenueSigns(c);bb53GuideLabels(c);return out};
+
+/* Exactly five elderly, peaceful Gresford pedestrians. Non-graphic persistent falls. */
+const bb53ElderSeeds=[[-47,-12.1],[-74,-27],[31,54],[30,122],[100,119]];
+const bb53ElderOutfits=[
+ {color:'#9b836b',secondary:'#575956',body:{fashion:0,build:5,height:1,gender:0,footwear:0},appearance:{skinColor:'#d6af99',hair:'#babbb5',hairStyle:3,eye:'#6c8186'}},
+ {color:'#7a4e63',secondary:'#464b59',body:{fashion:3,build:2,height:1,gender:1,footwear:1},appearance:{skinColor:'#d8ba9e',hair:'#dad9cf',hairStyle:5,eye:'#6c7d72'}},
+ {color:'#657b58',secondary:'#4e5656',body:{fashion:3,build:0,height:1,gender:0,footwear:1,beard:1,beardColor:3},appearance:{skinColor:'#aa795d',hair:'#dad8d2',hairStyle:2,eye:'#7a675e'}},
+ {color:'#6d7f9d',secondary:'#64636c',body:{fashion:4,build:5,height:1,gender:1,footwear:0},appearance:{skinColor:'#e0bdab',hair:'#c9c7bf',hairStyle:6,eye:'#7e838b'}},
+ {color:'#8c7757',secondary:'#4c5049',body:{fashion:0,build:2,height:1,gender:0,footwear:1,beard:1,beardColor:3},appearance:{skinColor:'#c79d85',hair:'#cacac4',hairStyle:1,eye:'#656861'}}
+];
+function bb53MakeElders(r){
+ if(r.bb53Elders)return r.bb53Elders;
+ r.bb53Elders=bb53ElderSeeds.map(([x,z],i)=>{
+  let p=bb53OutdoorSpot(x,z,true);if(!p){for(const [X,Z] of [[-45,17],[16,68],[32,50],[30,131],[105,128]]){p=bb53OutdoorSpot(X+i*.6,Z,true);if(p)break}}
+  if(!p)p={x,z,y:0};
+  return{...p,kind:'elderly-civilian',bb53Elder:true,index:i,home:{...p},yaw:i*1.25,walk:0,moving:false,pace:.23+i*.026,walker:i%2===0,goal:null,wait:i*.7,down:null,gone:false}
+ });return r.bb53Elders
+}
+function bb53ElderWalk(a,dt){
+ if(a.down){const d=a.down;d.t+=dt;if(d.t>.85){const t=d.t-.85,r=.21*(1-Math.exp(-t*.11)),x=d.x+Math.sin(d.dir)*r+.035*Math.sin(t*.6),z=d.z+Math.cos(d.dir)*r+.035*Math.cos(t*.55);if(!blocked(x,z,a.y,.37,.45)){a.x=x;a.z=z}}return}
+ if(a.wait>0){a.wait-=dt;a.moving=false;return}
+ if(!a.goal||dist(a,a.goal)<.16){const q=a.home,ang=Math.random()*Math.PI*2,r=1.3+Math.random()*2.9;
+  a.goal=bb53OutdoorSpot(q.x+Math.sin(ang)*r,q.z+Math.cos(ang)*r,true);if(!a.goal){a.wait=2;return}
+ }
+ const q=a.goal,d=dist(a,q),k=Math.min(1,a.pace*dt/Math.max(.001,d)),x=a.x+(q.x-a.x)*k,z=a.z+(q.z-a.z)*k,y=floorAt(x,z,a.y+.36,.22);
+ if(y<-.35||Math.abs(y-a.y)>.25||blocked(x,z,y,.45,1.74)||bbGresRoads.some(r=>bbGresSegGap(x,z,r)<r.w/2+.12)){a.goal=null;a.wait=1.5;return}
+ const dir=Math.atan2(q.x-a.x,q.z-a.z),turn=Math.atan2(Math.sin(dir-a.yaw),Math.cos(dir-a.yaw));a.yaw+=clamp(turn,-dt*1.15,dt*1.15);a.x=x;a.z=z;a.y=y;a.walk+=dt*1.75;a.moving=true
+}
+const bb53ElderTickPrior=updateMission;updateMission=function(dt){const result=bb53ElderTickPrior(dt);if(bbGresActive()&&bbGresRun&&!paused&&!finishResult)for(const a of bb53MakeElders(bbGresRun))bb53ElderWalk(a,Math.min(.10,dt));return result};
+function bb53WalkingAid(a,pose){
+ const B=(x,y,z,w,h,d,col)=>poseBox(pose,x,y,z,w,h,d,col),metal='#a4b0b0',rubber='#343c3e';
+ if(a.walker){for(const s of [-1,1]){for(const z of [.32,.73]){B(s*.29,.025,z,.054,.78,.054,metal);B(s*.29,0,z,.075,.08,.075,rubber)}B(s*.29,.78,.52,.065,.06,.47,metal);B(s*.29,.80,.36,.078,.055,.23,rubber);B(s*.29,.40,.52,.052,.045,.45,metal)}B(0,.78,.73,.60,.052,.065,metal);B(0,.40,.73,.60,.052,.065,metal)}
+ else{B(.34,.035,.28,.045,.86,.045,a.index===1?'#79664f':metal);B(.34,.875,.19,.075,.055,.24,'#514638');B(.34,0,.28,.073,.080,.073,rubber)}
+}
+const bb53ElderMeshPrior=dynamicGeometry;dynamicGeometry=function(...args){
+ const base=bb53ElderMeshPrior(...args);if(!bbGresActive()||!bbGresRun||!player)return base;
+ const saved=vertices;vertices=[];try{
+  for(const a of bb53MakeElders(bbGresRun)){if(dist(player,a)> (bb46MobileAuto()?40:62))continue;let p={...a,scale:.94};
+   if(a.down){const d=a.down,t=clamp(d.t/.80,0,1),ease=t*t*(3-2*t),angle=d.angle*ease;p={...p,y:a.y-.78*ease+.018*Math.sin(d.t*1.5)*ease,flipAngle:angle+.018*Math.sin(d.t*.95)*ease,sideFlip:d.side,moving:false,walk:0};}
+   humanModel(p,bb53ElderOutfits[a.index],a.down?0:a.walk,false);
+   bb53WalkingAid(a,a.down?{...p,x:a.down.x,z:a.down.z,scale:.94}:p)
+  }
+  if(!vertices.length)return base;const out=new Float32Array(base.length+vertices.length);out.set(base);out.set(vertices,base.length);return out
+ }finally{vertices=saved}
+};
+const bb53WildRay=wildlifeRay;wildlifeRay=function(o,d,limit){
+ const res=bb53WildRay(o,d,limit);if(!bbGresActive()||!bbGresRun)return res;let best=res.distance,animal=res.animal;
+ for(const a of bb53MakeElders(bbGresRun)){if(a.down)continue;const h=rayBox(o,d,V(a.x-.32,a.y,a.z-.32),V(a.x+.32,a.y+1.68,a.z+.32),best);if(h<best){best=h;animal=a}}
+ return{animal,distance:best}
+};
+const bb53WildHit=hitWildlife;hitWildlife=function(a,...rest){
+ if(!a?.bb53Elder)return bb53WildHit(a,...rest);if(a.down)return;
+ const i=Math.floor(Math.random()*4),side=i<2,angle=(i%2?-1:1)*Math.PI/2,dir=a.yaw+(side?(i%2?-Math.PI/2:Math.PI/2):(i%2?Math.PI:0));
+ a.down={x:a.x,z:a.z,t:0,side,angle,dir};a.moving=false;a.goal=null;a.walk=0;announce('CIVILIAN DOWN · NO SCORE AWARDED')
+};
 
 })();
