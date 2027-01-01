@@ -5119,7 +5119,7 @@ tickPlayerChute=function(dt){
 const bb44Update=update;
 update=function(dt){
  // Recovery must not be blocked by a mission-specific movement gate or a stale vehicle flag.
- if(mode==='play'&&!paused&&playerChute&&player){tickPlayerChute(dt);return}
+ if(mode==='play'&&!paused&&playerChute&&player&&!(match==='friend'&&coopRun)){tickPlayerChute(dt);return}
  return bb44Update(dt)
 };
 
@@ -5531,9 +5531,9 @@ const bb47Geo=jobGeometry;jobGeometry=function(){if(!bb47Active())return bb47Geo
 
 /* V50 — always-visible touch controls for actual vehicles, without opening Controls. */
 function bb50VehicleState(){
- if(!mobileFpsLayout||mobileModalPresent()||!player||playerChute||match==='race'||match==='friend')return null;
+ if(!mobileFpsLayout||mobileModalPresent()||!player||playerChute||match==='race'||(match==='friend'&&!coopRun))return null;
  if(cityRide)return{kind:'city',exit:'EXIT CAR',exitReady:cityRide.stage==='drive'};
- const f=capturedHeli();if(f){const parked=['parked','landed'].includes(f.phase);return{kind:'heli',exit:parked?'EXIT AIRCRAFT':'EXIT AFTER LANDING',exitReady:parked,flight:parked?'↑ TAKE OFF':f.phase==='airborne'?'↓ LAND':f.phase==='takeoff'?'TAKING OFF…':'LANDING…',flightReady:parked||f.phase==='airborne'}}
+ const f=capturedHeli();if(f){const parked=['parked','landed'].includes(f.phase);return{kind:'heli',exit:parked?'EXIT AIRCRAFT':coopRun?f.phase==='takeoff'?'ABORT / EXIT':'LAND & EXIT':'EXIT AFTER LANDING',exitReady:parked||!!coopRun,flight:parked?'↑ TAKE OFF':f.phase==='airborne'?'↓ LAND':f.phase==='takeoff'?'TAKING OFF…':'LANDING…',flightReady:parked||f.phase==='airborne'}}
  if(hqRide)return{kind:'hq',exit:'EXIT VEHICLE',exitReady:true};
  if(jungleRoute?.ride)return{kind:'route',exit:jungleRoute.ride.type==='boat'?'EXIT BOAT':'EXIT VEHICLE',exitReady:true};
  if(vehicleOn==='jet'){const p=player.bb50JetPhase||'airborne',ground=p==='landed';return{kind:'jet',exit:ground?'EXIT JET':'EXIT AFTER LANDING',exitReady:ground,flight:ground?'↑ TAKE OFF':p==='airborne'?'↓ LAND':p==='landing'?'LANDING…':'TAKING OFF…',flightReady:ground||p==='airborne'}}
@@ -7703,4 +7703,40 @@ function bb71StreetMesh(){
  for(const [x,z] of poles){box(x,0,z,.17,4.8,.17,'#79694e');box(x,4.53,z,1.08,.10,.11,'#504e44');for(const s of [-1,1])box(x+s*.42,4.65,z,.14,.13,.14,'#858e8a')}
  for(let i=1;i<poles.length;i++){const [x,z]=poles[i-1],[X,Z]=poles[i];for(const s of [-1,1]){let old=V(x+s*.42,4.72,z);for(let j=1;j<=5;j++){const u=j/5,q=V(x+(X-x)*u+s*.42,4.72-.48*Math.sin(u*Math.PI),z+(Z-z)*u);roundSegment(old,q,.017,.017,'#414743',4);old=q}}}
 }
+})();
+
+
+/* V72: co-op flight controls and guaranteed recovery to foot. */
+(function(){
+ const isCoop=()=>match==='friend'&&!!coopRun;
+ const priorExit=hqDismountVehicle,priorFlight=tickCapturedFlight,priorHUD=hqVehicleHUD;
+ hqDismountVehicle=function(){
+  const f=capturedHeli();if(!isCoop()||!f||!capturedAirborne())return priorExit();
+  const r=hqRide,v=r.vehicle,origin={x:player.x,z:player.z,y:player.y},yaw=player.yaw;
+  if(origin.y<=.8){f.phase='landed';player.y=0;return priorExit()}
+  if(flightLandingClear()){f.phase='landing';f.bb72ExitAfter=true;stopInput();announce('LANDING · AUTOMATIC EXIT');return true}
+  // If a normal landing is blocked, leave by parachute instead of trapping the player.
+  const goal=bb44EmergencyGround(origin,f.safe);let park=null;
+  for(const d of [2,4,7,10,15,22,32,45,60]){for(let i=0;i<24;i++){const t=i*Math.PI/12,x=origin.x+Math.sin(t)*d,z=origin.z+Math.cos(t)*d;if(flightGroundClear(x,z,2.1)&&[-1,1].every(k=>flightGroundClear(x+k*Math.sin(yaw)*v.d*.30,z+k*Math.cos(yaw)*v.d*.30,1.55))){park={x,z,y:0,yaw};break}}if(park)break}
+  if(park){Object.assign(v,park,{mounted:false});hqVehiclePlace(v)}else{v.mounted=false;v.destroyed=true;v.hp=0;hqVehicleRemove(v)}
+  bb44LastHeli=v;bb44LastHeliUntil=matchElapsed+2;
+  hqRide=null;vehicleOn=r.prior||'';weaponSlot='gun';grenadeOverride='';scopeStartedAt=null;holdScoped=false;grenadeLatch=false;
+  if(origin.y-goal.y<=1.1){bb44RestoreFoot(goal,r.prior,2);announce('AIRCRAFT EXIT · ON FOOT');return true}
+  const duration=clamp((origin.y-goal.y)/4,2,5);playerChute={origin,goal,t:0,duration};
+  applyLoadout(false);Object.assign(player,origin,{vy:0,rollT:0,crouched:false,inv:Math.max(player.inv||0,duration+3)});stopInput();announce('EMERGENCY EXIT · PARACHUTE DEPLOYED');return true;
+ };
+ tickCapturedFlight=function(dt,mx,mz){
+  const f=capturedHeli();
+  if(isCoop()&&f&&f.phase==='takeoff'&&(!Number.isFinite(f.height)||f.height<1))f.height=flightCruiseHeight();
+  const result=priorFlight(dt,mx,mz);
+  if(isCoop()&&f?.bb72ExitAfter&&f.phase==='landed')hqDismountVehicle();
+  return result;
+ };
+ hqVehicleHUD=function(...args){
+  const result=priorHUD(...args),f=capturedHeli(),exit=$('hqHeliExit');
+  if(isCoop()&&f&&exit&&mode==='play'&&!paused&&!playerChute&&!finishResult){
+   exit.hidden=false;exit.disabled=false;exit.textContent=f.phase==='takeoff'?'ABORT / EXIT · J / △':capturedAirborne()?'LAND & EXIT · J / △':'EXIT AIRCRAFT · J / △';
+  }
+  return result;
+ };
 })();
