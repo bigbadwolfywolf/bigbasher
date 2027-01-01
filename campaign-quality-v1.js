@@ -4265,9 +4265,9 @@ function bbRCBuildMesh(r){
   for(let j=0;j<7;j++)B(side*12,0,-12+j*4,.24,2.43,.24,'#59615f');
   const tx=side*8.7,tz=-3.4;
   // Lookout tower balustrades and step-side handrails, with a clear stair entrance.
-  for(let j=0;j<7;j++){B(tx-1.51,bbRCTowerY,tz-1.5+j*.50,.10,1,.10,metal);B(tx+1.51,bbRCTowerY,tz-1.5+j*.50,.10,1,.10,metal);B(tx-1.5+j*.50,bbRCTowerY,tz-1.5,.10,1,.10,metal)}
-  for(const l of [-1,1]){B(tx+l*1.51,bbRCTowerY+.91,tz,.15,.12,3.14,metal);B(tx+l*1.18,bbRCTowerY+.91,tz+1.52,.67,.12,.15,metal);for(let k=0;k<16;k+=2)B(tx+l*.86,(k+1)*.18,4.17-k*.393,.11,.84,.11,'#725a3e')}
-  B(tx,bbRCTowerY+.91,tz-1.5,3.14,.12,.15,metal);
+  if(!r.bb70BrokenTowers?.has(side))for(let j=0;j<7;j++){B(tx-1.51,bbRCTowerY,tz-1.5+j*.50,.10,1,.10,metal);B(tx+1.51,bbRCTowerY,tz-1.5+j*.50,.10,1,.10,metal);B(tx-1.5+j*.50,bbRCTowerY,tz-1.5,.10,1,.10,metal)}
+  for(const l of [-1,1]){if(!r.bb70BrokenTowers?.has(side)){B(tx+l*1.51,bbRCTowerY+.91,tz,.15,.12,3.14,metal);B(tx+l*1.18,bbRCTowerY+.91,tz+1.52,.67,.12,.15,metal)}for(let k=0;k<16;k+=2)B(tx+l*.86,(k+1)*.18,4.17-k*.393,.11,.84,.11,'#725a3e')}
+  if(!r.bb70BrokenTowers?.has(side))B(tx,bbRCTowerY+.91,tz-1.5,3.14,.12,.15,metal);
   for(let i=0;i<4;i++)B(tx,bbRCTowerY+2.54+i*.09,tz,3.65-i*.42,.12,3.65-i*.42,'#6e583f')
  }
  const mark=r.off?'#6ae4a1':'#f5ce58';B(0,.071,10,2.6,.045,2,mark);B(0,.12,10,2.26,.025,1.62,'#686447');
@@ -6769,6 +6769,7 @@ function bb61Demolish(p,impact,source){
  const unique=new Set();let count=0;
  for(const face of chosen){let removed=false;for(const b of face){const k=wallKey(b);if(unique.has(k))continue;unique.add(k);removed=breachPiece(b,V(b[0],(b[5]||0)+Math.min(.8,b[3]/2),b[1]))||removed}if(removed)count++}
  if(!count)return;
+ if(shape.robotSide){bbRC.bb70BrokenTowers??=new Set();bbRC.bb70BrokenTowers.add(shape.robotSide);bbRC.mesh=null}
  if(bb61Blast)bb61Blast.structureHandled=true;
  for(const b of bots){
   if(!bb70Soldier(b)||Math.abs(b.x-shape.x)>shape.w/2+.1||Math.abs(b.z-shape.z)>shape.d/2+.1||(b.y||0)<shape.y-.5||(b.y||0)>shape.y+shape.h+.1)continue;
@@ -7561,10 +7562,12 @@ const bb69Ray=raycast;raycast=function(o,d,max,...a){
 
 
 /* V70 — town loadouts, paired building breaches and instant arcade blast defeats. */
-const bb70WallKey=wallKey;wallKey=function(b){return b?.[6]==='hqTowerRail'?b:bb70WallKey(b)};
+function bb70RCRail(b){return !!b&&map===JUNGLE_MAP&&bbRC?.blocks?.includes(b)&&Math.abs(b[5]-bbRCTowerY)<.01&&b[3]>=.89&&b[3]<=1.01&&Math.min(b[2],b[4])<.2}
+const bb70WallKey=wallKey;wallKey=function(b){return b?.[6]==='hqTowerRail'||bb70RCRail(b)?b:bb70WallKey(b)};
 function bb70Tower(p,impact){
  if(map!==JUNGLE_MAP)return null;
  const hit=impact?.wallBlock, direct=/^hqTower/.test(hit?.[6]||'');
+ if(bbRC?.blocks?.length){for(const side of [-1,1]){const x=bbRC.site.x+side*8.7,z=bbRC.site.z-3.4;if(Math.abs(p.x-x)>1.85||Math.abs(p.z-z)>1.85||Math.abs(p.y-bbRCTowerY)>2.6)continue;const walls=bbRC.blocks.filter(b=>bb70RCRail(b)&&Math.abs(b[0]-x)<1.7&&Math.abs(b[1]-z)<1.7);if(walls.length)return {x,z,w:3.2,d:3.2,y:0,h:5.4,walls,tower:true,robotSide:side}}}
  const decks=hqBlocks.filter(b=>b[6]==='hqTowerDeck'&&Math.abs(p.x-b[0])<=b[2]/2+1&&Math.abs(p.z-b[1])<=b[4]/2+1&&(direct||Math.abs(p.y-(b[5]+b[3]))<1.8));
  if(!decks.length)return null;
  const d=decks.sort((a,b)=>Math.hypot(a[0]-p.x,a[1]-p.z)-Math.hypot(b[0]-p.x,b[1]-p.z))[0],y=d[5]+d[3];
