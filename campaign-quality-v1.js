@@ -6484,7 +6484,19 @@ function hopeShopLegacy(){
  for(const z of [-79,-69]){box(-11.2,.08,z,.80,.42,.80,'#7c6650');box(-11.2,.48,z,.88,.51,.88,'#567942')}
 }
 function hopeShop(){
- const q=hopeMart;for(const b of hopeMartWalls){const [x,z,w,h,d,y]=b;box(x,y,z,w,h,d,y>6?'#555e61':'#d8d9d0')}
+ const q=hopeMart;
+ // Physics blocks have already been mirrored into world space; convert back to
+ // the local drawing space before hopeLandscape mirrors the finished mesh.
+ for(const b of hopeMartWalls){const [worldX,worldZ,w,h,d,worldY]=b,z=-worldZ,x=worldX-hopeRoadX(z),y=worldY-hopeRoadY(z);box(x,y,z,w,h,d,y>6?'#555e61':'#d8d9d0')}
+ // Interior ceiling panels, wall trim and protective skirting. These are all
+ // drawn in shop-local coordinates, with no opening blocked by the decoration.
+ for(let x=-99.3;x<-12.5;x+=6){const X=Math.min(x+6,-12.5);for(let z=-101.5;z<-46.5;z+=5){const Z=Math.min(z+5,-46.5);box((x+X)/2,6.47,(z+Z)/2,X-x-.035,.035,Z-z-.035,'#e3e7df')}}
+ for(let x=-99;x<-12.5;x+=6)box(x,6.44,-74,.055,.035,55.0,'#a4b2af');
+ for(let z=-101.5;z<-46.5;z+=5)box(-56,6.44,z,87,.035,.055,'#a4b2af');
+ for(const z of [-101.55,-46.45]){box(-56,.03,z,87,.20,.095,'#8e9a95');box(-56,2.80,z,87,.21,.045,'#358a96');for(let x=-97;x<-14;x+=7.5)box(x,.23,z,.055,6.20,.055,'#b4bcb4')}
+ box(-99.55,.03,-74,.095,.20,55,'#8e9a95');box(-99.55,2.80,-74,.045,.21,55,'#358a96');
+ for(const [a,b] of [[-101.55,-76.15],[-71.45,-46.45]]){const z=(a+b)/2,d=b-a;box(-12.25,.03,z,.095,.20,d,'#8e9a95');box(-12.25,2.80,z,.045,.21,d,'#358a96')}
+
  box(q.x,.018,q.z,q.w-.5,.055,q.d-.54,'#dedbd0');
  for(let x=-98;x<-13;x+=3.1)box(x,.075,q.z,.023,.007,q.d-.8,'#b3b4a9');
  for(let z=-101;z<-46;z+=3.1)box(q.x,.075,z,q.w-.5,.007,.026,'#b3b4a9');
