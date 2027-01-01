@@ -5330,7 +5330,7 @@ const bb47Jobs={
  bbsurvival:{name:'Operation Jungle Survival',desc:'Find shelter, locate safe drinking water and collect three food supplies. Return to the shelter.',pay:2200,time:600,stat:'salvages'},
  bbpuppies:{name:'Operation Puppy Rescue',desc:'Rescue four dogs from a fictional illegal puppy farm. Both crossings collapse behind you. Study the ten-page bridge guide, pass five questions, repair the rope bridge and escort the dogs home.',pay:4200,time:850,stat:'rescues'},
  bbrocket:{name:'Operation Rocket Factory',desc:'Recover an access key, take over the existing factory and finish the fictional defence-system simulation with safety and programming questions.',pay:3800,time:800,stat:'salvages'},
- bbvalues:{name:'Operation Respect · Andrew Late',desc:'A wholly fictional influencer character voluntarily surrenders in the mansion. Complete a respectful relationships course together, then escort him to the base for rehabilitation.',pay:3500,time:800,stat:'rescues'}
+ bbvalues:{name:'Operation Respect · Andrew Late',desc:'A wholly fictional influencer character voluntarily surrenders in the mansion. Complete the respectful relationships course. If the fictional character refuses to cooperate, escort him to a secure fictional prison.',pay:3500,time:800,stat:'rescues'}
 };
 for(const [id,j] of Object.entries(bb47Jobs))JOBS[id]={...j,kind:id,map:JUNGLE_MAP};
 const bb47Selected=()=>match==='contract'&&!!bb47Jobs[jobSelected?.kind];
@@ -5378,7 +5378,7 @@ const bb47Init=initJob;initJob=function(){
  if(kind==='bbpuppies'){j.farm=bb47Exact(JUNGLE_SUPPLY,'RESCUE FOUR DOGS');j.repair=bb47Point(ROPE_X,CANYON.north-CANYON.ramp-2,'REPAIR ROPE BRIDGE');j.exit=bb47Point(48,91,'FRIENDLY BASE · DOG RESCUE');bb47Animals(j);bb47Set(j,j.farm,'FIND THE PUPPY FARM')}
  if(kind==='bbultimate'){bb52Init(j);return}
  if(kind==='bbrocket'){j.key=bb47Exact(JUNGLE_SUPPLY,'RECOVER ACCESS KEY');j.factory=bb47Exact(BANK_FACTORY,'ROCKET FACTORY · CONTROL ROOM',{bankFactory:true});j.exit=bb47Point(48,91,'FRIENDLY BASE');for(let i=0;i<3;i++)bb47Guard(j,BANK_FACTORY.x+(i-1)*3,BANK_FACTORY.z+5,4700+i);bb47Set(j,j.key,'RECOVER FACTORY ACCESS KEY')}
- if(kind==='bbvalues'){j.key=bb47Point(JUNGLE_HQ.x+8,JUNGLE_HQ.z+37,'COLLECT REHABILITATION FILE');j.mansion=bb47Exact(MORFIA_HALL,'ANDREW LATE · MANSION',{insideHQ:true});j.exit=bb47Point(JUNGLE_HQ.x,JUNGLE_HQ.z+67,'RETURN TO BASE');j.person={...j.mansion,yaw:0,walk:0,hp:100};bb47Set(j,j.key,'RECOVER THE CASE FILE')}
+ if(kind==='bbvalues'){j.key=bb47Point(JUNGLE_HQ.x+8,JUNGLE_HQ.z+37,'COLLECT REHABILITATION FILE');j.mansion=bb47Exact(MORFIA_HALL,'ANDREW LATE · MANSION',{insideHQ:true});j.exit=bb47Point(JUNGLE_HQ.x,JUNGLE_HQ.z+67,'RETURN TO BASE');j.person={...j.mansion,yaw:0,walk:0,hp:100};bb64PrisonInit(j);bb47Set(j,j.key,'RECOVER THE CASE FILE')}
 };
 const bb47Assets=initAssets;initAssets=function(){if(bb47Active()){captureAssets=[];return}return bb47Assets()};
 const bb47Air=jungleAirEligible;jungleAirEligible=function(){return !bb47Active()&&bb47Air()};
@@ -5461,9 +5461,9 @@ const bb47ValuesQuiz=[
  ['What should happen during a heated disagreement?','Pause and speak calmly','Use threats','Safety and respect come first.']
 ];
 function bb47Course(j,title,pages,bank,done){
- let page=0,questions=shuffle([...bank]).slice(0,5),index=0;j.course=true;
- function read(){if(jobRun!==j)return;const p=pages[page];bbRCScreen(title,'READING · '+(page+1)+' / '+pages.length,p[0]+' — '+p[1]);if(page>0)button('PREVIOUS',()=>{page--;read()});button(page===pages.length-1?'START FIVE-QUESTION QUIZ':'NEXT PAGE ▶',()=>{if(++page<pages.length)read();else quiz()})}
- function quiz(){if(jobRun!==j)return;const q=questions[index];bbRCScreen(title,'QUESTION '+(index+1)+' / 5',q[0]);for(const a of shuffle([q[1],q[2]]))button(a,()=>{if(a!==q[1]){feedback.textContent='Try again. '+q[3];return}options.replaceChildren();feedback.textContent='Correct! '+q[3];button(index===4?'COMPLETE COURSE':'NEXT QUESTION ▶',()=>{if(jobRun!==j)return;if(++index<5){quiz();return}bbRCDismiss();j.course=false;try{const key='bb47-course-'+j.kind;gameStorage.setItem(key,'1');academyStatus()}catch{}done()})})}
+ let page=0,questions=shuffle([...bank]).slice(0,5),index=0,locked=false;j.course=true;
+ function read(){if(jobRun!==j)return;const p=pages[page];bbRCScreen(title,'READING · '+(page+1)+' / '+pages.length,p[0]+' — '+p[1]);if(j.kind==='bbvalues'){const art=bb64ValuesArt(page,p);if(art)options.append(art)}if(page>0)button('PREVIOUS',()=>{page--;read()});button(page===pages.length-1?'START FIVE-QUESTION QUIZ':'NEXT PAGE ▶',()=>{if(++page<pages.length)read();else quiz()})}
+ function quiz(){if(jobRun!==j||!j.course||modal.hidden)return;locked=false;const q=questions[index];bbRCScreen(title,'QUESTION '+(index+1)+' / 5',q[0]);for(const a of shuffle([q[1],q[2]]))button(a,()=>{if(locked||jobRun!==j||!j.course||modal.hidden)return;if(a!==q[1]){feedback.textContent='Try again. '+q[3];return}locked=true;options.replaceChildren();feedback.textContent='Correct! '+q[3];const expected=index;setTimeout(()=>{if(jobRun!==j||!j.course||modal.hidden||index!==expected)return;if(++index<questions.length){quiz();return}bbRCDismiss();j.course=false;try{const key='bb47-course-'+j.kind;gameStorage.setItem(key,'1');learningRecord(key,5);academyStatus()}catch{}done()},850)})}
  read()
 }
 function bb47Reach(p){return p&&collectionZoneContains(p)&&Math.abs(player.y-p.y)<1.4}
@@ -5491,8 +5491,8 @@ const bb47Tick=updateJob;updateJob=function(dt){
  if(j.kind==='bbvalues'){
   if(j.step>=2)bb47Follow(j,dt,[j.person]);
   if(j.step===0&&bb47Reach(t)){bb47Collect(j,t);j.step=1;bb47Set(j,j.mansion,'CASE FILE COLLECTED · MEET ANDREW LATE AT THE MANSION')}
-  else if(j.step===1&&bb47Reach(t)&&modal.hidden){bb47Course(j,'RESPECTFUL RELATIONSHIPS · REHABILITATION',bb47ValuesPages,bb47ValuesQuiz,()=>{bb47Collect(j,j.mansion);j.step=2;j.trail=[{x:player.x,z:player.z,y:player.y}];bb47Set(j,j.exit,'COURSE PASSED · ANDREW LATE AGREES TO RETURN TO BASE')});return true}
-  else if(j.step===2&&bb47Reach(t)&&dist(j.person,j.exit)<7){bb47Collect(j,t);finishMission(true,'OPERATION RESPECT · REHABILITATION ESCORT COMPLETE');return true}
+  else if(j.step===1&&bb47Reach(t)&&modal.hidden){bb47Course(j,'RESPECTFUL RELATIONSHIPS · REHABILITATION',bb47ValuesPages,bb47ValuesQuiz,()=>{bb47Collect(j,j.mansion);j.step=2;j.trail=[{x:player.x,z:player.z,y:player.y}];bb64RespectStage(j,2)});return true}
+  else if(j.step>=2){if(bb64RespectTick(j))return true}
  }
  return false
 };
@@ -5509,7 +5509,7 @@ const bb47Guide=missionGuide;missionGuide=function(...a){if(bb47Active()&&!finis
 const bb47HUD=jobHUD;jobHUD=function(){if(!bb47Active())return bb47HUD();const j=jobRun;$('roundLabel').textContent=jobSelected.name.toUpperCase();$('objective').textContent=j.target?.label||'MISSION COMPLETE';$('rivalLabel').textContent=j.kind==='bbpuppies'?'DOGS RESCUED':'OBJECTIVES';$('rivalScore').textContent=j.kind==='bbpuppies'?(j.step?4:0):j.collectedZones.length};
 const bb47Nav=objectiveNavHUD;objectiveNavHUD=function(...a){const out=bb47Nav(...a);if(bb47Active()&&!finishResult){const t=objectiveTarget();if(t)$('objectiveNavName').textContent=t.name}return out};
 const bb47Geo=jobGeometry;jobGeometry=function(){if(!bb47Active())return bb47Geo();const j=jobRun;if(j.target)collectionZone(j.target,false);if(j.kind==='bbsurvival'){for(const p of [j.water,...j.food])if(!p.done&&dist(player,p)<52){box(p.x,p.y+.02,p.z,.7,.55,.65,p===j.water?'#4c97b6':'#b08a55');box(p.x,p.y+.57,p.z,.7,.05,.65,'#d7cfa7')}}if(j.kind==='bbpuppies'){for(const a of j.dogs)if(dist(player,a)<70)dogModel(a,a.stateData);if(j.step===0&&dist(player,j.farm)<50){for(const z of [-2,2])for(let x=-2;x<=2;x+=.32)box(j.farm.x+x,j.farm.y,j.farm.z+z,.055,.9,.055,'#555c5d');for(const z of [-2,2])box(j.farm.x,j.farm.y+.8,j.farm.z+z,4,.07,.07,'#555c5d')}}
- if(j.kind==='bbvalues'&&dist(player,j.person)<70)humanModel(j.person,{color:'#45515c',secondary:'#222c36',body:{fashion:8,build:1},appearance:{skinColor:'#ba896a',hair:'#483b31',hairStyle:2},stripes:0},j.person.walk||0,false);
+ if(j.kind==='bbvalues'&&dist(player,j.person)<70)bb64LateModel(j.person);
  if(j.kind==='bbultimate')bb52Geometry(j);
  if(j.kind==='bbrocket'&&dist(player,j.factory)<55){const p=j.factory;box(p.x+1.6,p.y,p.z,.75,1.0,.62,'#43565e');box(p.x+1.6,p.y+1.0,p.z,.7,.45,.12,j.step>=2?'#71d89e':'#d99a57')}
  if(j.kind==='bbpuppies'&&j.logBroken)for(const b of bb47Blocks){if(dist(player,{x:b[0],z:b[1]})<80){box(b[0],.1,b[1],b[2],.18,.40,'#8e653e');box(b[0],.9,b[1],b[2],.13,.40,'#997552');for(const x of [-3,3])box(b[0]+x,0,b[1],.3,1.35,.3,'#765237')}}
@@ -7000,5 +7000,103 @@ const bb63Geometry=dynamicGeometry;dynamicGeometry=function(...a){
  try{for(const g of guides)bb53DrawGuide(g);const out=new Float32Array(base.length+vertices.length);out.set(base);out.set(vertices,base.length);return out}
  finally{vertices=previous}
 };
+
+
+/* V64 — original fictional Respect escort, course illustrations, and alternating jungle insertions. */
+function bb64ValuesArt(i,p){
+ const el=document.createElement('canvas');el.className='bb58-diagram';el.width=1000;el.height=330;el.style.cssText='width:100%;max-height:165px;object-fit:contain;border-radius:12px;margin:6px 0';el.setAttribute('role','img');el.setAttribute('aria-label',p[0]+': '+p[1]);
+ const g=el.getContext('2d');if(!g)return null;g.scale(2,2);
+ const bg=g.createLinearGradient(0,0,500,165);bg.addColorStop(0,'#163a42');bg.addColorStop(1,'#0e222c');g.fillStyle=bg;g.fillRect(0,0,500,165);
+ const labels=[['EQUAL VOICES','Your choice · my choice'],['ASK FIRST','Respect a no'],['PERSONAL SPACE','Let each person choose'],['ASK FOR HELP','Feelings are normal'],['MAKE IT RIGHT','Apologise · change'],['STAY CALM','Pause · listen'],['OWN GOALS','Support each other'],['THINK CRITICALLY','Check the message'],['REAL STRENGTH','Kindness · courage'],['KEEP LEARNING','Actions matter']];
+ const colors=['#6bd9c8','#e2ad73','#8fc7f2','#e7a2a7','#bf9af2'];
+ function rr(x,y,w,h,r,col){g.fillStyle=col;g.beginPath();g.roundRect?g.roundRect(x,y,w,h,r):g.rect(x,y,w,h);g.fill()}
+ function txt(s,x,y,size,col){g.fillStyle=col;g.font='700 '+size+'px system-ui';g.textAlign='center';g.fillText(s,x,y)}
+ function person(x,skin,shirt,hair){rr(x-25,76,50,54,10,shirt);rr(x-11,63,22,18,4,skin);rr(x-20,38,40,35,8,skin);rr(x-21,34,42,12,5,hair);rr(x-11,51,4,5,2,'#27313a');rr(x+7,51,4,5,2,'#27313a');rr(x-5,63,10,2,1,'#744f43');rr(x-33,84,9,31,4,skin);rr(x+24,84,9,31,4,skin)}
+ person(92,'#ca946d',colors[i%5],'#38322f');person(408,'#9e6f51',colors[(i+2)%5],'#202c36');
+ rr(147,36,206,76,14,'#e8f1e6');txt(['=','?','↔','♥','✓','Ⅱ','★','?','✦','↗'][i],250,70,32,'#19736e');txt(labels[i][0],250,96,14,'#17383c');
+ txt(labels[i][1],250,145,15,'#dceae3');return el;
+}
+const bb64LateOutfit={color:'#18191c',secondary:'#673a2c',body:{fashion:4,build:1,hairChoice:8,beard:4,beardColor:1,footwear:4,tattoo:1},appearance:{skinColor:'#c18d70',hair:'#242129',hairStyle:0,eyeStyle:2},stripes:0};
+function bb64LateModel(p){
+ humanModel(p,bb64LateOutfit,p.walk||0,false);
+ // Original block-built cigar, with a small ember; no external skin texture.
+ local(p,.10,1.52,.29,.058,.062,.23,'#794b30');local(p,.10,1.525,.41,.060,.062,.035,'#b88e50');local(p,.10,1.525,.43,.047,.048,.019,'#d97b38');
+}
+const bb64Outfit=enemySoldierOutfit;enemySoldierOutfit=function(b){
+ if(!b?.bb64Goon)return bb64Outfit(b);
+ const i=b.bb64Goon-1;return {color:['#eff1eb','#28588a','#16191e'][i%3],secondary:['#353a43','#544537','#2c3034'][i%3],body:{fashion:4,build:i%2?1:0,hairChoice:[8,1,3,6,2][i%5],beard:[4,0,3,5,1][i%5],beardColor:i%3?1:2,footwear:2},appearance:{skinColor:['#bd8e70','#d5aa84','#a47759'][i%3],hair:['#2e2623','#75533a','#302b28'][i%3],eyeStyle:2},weapon:'#303a42',weaponKind:b.enemyWeapon};
+};
+function bb64PrisonInit(j){
+ const x=j.mansion.x,z=j.mansion.z+200;j.prison={x,z,y:0};j.parts=[];j.ambush=[];j.guardSerial=0;
+ const inside=(xx,zz)=>Math.abs(xx-x)<35&&Math.abs(zz-z)<34;
+ const moved=(o,k,n)=>{bb52Moved.push([o,k,o[k]]);o[k]=n};
+ for(const t of jungleTrees)if(inside(t.x,t.z)){const i=t.index,shift=-700-t.z-(i||0)*.025;moved(t,'z',t.z+shift);const perch=junglePerches[i];if(perch)moved(perch,'z',perch.z+shift);for(const b of arenas[JUNGLE_MAP].blocks)if(b[7]===i&&['tree','branch'].includes(b[6]))moved(b,1,b[1]+shift)}
+ for(const b of jungleShrubs)if(inside(b[0],b[1]))moved(b,1,-720-b[1]*.015);
+ const part=(dx,y,dz,w,h,d,col,solid=false)=>bb52Part(j,'prison',x+dx,y,z+dz,w,h,d,col,solid);
+ const stone='#777f80',dark='#39464c',trim='#a8b2aa',water='#236a7b';
+ part(0,.012,0,50,.03,44,'#9d9f93');
+ // Broad water moat and bank barriers, leaving the north bridge open.
+ part(-28,.049,0,7,.05,58,water);part(28,.049,0,7,.05,58,water);part(0,.049,26,49,.05,7,water);
+ for(const k of [-1,1]){part(k*15.5,.049,-26,18,.05,7,water);part(k*31.5,0,0,.24,2,58,dark,true);part(k*17.5,0,-29.5,28,.18,.40,trim);part(k*17.5,.18,-29.5,28,1.3,.20,dark,true)}
+ part(0,0,29.5,63,1.5,.20,dark,true);
+ part(0,.025,-26,9,.12,13,'#66747a');for(const k of [-1,1]){part(k*4.25,.14,-26,.18,1.1,13,dark,true);for(let q=-31;q<=-21;q+=2)part(k*4.25,.14,q,.24,1.2,.24,trim)}
+ for(const k of [-1,1]){part(k*24,0,0,1.4,9,44,stone,true);part(k*24,9,0,2,.55,45,trim);part(k*15,0,-21,18,9,1.5,stone,true)}
+ part(0,0,21,49,9,1.5,stone,true);part(0,9,21,50,.55,2,trim);
+ // Two open steel door leaves, leaving the entrance and bridge traversable.
+ part(0,6.5,-21,12,2.8,2,stone,true);for(const k of [-1,1]){part(k*6.4,0,-21,1.2,6.7,2.2,trim,true);part(k*5.8,0,-18.2,.37,6.2,5.3,dark,true);for(let n=0;n<5;n++)part(k*5.57,.9+n*1.05,-18.2,.13,.16,5.15,'#87999d')}
+ for(const dx of [-21,21])for(const dz of [-18,18]){part(dx,0,dz,6,12,6,stone,true);part(dx,12,dz,7,.5,7,trim);part(dx,12.5,dz,6.8,1,6.8,dark);part(dx,10.4,dz-3.06,2.5,.9,.15,'#243b45');part(dx,10.4,dz+3.06,2.5,.9,.15,'#243b45')}
+ // Inner cell blocks and clear central walkway.
+ for(const k of [-1,1]){part(k*15,0,6,13,5.5,21,'#87928d',true);part(k*15,5.5,6,14,.4,22,dark);for(let n=-2;n<=2;n++){part(k*8.42,2.3,6+n*3.5,.10,1.8,2.1,'#253a45');for(let b=-1;b<=1;b++)part(k*8.34,2.3,6+n*3.5+b*.53,.1,1.8,.07,trim)}}
+ part(0,0,14,8,3,.6,dark,true);part(0,.02,4,8,.045,14,'#b8b9ad');
+ j.rendezvous=bb47Point(x,j.mansion.z+38,'CLEAR MANSION GOONS');
+ j.road=bb47Point(x,j.mansion.z+104,'ESCORT ROUTE · CLEAR AMBUSH');
+ j.approach=bb47Exact({x,z:z-34,y:0},'PRISON BRIDGE · CLEAR GOONS');
+ j.exit=bb47Exact({x,z:z+2,y:0},'PRISON · SECURE HANDOVER');navCache.clear();buildMap(true)
+}
+const bb64Land=jungleLandscape;jungleLandscape=function(...a){const ret=bb64Land(...a);if(mode==='play'&&jobRun?.kind==='bbvalues'&&jobRun.prison){const j=jobRun;for(const p of j.parts)box(p.x,p.y,p.z,p.w,p.h,p.d,p.col);bbGriffinSign(j.prison.x,7.2,j.prison.z-22.1,'SECURE PRISON',1)}return ret};
+function bb64Goons(j,p,count){
+ const out=[];for(let i=0;i<count;i++){
+  const side=i%2?-1:1,q=bb44FindFoot(p.x+side*(5+i*2),p.z+(i<2?4:-4),0,0,18);
+  if(!q)continue;const id=6400+j.guardSerial++,b=makeBot(id),hp=Math.round(105*diffSpec().hp);
+  Object.assign(b,q,{bb64Goon:1+j.guardSerial,humanEnemy:true,hunter:false,boss:false,objectiveBoss:false,name:'LATE · GOON',scale:1,hp,maxHp:hp,enemyWeapon:i%2?'sidearm':'rifle',safePose:{...q},cooldown:2+i*.4,yaw:Math.atan2(player.x-q.x,player.z-q.z)});bots.push(b);j.guards.push(b);out.push(b)
+ }return out
+}
+function bb64Vehicle(j,p,air=false){
+ const q=air?{x:p.x+18,z:p.z-12,y:14}:patrolSpawn(p.x+15,p.z+5);if(!q)return null;
+ const v={...q,y:air?14:0,id:6490+j.guardSerial++,name:air?'GOON ATTACK HELICOPTER':'GOON ARMOURED JEEP',type:air?'helicopter':'jeep',patrol:true,yaw:0,gunYaw:0,w:air?3.2:2.4,d:air?6.4:4.4,h:air?2.75:2.55,color:'#49545b',maxHp:air?30:230,hp:air?30:230,hits:0,cooldown:3.8,flash:0,phase:1.7,route:[],nav:0,goal:null,stuck:0,damageFlash:0,smokeClock:0,failT:0,pilotEjected:false,crash:null};junglePatrols.push(v);return v
+}
+function bb64RespectStage(j,s){
+ j.step=s;j.ambush=[];j.stageSpawn=false;
+ const target=s===2?j.rendezvous:s===3?j.road:s===4?j.approach:j.exit;
+ const notice=['','', 'COURSE PASSED · ANDREW LATE REJECTS ITS LESSONS · ESCORT TO PRISON','MANSION SECURED · ESCORT THROUGH THE JUNGLE','ROUTE SECURED · FIGHT THE PRISON GOONS','PRISON SECURED · CROSS THE BRIDGE AND HAND HIM OVER'][s];
+ bb47Set(j,target,notice);
+ if(s===2){j.stageSpawn=true;j.ambush=bb64Goons(j,target,3)}
+}
+function bb64RespectTick(j){
+ const t=j.target,d=dist(player,t);
+ if(j.step<5&&!j.stageSpawn&&d<43){j.stageSpawn=true;j.ambush=bb64Goons(j,t,j.step===4?4:3);if(j.step===3)bb64Vehicle(j,t);if(j.step===4){bb64Vehicle(j,t);bb64Vehicle(j,t,true)}}
+ if(j.step<5){if(!j.stageSpawn||j.ambush.some(b=>b.hp>0)||d>6||dist(j.person,t)>15)return false;bb47Collect(j,t);bb64RespectStage(j,j.step+1);return false}
+ if(bb47Reach(t)&&dist(j.person,t)<7){bb47Collect(j,t);finishMission(true,'OPERATION RESPECT · PRISON HANDOVER COMPLETE');return true}return false
+}
+const bb64Objective=objectiveTarget;objectiveTarget=function(...a){
+ const j=jobRun;if(bb47Active()&&j.kind==='bbvalues'&&!finishResult&&j.step>=2&&j.step<5&&j.stageSpawn){const live=j.ambush.filter(b=>b.hp>0).sort((a,b)=>dist(player,a)-dist(player,b));if(live.length&&dist(player,j.target)<60)return {p:live[0],name:'GOONS · '+live.length+' LEFT'}}
+ const target=bb64Objective(...a);
+ // Random deployments can be on the opposite side of the canyon; route to the existing crossing.
+ if(bb47Active()&&target?.p&&player&&j.kind!=='bbpuppies'&&((player.z>CANYON.south+1&&target.p.z<CANYON.north)||(player.z<CANYON.north-1&&target.p.z>CANYON.south))){const north=target.p.z<CANYON.north;return {p:{x:CANYON.x,z:north?CANYON.south+CANYON.ramp:CANYON.north-CANYON.ramp,y:0},name:'CROSS LOG BRIDGE'}}
+ return target
+};
+// First-aid multiple-choice questions also advance automatically; physical practice remains manual.
+const bb64FirstAid=firstAidAnswer;firstAidAnswer=function(i){const m=firstAidModal,q=firstAidStep();const good=m&&q?.options&&!m.ready&&i===q.answer;const result=bb64FirstAid(i);if(good&&m.ready)setTimeout(()=>{if(firstAidModal===m&&firstAidStep()===q&&m.ready)firstAidContinue()},850);return result};
+const bb64Start=start;
+function bb64Deployment(zip,origin){
+ const home=bb44FootPoint(INSERT_DROP.x,INSERT_DROP.z,0)||safeGround(INSERT_DROP.x,INSERT_DROP.z);
+ if(!zip){Object.assign(player,home,{yaw:Math.PI,vy:0,inv:Math.max(player.inv||0,7)});announce('FRIENDLY HQ · HELIPAD LANDING');return}
+ let goal=null;for(let n=0;n<24&&!goal;n++){const a=Math.random()*Math.PI*2,r=12+Math.random()*28;const x=origin.x+Math.cos(a)*r,z=origin.z+Math.sin(a)*r;if(z>CANYON.north-8&&z<CANYON.south+7||z>LIMIT-4||z<worldMinZ()+4)continue;goal=bb44FootPoint(x,z,0)}
+ if(!goal)goal=home;const from={x:goal.x+2,z:goal.z+5,y:goal.y+12};playerChute={bb64Zip:true,origin:from,goal,t:0,duration:3.2};Object.assign(player,from,{yaw:Math.PI,vy:0,inv:Math.max(player.inv||0,8)});announce('ZIPLINE INSERTION · HOLD ON')
+}
+start=function(...a){const was=mode,ret=bb64Start(...a);if(was!=='play'&&mode==='play'&&map===JUNGLE_MAP&&match==='contract'&&player){const origin={x:player.x,z:player.z};bb64Deployment(Math.random()<.5,origin);refreshMissionGuide();updateHUD()}return ret};
+const bb64Insertion=beginInsertion;beginInsertion=function(...a){const result=bb64Insertion(...a);if(map===JUNGLE_MAP&&insertionActive()&&Math.random()<.5){const origin={x:48,z:92};finishInsertion();bb64Deployment(true,origin)}return result};
+const bb64Chute=tickPlayerChute;tickPlayerChute=function(dt){const q=playerChute;if(!q?.bb64Zip)return bb64Chute(dt);q.t+=dt;const u=clamp(q.t/q.duration,0,1);Object.assign(player,{x:q.origin.x+(q.goal.x-q.origin.x)*u,z:q.origin.z+(q.goal.z-q.origin.z)*u,y:q.origin.y+(q.goal.y-q.origin.y)*u,vy:0});if(u>=1){bb44RestoreFoot(q.goal,'',4);announce('ZIPLINE LANDING COMPLETE · ON FOOT')}return true};
+const bb64Geo=dynamicGeometry;dynamicGeometry=function(...a){const base=bb64Geo(...a),q=playerChute;if(!q?.bb64Zip)return base;const old=vertices;vertices=[];try{roundSegment(V(q.origin.x,q.origin.y+3,q.origin.z),V(q.goal.x,q.goal.y+1.4,q.goal.z),.035,.035,'#b7c3bf',6);const out=new Float32Array(base.length+vertices.length);out.set(base);out.set(vertices,base.length);return out}finally{vertices=old}};
 
 })();
