@@ -959,14 +959,14 @@ fxType.bb_grenade_launcher='rocket';fxType.bb_rocket_launcher='rocket';fxType.bb
 const loadoutKey='bb-combat-loadout-v2';
 function defaultCombatLoadout(){
  const rot=guns.filter(g=>weaponVisual(g)==='rotary'&&owned.has(g.id)).sort((a,b)=>b.dmg/b.rate-a.dmg/a.rate)[0];
- return [rot?.id||(guestStarter?'hunterrotary':'mini'),'bb_grenade_launcher','bb_rocket_launcher',owned.has('academy_bazooka')?'academy_bazooka':'bazooka','bb_uzimax'];
+ return [rot?.id||'hunterrotary','bb_grenade_launcher','bb_rocket_launcher','academy_bazooka','bb_uzimax'];
 }
 function readCombatLoadout(){
  const defaults=defaultCombatLoadout();try{const a=JSON.parse(localStorage.getItem(loadoutKey)||'null');if(Array.isArray(a)&&a.length===5){const used=new Set();return a.map((id,i)=>{const valid=item(guns,id)&&(owned.has(id)||defaults.includes(id)||newCombatGuns.some(g=>g.id===id));const next=valid&&!used.has(id)?id:!used.has(defaults[i])?defaults[i]:defaults.find(v=>!used.has(v));used.add(next);return next})}}catch(e){}
  return defaults;
 }
 let combatSlot=0,runCombatLoadout=null,combatMag=new Map(),combatLoadoutPlayer=null;
-function useCombatLoadout(){return (!guestStarter||campaign()||map===JUNGLE_MAP)&&!['friend','clay','race'].includes(match)&&!ringMode()}
+function useCombatLoadout(){return (!guestStarter||campaign()||map===JUNGLE_MAP||map===CITY_MAP||map===bbGresMap)&&!['friend','clay','race'].includes(match)&&!ringMode()}
 function applyCombatSlot(n,initial=false){
  if(!runCombatLoadout||!player)return;
  if(!initial&&weaponSlot==='gun'&&active===runCombatLoadout[combatSlot])combatMag.set(active,player.ammo);
@@ -6756,14 +6756,25 @@ const bb61Hit=hitBot;hitBot=function(b,damage,freeze,head,source,bounced,locatio
  return bb61Hit(b,damage,freeze,head,source,bounced,location);
 };
 function bb61Demolish(p,impact,source){
- const shape=bb61Rect(p,impact);if(!shape)return;
- const unique=new Set();
- for(const b of shape.walls){const k=wallKey(b);if(!k||unique.has(k))continue;unique.add(k);breachPiece(b,V(b[0],Math.max(shape.y+.8,p.y),b[1]))}
+ const shape=bb70Tower(p,impact)||bb61Rect(p,impact)||bb70Adjacent(p,impact);if(!shape)return;
+ const groups=new Map(),hit=impact?.wallBlock,hitKey=wallKey(hit);
+ for(const b of shape.walls){
+  if(!wallKey(b)||wallIsBroken(b))continue;
+  const face=b[2]>=b[4]?(b[1]<shape.z?'north':'south'):(b[0]<shape.x?'west':'east');
+  if(!groups.has(face))groups.set(face,[]);groups.get(face).push(b)
+ }
+ const distance=b=>Math.hypot(Math.max(0,Math.abs(p.x-b[0])-b[2]/2),Math.max(0,Math.abs(p.z-b[1])-b[4]/2),Math.max(0,(b[5]||0)-p.y,p.y-((b[5]||0)+b[3])));
+ const rank=a=>a.some(b=>b===hit||hitKey&&wallKey(b)===hitKey)?-1:Math.min(...a.map(distance));
+ const chosen=[...groups.values()].sort((a,b)=>rank(a)-rank(b)).slice(0,shape.tower?4:2);
+ const unique=new Set();let count=0;
+ for(const face of chosen){let removed=false;for(const b of face){const k=wallKey(b);if(unique.has(k))continue;unique.add(k);removed=breachPiece(b,V(b[0],(b[5]||0)+Math.min(.8,b[3]/2),b[1]))||removed}if(removed)count++}
+ if(!count)return;
+ if(bb61Blast)bb61Blast.structureHandled=true;
  for(const b of bots){
-  if(!bb61Hostile(b)||!b.humanEnemy||bb61Boss(b)||Math.abs(b.x-shape.x)>shape.w/2+.1||Math.abs(b.z-shape.z)>shape.d/2+.1||(b.y||0)<shape.y-.5||(b.y||0)>shape.y+shape.h-.1)continue;
+  if(!bb70Soldier(b)||Math.abs(b.x-shape.x)>shape.w/2+.1||Math.abs(b.z-shape.z)>shape.d/2+.1||(b.y||0)<shape.y-.5||(b.y||0)>shape.y+shape.h+.1)continue;
   hitBot(b,Math.max(10000,b.hp*20),false,false,source,false,{zone:'area',point:V(b.x,b.y+1,b.z),normal:null});
  }
- if(unique.size)announce('BUILDING BREACHED · INTERIOR GUARDS CLEARED');
+ announce(shape.tower?'LOOKOUT TOWER BREACHED':count+' BUILDING WALL'+(count===1?'':'S')+' BREACHED');
 }
 const bb61Vehicle=hqVehicleDamage;hqVehicleDamage=function(v,damage,source,impact){
  if(bb61On()&&bb61Heavy(source)&&v&&!v.mounted&&!v.destroyed&&v!==hqRide?.vehicle&&v!==cityRide?.car&&!v.extraction&&/heli|jeep|gunship|armor|chinook|truck/i.test([v.type,v.name].join(' '))){
@@ -6773,7 +6784,7 @@ const bb61Vehicle=hqVehicleDamage;hqVehicleDamage=function(v,damage,source,impac
  return bb61Vehicle(v,damage,source,impact);
 };
 const bb61Boom=boom;boom=function(s,p,impact=null){
- if(!bb61On()||!bb61Heavy(s.weapon))return bb61Boom(s,p,impact);
+ if(!bb61On()||!bb69TreeWeapon(s))return bb61Boom(s,p,impact);
  const previous=bb61Blast;bb61Blast={direct:impact?.bot||null};
  try{bb61Demolish(p,impact||surfaceAt(p),s.weapon);return bb61Boom(s,p,impact)}finally{bb61Blast=previous}
 };
@@ -7526,7 +7537,7 @@ const bb69Riders=treePlatformActors;treePlatformActors=function(t,...a){
 };
 const bb69Clear=ensureRobotClear;ensureRobotClear=function(b,...a){if(b.treePlatformFall||b.bb68Fall)return;return bb69Clear(b,...a)};
 const bb69Hit=hitBot;hitBot=function(b,dmg,...a){
- if(bb69BlastRiders?.has(b)&&b.hp>0&&dmg>=b.hp)dmg=Math.max(0,b.hp-1);
+ if(bb69BlastRiders?.has(b)&&!b.humanEnemy&&b.hp>0&&dmg>=b.hp)dmg=Math.max(0,b.hp-1);
  if(dmg<=0)return;return bb69Hit(b,dmg,...a)
 };
 const bb69Ray=raycast;raycast=function(o,d,max,...a){
@@ -7548,4 +7559,52 @@ const bb69Ray=raycast;raycast=function(o,d,max,...a){
  return {distance:nearest,point:add(o,mul(d,nearest)),zone:'wall',normal:mul(d,-1),surfaceKind:'tree',tree,wallBlock:block,bot:null,core:null,animal:null,vehicle:null,ally:null,fortGate:null}
 };
 
+
+/* V70 — town loadouts, paired building breaches and instant arcade blast defeats. */
+const bb70WallKey=wallKey;wallKey=function(b){return b?.[6]==='hqTowerRail'?b:bb70WallKey(b)};
+function bb70Tower(p,impact){
+ if(map!==JUNGLE_MAP)return null;
+ const hit=impact?.wallBlock, direct=/^hqTower/.test(hit?.[6]||'');
+ const decks=hqBlocks.filter(b=>b[6]==='hqTowerDeck'&&Math.abs(p.x-b[0])<=b[2]/2+1&&Math.abs(p.z-b[1])<=b[4]/2+1&&(direct||Math.abs(p.y-(b[5]+b[3]))<1.8));
+ if(!decks.length)return null;
+ const d=decks.sort((a,b)=>Math.hypot(a[0]-p.x,a[1]-p.z)-Math.hypot(b[0]-p.x,b[1]-p.z))[0],y=d[5]+d[3];
+ const walls=hqBlocks.filter(b=>b[6]==='hqTowerRail'&&Math.abs(b[0]-d[0])<=d[2]/2+.2&&Math.abs(b[1]-d[1])<=d[4]/2+.2&&Math.abs(b[5]-y)<.3);
+ return walls.length?{x:d[0],z:d[1],w:d[2],d:d[4],y:y-3.75,h:6.5,walls,tower:true}:null
+}
+function bb70Adjacent(p,impact){
+ const hit=impact?.wallBlock;if(!bb61Wall(hit)||wallIsBroken(hit))return null;
+ const [x,z,w,h,d,y=0,kind]=hit,wide=w>=d;
+ const pool=cityPhysicsNear(x,z,Math.max(w,d)+5).filter(b=>b!==hit&&bb61Wall(b)&&!wallIsBroken(b)&&b[6]===kind&&Math.abs((b[5]||0)-y)<.45&&(b[2]>=b[4])!==wide);
+ const gap=b=>Math.hypot(Math.max(0,Math.abs(b[0]-x)-(b[2]+w)/2),Math.max(0,Math.abs(b[1]-z)-(b[4]+d)/2));
+ const nearest=pool.filter(b=>gap(b)<.7).sort((a,b)=>Math.hypot(p.x-a[0],p.z-a[1])-Math.hypot(p.x-b[0],p.z-b[1]))[0];
+ if(!nearest)return {x,z,w,d,y,h,walls:[hit]};
+ const loX=Math.min(x-w/2,nearest[0]-nearest[2]/2),hiX=Math.max(x+w/2,nearest[0]+nearest[2]/2),loZ=Math.min(z-d/2,nearest[1]-nearest[4]/2),hiZ=Math.max(z+d/2,nearest[1]+nearest[4]/2);
+ return {x:(loX+hiX)/2,z:(loZ+hiZ)/2,w:hiX-loX,d:hiZ-loZ,y,h:Math.max(h,nearest[3]),walls:[hit,nearest]}
+}
+function bb70Soldier(b){return bb61Hostile(b)&&!!(b.humanEnemy||b.fortGunner)&&!bb61Boss(b)}
+const bb70Terrain=blastTerrain;blastTerrain=function(p){if(bb61Blast?.structureHandled)return;return bb70Terrain(p)};
+const bb70HeavySource=s=>bb61Heavy(s)||['storm_combo','suncluster'].includes(typeof s==='string'?s:s?.id);
+const bb70Hit=hitBot;hitBot=function(b,dmg,freeze,head,source,...a){
+ if(bb61On()&&!freeze&&bb70Soldier(b)&&(bb61Blast||bb70HeavySource(source)))dmg=Math.max(dmg,b.hp*20+100);
+ return bb70Hit(b,dmg,freeze,head,source,...a)
+};
+let bb70Smoke=[],bb70SmokePlayer=null;
+const bb70Defeat=queueDefeatScene;queueDefeatScene=function(b,source,loc,outfit,force){
+ if(bb61On()&&(b.humanEnemy||b.fortGunner)&&!bb61Boss(b)&&!b.ally&&!b.escort&&!b.civilian&&(bb61Blast||bb70HeavySource(source))){
+  const p=V(b.x,b.y+.8,b.z);visualBlast(p,1.45,true,source,false,loc);makeBlastCrater(b);bbScorchAdd(bbScorchGround(V(b.x,b.y,b.z),true));
+  if(bb70SmokePlayer!==player){bb70Smoke=[];bb70SmokePlayer=player}
+  const y=floorAt(b.x,b.z,b.y+.25,.025);if(Number.isFinite(y)){bb70Smoke.push({x:b.x,z:b.z,y,born:matchElapsed,phase:Math.random()*6.28});if(bb70Smoke.length>(lite()?8:20))bb70Smoke.shift()}
+  return
+ }
+ return bb70Defeat(b,source,loc,outfit,force)
+};
+const bb70Geo=dynamicGeometry;dynamicGeometry=function(...a){
+ const base=bb70Geo(...a);if(mode!=='play'||!player||bb70SmokePlayer!==player||!bb70Smoke.length)return base;
+ bb70Smoke=bb70Smoke.filter(f=>matchElapsed-f.born<38);if(!bb70Smoke.length)return base;
+ const old=vertices;vertices=[];try{
+ for(const f of bb70Smoke){if(Math.hypot(f.x-player.x,f.z-player.z)>60)continue;const t=matchElapsed-f.born;
+ for(let i=0;i<(lite()?2:4);i++){const u=(t*.45+i*.29+f.phase)%1,s=.20+u*.55;box(f.x+u*.33,f.y+.09+u*1.65,f.z+Math.sin(f.phase+i)*u*.22,s,s*.65,s,['#373737','#494744','#2d2d2d','#55534f'][i],u*2)}}
+ const out=new Float32Array(base.length+vertices.length);out.set(base);out.set(vertices,base.length);return out
+ }finally{vertices=old}
+};
 })();
