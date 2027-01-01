@@ -7259,12 +7259,21 @@ const bb67OpUpdate=updateOperator;updateOperator=function(a,i,dt){
 function bb67CartFollow(j,dt){
  if(!j.person||capturedAirborne()||playerChute)return;
  const a=j.person,q={x:player.x,z:player.z,y:player.y||0},last=j.trail.at(-1);
- if(!last||dist(last,q)>.42||Math.abs(last.y-q.y)>.3){j.trail.push(q);if(j.trail.length>240)j.trail.shift()}
- const t=j.trail[0]||q,d=dist(a,t),advance=j.trail.length>8||dist(a,q)>6;
- a.moving=advance&&d>.08;
- if(a.moving){const k=Math.min(1,dt*7/Math.max(.01,d));a.yaw=Math.atan2(t.x-a.x,t.z-a.z);a.x+=(t.x-a.x)*k;a.z+=(t.z-a.z)*k;a.y+=(t.y-a.y)*Math.min(1,dt*9);a.walk=(a.walk||0)+d*k*5}
- if(advance&&dist(a,t)<.14&&j.trail.length>1)j.trail.shift();
- const o=academySquad.find(b=>b.bb67Role==='pull');if(o){const yaw=a.yaw||0;Object.assign(o,{x:a.x+Math.sin(yaw)*1.65,z:a.z+Math.cos(yaw)*1.65,y:a.y,yaw,moving:a.moving,walk:a.walk||0,gunFlash:0,vehicleMounted:false})}
+ if(!last||dist(last,q)>.34||Math.abs(last.y-q.y)>.24){j.trail.push(q);if(j.trail.length>400)j.trail.shift()}
+ // Keep the puller ten metres behind along the actual breadcrumb trail, with the cage another 1.65m behind.
+ const handover=j.step===5&&dist(player,j.exit)<5,lag=handover?2.3:11.65;
+ let total=0,prev=a;for(const p of j.trail){total+=Math.hypot(p.x-prev.x,p.z-prev.z);prev=p}total+=dist(prev,q);
+ let budget=Math.min(Math.max(0,total-lag),dt*Math.min(20,7+Math.max(0,total-lag)*1.25)),moved=0;
+ while(budget>.001&&j.trail.length){
+  const p=j.trail[0],d=dist(a,p);
+  if(d<.045&&Math.abs(a.y-p.y)<.18){if(j.trail.length>1){j.trail.shift();continue}break}
+  const k=Math.min(1,budget/Math.max(.001,d)),yaw=d>.015?Math.atan2(p.x-a.x,p.z-a.z):a.yaw;
+  if(Number.isFinite(yaw))a.yaw=yaw;
+  a.x+=(p.x-a.x)*k;a.z+=(p.z-a.z)*k;a.y+=(p.y-a.y)*Math.min(1,Math.max(k,dt*7));
+  const step=Math.min(d,budget);moved+=step;budget-=step;if(k>=.999&&j.trail.length>1)j.trail.shift();else break
+ }
+ a.moving=moved>.002;a.walk=a.moving?(a.walk||0)+moved*5:0;
+ const o=academySquad.find(b=>b.bb67Role==='pull');if(o){const yaw=a.yaw||0;Object.assign(o,{x:a.x+Math.sin(yaw)*1.65,z:a.z+Math.cos(yaw)*1.65,y:a.y,yaw,moving:a.moving,walk:a.walk,gunFlash:0,vehicleMounted:false})}
  bb67AirTick(j,dt)
 }
 function bb67CartModel(j){const a=j.person,c='#4d575c',r='#9ba7a9';
@@ -7312,15 +7321,15 @@ function bb68RespectRoute(j){
   bb68RoutePoint(48,34,'CHECKPOINT · CROSS THE LOG BRIDGE'),
   bb68RoutePoint(42,-63,'CHECKPOINT · RECOVER ROUTE INTEL'),
   bb68RoutePoint(25,-158,'CHECKPOINT · JUNGLE OUTPOST'),
-  bb68RoutePoint(-36,-242,'CHECKPOINT · SECURE THE TRAIL'),
-  bb68RoutePoint(-57,-329,'CHECKPOINT · MANSION APPROACH'),
+  bb68RoutePoint(-30,-235,'CHECKPOINT · SECURE THE TRAIL'),
+  bb68RoutePoint(-57,-320,'CHECKPOINT · MANSION APPROACH'),
   bb68RoutePoint(JUNGLE_HQ.x+8,JUNGLE_HQ.z+37,'CHECKPOINT · MANSION ACCESS FILE')];
  // If a local clearing is displaced, add a short bridging checkpoint rather than skip ahead.
  const route=[j.bb68Route[0]];
  for(const target of [...j.bb68Route.slice(1),j.mansion]){
   let prev=route.at(-1),tries=0;
-  while(Math.hypot(target.x-prev.x,target.z-prev.z)>139&&tries++<12){
-   const d=Math.hypot(target.x-prev.x,target.z-prev.z),f=95/d,p=bb68RoutePoint(prev.x+(target.x-prev.x)*f,prev.z+(target.z-prev.z)*f,'CHECKPOINT · ROUTE WAYPOINT');
+  while(Math.hypot(target.x-prev.x,target.z-prev.z)>94&&tries++<12){
+   const d=Math.hypot(target.x-prev.x,target.z-prev.z),f=72/d,p=bb68RoutePoint(prev.x+(target.x-prev.x)*f,prev.z+(target.z-prev.z)*f,'CHECKPOINT · ROUTE WAYPOINT');
    if(dist(p,prev)<20||dist(p,target)>=d)break;route.push(p);prev=p
   }
   if(target!==j.mansion)route.push(target)
@@ -7365,7 +7374,7 @@ function bb68JungleBlast(p,r,hit=null,mega=false){
   t.bb68Shattered=true;t.fallPivot=.52;t.fallYaw=Math.atan2(t.x-p.x,t.z-p.z);t.felled=true;t.fallT=1;t.bent=true;t.branchGone=true;t.hits=Math.max(t.hits||0,21);
   if(junglePerches[t.index])junglePerches[t.index].broken=true;
   if(!old)treesDestroyed++;treeReplaceColliders(t);bulletMarks=bulletMarks.filter(m=>m.tree!==t.index);
-  for(const a of riders)treePlatformFallStart(a,t);
+  for(const a of riders){bb69BlastRiders?.add(a);treePlatformFallStart(a,t)}
   bb68Ignite(t,t.x,t.z,0,t.w,t.h,p);count++
  }
  if(count){navCache.clear();buildMap();ensurePlayerTreeClear();announce('TREES SHATTERED · '+count+' · STUMPS BURNING')}
@@ -7390,7 +7399,7 @@ function bb68UrbanBlast(p,r,hit){
    const f=bbGresFelled.get(b);if(f)f.mesh=[];
   }else{if(!wallIsBroken(b))breachPiece(b,p)}
   if(!wallIsBroken(b))continue;
-  bb68DropUrban(b);bb68Ignite(b,b[0],b[1],b[5]||0,Math.max(b[2],b[4]),b[3],p)
+  bb68DropUrban(b);for(const a of bots)if(a.bb68Fall)bb69BlastRiders?.add(a);bb68Ignite(b,b[0],b[1],b[5]||0,Math.max(b[2],b[4]),b[3],p)
  }
 }
 const bb68Bot=updateBot;updateBot=function(b,dt){
@@ -7399,12 +7408,9 @@ const bb68Bot=updateBot;updateBot=function(b,dt){
  if(u>=1){Object.assign(b,f.end);b.bb68Fall=null;b.safePose={...f.end};b.moving=false;b.walk=0;b.cooldown=.7}
 };
 const bb68Boom=boom;boom=function(s,p,impact=null){
- if(mode==='play'&&bb61Heavy(s?.weapon)){
-  const hit=impact||surfaceAt(p),r=Math.min(2.5,Math.max(.8,(s.blast||2.8)*.60));
-  if(map===JUNGLE_MAP)bb68JungleBlast(p,r,hit);
-  else if(map===CITY_MAP||map===bbGresMap)bb68UrbanBlast(p,r,hit)
- }
- return bb68Boom(s,p,impact)
+ if(mode!=='play'||!bb69TreeWeapon(s))return bb68Boom(s,p,impact);
+ const previous=bb69BlastRiders;bb69BlastRiders=new Set();
+ try{const hit=impact||surfaceAt(p),r=Math.min(3.2,Math.max(1.1,(s.blast||2.8)*.85));bb69DestroyTrees(p,r,hit);return bb68Boom(s,p,impact)}finally{bb69BlastRiders=previous}
 };
 bb54FellTrees=function(p,r){return bb68JungleBlast(p,r,null,true)};
 const bb68Geo=dynamicGeometry;dynamicGeometry=function(...a){
@@ -7423,6 +7429,123 @@ const bb68Geo=dynamicGeometry;dynamicGeometry=function(...a){
   }
   const out=new Float32Array(base.length+vertices.length);out.set(base);out.set(vertices,base.length);return out
  }finally{vertices=old}
+};
+
+
+/* V69 — visible short-leg route checkpoints, trailing escort, and launcher canopy impacts. */
+let bb69Route=null,bb69RoutePlayer=null,bb69BlastRiders=null;
+const bb69RouteOn=()=>mode==='play'&&!finishResult&&player&&!playerChute&&!capturedAirborne()&&!insertionActive()&&!extractionMovie()&&!replayDraw&&((map===JUNGLE_MAP&&['contract','extraction'].includes(match))||(map===CITY_MAP&&match==='contract')||(bbGresActive()&&!bbGresRun?.tour&&!bbGresRun?.roaming&&!bbGresRun?.roamPrompt));
+const bb69Dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z,(a.y||0)-(b.y||0));
+function bb69Point(x,z,from,max=12){
+ const q=bb44FindFoot(x,z,0,0,max);
+ return q&&bb69Dist(from,q)<=96&&bb69Dist(from,q)>=12?q:null
+}
+function bb69Checkpoint(from,goal){
+ const d=dist(from,goal),leg=Math.min(80,Math.max(38,d*.50));
+ // In built-up towns, choose a point along an existing navigable street route.
+ if(map!==JUNGLE_MAP){
+  try{
+   const path=cachedPathfind(from,{x:goal.x,z:goal.z,y:0},{r:.43,h:1.82})||[];
+   let p=from,travel=0;
+   for(const q of path){const s=dist(p,q);
+    if(s>.02&&travel+s>=leg){const u=(leg-travel)/s,at=bb69Point(p.x+(q.x-p.x)*u,p.z+(q.z-p.z)*u,from,8);if(at&&dist(at,goal)<d-5)return at;break}
+    travel+=s;p=q
+   }
+  }catch{}
+ }
+ const yaw=Math.atan2(goal.x-from.x,goal.z-from.z);
+ for(const length of [leg,Math.min(65,leg*.8),Math.min(45,leg*.6),25])for(const off of [0,.16,-.16,.32,-.32,.60,-.60]){
+  const q=bb69Point(from.x+Math.sin(yaw+off)*length,from.z+Math.cos(yaw+off)*length,from,12);
+  if(q&&dist(q,goal)<d-8)return q
+ }
+ return null
+}
+function bb69BridgeGoal(t){
+ if(map!==JUNGLE_MAP||!t?.p||t.away)return t;
+ const north=player.z>CANYON.south+1&&t.p.z<CANYON.north-1,south=player.z<CANYON.north-1&&t.p.z>CANYON.south+1;
+ if(!north&&!south)return t;
+ const rope=jobRun?.kind==='bbpuppies'&&jobRun.step>=2,broken=jobRun?.kind==='bbpuppies'&&jobRun.step===1;
+ if(broken)return t;const x=rope?ROPE_X:CANYON.x,aligned=Math.abs(player.x-x)<2.8;
+ const z=north?(aligned?CANYON.north-CANYON.ramp:CANYON.south+CANYON.ramp):(aligned?CANYON.south+CANYON.ramp:CANYON.north-CANYON.ramp);
+ return {p:{x,z,y:0},name:rope?'CROSS THE ROPE BRIDGE':'CROSS THE LOG BRIDGE'}
+}
+const bb69Objective=objectiveTarget;
+objectiveTarget=function(...a){
+ let t=bb69Objective(...a);
+ if(!bb69RouteOn()||!t?.p||t.away){bb69Route=null;return t}
+ if(bb69RoutePlayer!==player){bb69Route=null;bb69RoutePlayer=player}
+ t=bb69BridgeGoal(t);const g=t.p;if(!Number.isFinite(g.x)||!Number.isFinite(g.z))return t;
+ const name=t.name||'NEXT ASSET',d=bb69Dist(player,g);
+ let r=bb69Route;
+ if(r&&(r.arena!==map||r.name!==name||dist(r.goal,g)>14||Math.abs((r.goal.y||0)-(g.y||0))>4)){bb69Route=null;r=null}
+ if(r?.p){
+  const gap=bb69Dist(player,r.p);
+  if(gap<=5.5){bb69Route=null;r=null;showOrderNotice('CHECKPOINT COMPLETE','Continue towards '+name.toLowerCase()+'.')}
+  else if(d<13||gap>99||dist(player,g)<dist(r.p,g)-8){bb69Route=null;r=null}
+  else return {p:r.p,name:'ROUTE CHECKPOINT',bb69Checkpoint:true}
+ }
+ if(d<=98){bb69Route=null;return t}
+ if(r&&r.failed&&matchElapsed<r.retry&&dist(player,r.from)<12)return t;
+ const p=bb69Checkpoint(player,g);
+ if(!p){bb69Route={arena:map,name,goal:{...g},from:{x:player.x,z:player.z},failed:true,retry:matchElapsed+3};return t}
+ bb69Route={arena:map,name,goal:{...g},p};return {p,name:'ROUTE CHECKPOINT',bb69Checkpoint:true}
+};
+const bb69NavHUD=objectiveNavHUD;objectiveNavHUD=function(...a){const out=bb69NavHUD(...a);if(bb69RouteOn()&&bb69Route?.p)$('objectiveNavName').textContent='CHECKPOINT';return out};
+const bb69SquadDest=squadNextDestination;squadNextDestination=function(...a){const target=bb69SquadDest(...a);if(target&&bb69RouteOn()&&bb69Route?.p)return {...target,p:bb69Route.p,detail:'Next route checkpoint'};return target};
+const bb69Start=start;start=function(...a){if(mode!=='play'){bb69Route=null;bb69RoutePlayer=null}return bb69Start(...a)};
+const bb69Geo=dynamicGeometry;dynamicGeometry=function(...a){
+ const base=bb69Geo(...a),p=bb69Route?.p;if(!p||!bb69RouteOn()||dist(player,p)>100)return base;
+ const old=vertices;vertices=[];
+ try{
+  const x=p.x,z=p.z,y=p.y||0,pulse=.5+.5*Math.sin(matchElapsed*3.5);
+  box(x,y+.025,z,3.0,.05,3.0,'#389d86');box(x,y+.078,z,2.65,.025,2.65,'#1a574e');
+  for(const k of [-1,1])for(const l of [-1,1]){box(x+k*1.30,y+.10,z+l*1.30,.22,.30,.22,'#b1ffde')}
+  box(x,y+.12,z,.65,.37,.46,'#45574e');box(x,y+.48,z,.68,.09,.49,'#8ed5bc');box(x,y+.05,z,.09,1.40,.09,'#ade7cf');box(x,y+1.45+pulse*.12,z,.37,.12,.37,'#e6ffe9');
+  const out=new Float32Array(base.length+vertices.length);out.set(base);out.set(vertices,base.length);return out
+ }finally{vertices=old}
+};
+function bb69TreeWeapon(s){
+ if(!s||s.freeze||!s.blast)return false;
+ const w=s.weapon,id=typeof w==='string'?w:(w?.id||'');
+ return ['bb_rocket_launcher','bb_grenade_launcher','academy_bazooka','storm_combo','suncluster'].includes(id)||bb61Heavy(w)||fxProfile(w).kind==='rocket'
+}
+function bb69DestroyTrees(p,r,hit){
+ if(map===JUNGLE_MAP)bb68JungleBlast(p,r,hit);
+ else if(map===CITY_MAP||map===bbGresMap)bb68UrbanBlast(p,r,hit)
+}
+const bb69Grenade=explodeGrenade;explodeGrenade=function(q){
+ if(mode!=='play'||!q?.g||q.g.smoke||q.g.blackout||q.g.freeze||!(q.g.damage>0))return bb69Grenade(q);
+ const old=bb69BlastRiders;bb69BlastRiders=new Set();
+ try{bb69DestroyTrees(q.p,Math.min(3.2,q.g.radius||2.8),surfaceAt(q.p));return bb69Grenade(q)}finally{bb69BlastRiders=old}
+};
+const bb69Riders=treePlatformActors;treePlatformActors=function(t,...a){
+ const out=bb69Riders(t,...a);
+ if(!bb69BlastRiders)return out;
+ for(const b of [...bots,...academySquad])if(b.hp>0&&!b.withdrawn&&!b.treePlatformFall&&b.y>2&&b.y<t.h+3&&Math.hypot(b.x-t.x,b.z-t.z)<3.5&&!out.includes(b))out.push(b);
+ return out
+};
+const bb69Clear=ensureRobotClear;ensureRobotClear=function(b,...a){if(b.treePlatformFall||b.bb68Fall)return;return bb69Clear(b,...a)};
+const bb69Hit=hitBot;hitBot=function(b,dmg,...a){
+ if(bb69BlastRiders?.has(b)&&b.hp>0&&dmg>=b.hp)dmg=Math.max(0,b.hp-1);
+ if(dmg<=0)return;return bb69Hit(b,dmg,...a)
+};
+const bb69Ray=raycast;raycast=function(o,d,max,...a){
+ const base=bb69Ray(o,d,max,...a);
+ if(mode!=='play'||!(map===JUNGLE_MAP||map===CITY_MAP||map===bbGresMap)||!shots.some(s=>s.p===o&&s.d===d&&bb69TreeWeapon(s)))return base;
+ let nearest=base.distance,tree=null,block=null;const end=add(o,mul(d,nearest));
+ const test=(x,z,y,w,h,idx,b)=>{
+  if(x<Math.min(o.x,end.x)-w||x>Math.max(o.x,end.x)+w||z<Math.min(o.z,end.z)-w||z>Math.max(o.z,end.z)+w)return;
+  const t=rayBox(o,d,V(x-w/2,y,z-w/2),V(x+w/2,y+h,z+w/2),nearest);
+  if(t<nearest-.0001){nearest=t;tree=idx;block=b}
+ };
+ if(map===JUNGLE_MAP){
+  for(const t of jungleTrees){if(t.felled||t.bent||!hunterTreeVisible(t))continue;test(t.x,t.z,t.h-2.4,4.8+(t.index%5)*.45,3.5,t.index,null)}
+ }else{
+  const list=map===bbGresMap?bbGresBlocks:cityBlocks;
+  for(const b of list){if(!(map===bbGresMap?bbGresTreeKinds.has(b[6]):b[6]==='city:tree')||wallIsBroken(b))continue;test(b[0],b[1],(b[5]||0)+b[3]-1.7,3.7,2.9,undefined,b)}
+ }
+ if(nearest>=base.distance-.0001)return base;
+ return {distance:nearest,point:add(o,mul(d,nearest)),zone:'wall',normal:mul(d,-1),surfaceKind:'tree',tree,wallBlock:block,bot:null,core:null,animal:null,vehicle:null,ally:null,fortGate:null}
 };
 
 })();
