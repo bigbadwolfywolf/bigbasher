@@ -2460,7 +2460,7 @@ buildMap=function(force=false){
  bbGresLandscape();
  for(const s of [-1,1]){box(s*LIMIT,0,0,.35,1.0,span,'#74865b');box(0,0,s*LIMIT,span,1.0,.35,'#74865b')}
  staticMesh=cityChunkMesh(new Float32Array(vertices));vertices=[];battleMeshMap=map;groundMesh=null;worldMesh=null;staticBSP=null;
- if(wallIsBroken(bbGresWindowPanel))wallMaskGroup(bbGresWindowPanel,false);
+ for(const [key,q] of wallDamage)if(q.breached&&q.arena===map)wallMaskGroup(key,false);
  if(gl&&!contextLost(gl)){gl.bindBuffer(gl.ARRAY_BUFFER,bufStatic);gl.bufferData(gl.ARRAY_BUFFER,staticMesh,gl.STATIC_DRAW)}
 };
 let bbGresRun=null;
@@ -4215,7 +4215,7 @@ function bbRCBuildMesh(r){
  const {x,z}=r.site,Y=r.floorY,wood='#986a3d',trim='#62452e',stone='#77776e',metal='#4a555b',lamp=r.off?'#7ae7b1':'#63d8f4';
  const B=(dx,y,dz,w,h,d,c)=>box(x+dx,y,z+dz,w,h,d,c);
  // Collision geometry is also drawn here, except open railings which get individual bars.
- for(const p of r.parts){if(p.kind==='hqBBRCFence'||p.h===.90&&p.d===.12||p.h===.90&&p.w===.12||p.y===bbRCTowerY&&p.h>=.9&&p.h<=1)continue;B(p.x,p.y,p.z,p.w,p.h,p.d,p.c)}
+ for(const [i,p] of r.parts.entries()){if(wallIsBroken(r.blocks[i])||p.kind==='hqBBRCFence'||p.h===.90&&p.d===.12||p.h===.90&&p.w===.12||p.y===bbRCTowerY&&p.h>=.9&&p.h<=1)continue;B(p.x,p.y,p.z,p.w,p.h,p.d,p.c)}
  // Rough-cut stone foundation and timber planking.
  const stones=['#96938a','#72756e','#85857a','#666961','#a39a86'];
  for(let row=0;row<4;row++)for(let k=0;k<12;k++){
@@ -4291,7 +4291,7 @@ function bbRCBuildMesh(r){
 }
 const bbRCDynamicPrior=dynamicGeometry;dynamicGeometry=function(...args){
  const base=bbRCDynamicPrior(...args),r=bbRC;if(!bbRCEligible()||!r?.parts||dist(player,r.site)>100||insertionActive()||extractionMovie())return base;
- if(!r.mesh||r.meshOff!==r.off){r.mesh=bbRCBuildMesh(r);r.meshOff=r.off}
+ const damageCount=r.blocks.reduce((n,b)=>n+Number(wallIsBroken(b)),0);if(!r.mesh||r.meshOff!==r.off||r.bb74DamageCount!==damageCount){r.mesh=bbRCBuildMesh(r);r.meshOff=r.off;r.bb74DamageCount=damageCount}
  const old=vertices;vertices=[];try{
   if(r.scientist?.bbRCCaptured){const s=r.scientist;humanModel({...s,hp:1,bbRCSurrender:true,scale:1,poseHeight:1,posture:'kneel',crouched:true}, {color:'#e9ece5',secondary:'#343d45',body:{fashion:3,build:0},appearance:{skinColor:'#c39979',hair:'#5c5851',hairStyle:2}},0,false)}
   const out=new Float32Array(base.length+r.mesh.length+vertices.length);out.set(base);out.set(r.mesh,base.length);out.set(vertices,base.length+r.mesh.length);return out
@@ -4685,7 +4685,7 @@ bbGresHouseMesh=function(h){
  const {x,z,w,d,face,seed}=h,sg=face===0?1:-1,front=z+sg*(d/2+.035);
  const body=['#b16c53','#b08b70','#d9d3c2','#a16d57','#d5c4ad','#b26151','#a99b86'][seed%7],roof=['#424850','#66534a','#5b5e60','#39444b','#786151'][seed%5];
  for(const b of h.sides){const start=vertices.length;box(b[0],b[5]||0,b[1],b[2],b[3],b[4],body);wallCaptureKey(b,start)}
- bbHomeRoof(h,roof,body);
+ {const roofStart=vertices.length;bbHomeRoof(h,roof,body);wallCaptureKey(h.bb74Roof,roofStart);}
  box(x,.012,z+sg*(d/2+1.7),w+1,.045,3.4,'#79a353');
  box(x,.060,z+sg*(d/2+1.7),1.40,.045,3.4,'#d0c5aa');
  // Doorframe; animated solid door is rendered separately.
@@ -4852,7 +4852,7 @@ const bbMayorDynPrior=dynamicGeometry;
 dynamicGeometry=function(...args){
  const base=bbMayorDynPrior(...args);if(map!==bbGresMap||!player)return base;const old=vertices;vertices=[];
  try{
-  for(const {p,h,style} of bbHomeResidents){if(dist(player,p)>32)continue;const c=['#a56b56','#557c89','#a29670','#78845d','#715b80','#9b646b'][style],a={...p,yaw:p.yaw+.16*Math.sin(matchElapsed*.8+p.phase)};bb67Resident(a,{color:c,secondary:'#485058',body:{fashion:3,build:style%3,gender:style%2,height:2},appearance:{skinColor:['#d2ae8e','#9c7257','#be9272'][style%3],hair:['#6b4c38','#32342e','#8a8075'][style%3],hairStyle:style%6}},h.sides.some(wallIsBroken))}
+  bb74DrawResidents(bbGresMap);
   const m=bbGresRun?.mayor,a=m?.actor;
   if(a&&!m.boarded&&dist(player,a)<90){
    const pose={...a,posture:a.bound?'kneel':null,crouched:a.bound};
@@ -4952,7 +4952,7 @@ bb42Stand.push(bbGresCollider(bb42StandX,140.6,11.25,.16,3.65,3.36,'gresStandRoo
 const bb42Sports=bbGresSportsMesh;
 bbGresSportsMesh=function(){
  bb42Sports();
- const X=bb42StandX;for(const b of bb42Stand)box(b[0],b[5],b[1],b[2],b[3],b[4],b[6]==='gresStandStep'?'#a2a9aa':'#596667');
+ const X=bb42StandX;for(const b of bb42Stand){const start=vertices.length;box(b[0],b[5],b[1],b[2],b[3],b[4],b[6]==='gresStandStep'?'#a2a9aa':'#596667');wallCapture(b,start)}
  for(let i=0;i<4;i++){const Z=142-i*.69,Y=(i+1)*.18;
   for(let j=0;j<13;j++){const x=X-3.65+j*.68,col=(i+j)%4===0||(i+j)%4===1?'#c0373e':'#242a30';box(x,Y+.06,Z,.53,.15,.48,col);box(x,Y+.20,Z-.22,.53,.40,.13,col);box(x,Y,Z,.08,.08,.38,'#b1b9b8')}
  }
@@ -6283,6 +6283,127 @@ raycast=function(o,d,max=60,targets=bots,includeWildlife=false,includeAllies=fal
  }
  return castPrior(o,d,max,targets,includeWildlife,includeAllies)
 };
+
+/* V74 — structural breaches, animated roof halves and persistent household reactions.
+   Static geometry and its collision share the same damage keys. */
+const bb74Fallen=new Map(),bb74Residents=[],bb74WallSets=new Map();
+const bb74Campaign=()=>mode==='play'&&(map===JUNGLE_MAP||map===CITY_MAP||map===bbGresMap)&&(match!=='friend'||!!coopRun);
+const bb74Stair=b=>!!b&&['hqStair','city:cityStair','gresHomeStep','gresStandStep'].includes(b[6]);
+const bb74Roof=b=>!!b&&(b.bb74Roof||['hqRoof','hqFactoryRoof','hqTowerRoof','city:civicRoof','city:pubRoof','city:gymRoof','gresRoof'].includes(b[6]));
+const bb74Broken=k=>!!wallDamage.get(k)?.breached;
+function bb74Breach(k,p){if(!k||bb74Broken(k))return false;wallDamage.set(k,{hits:20,visualHits:20,breached:true,arena:map});wallMaskGroup(k,true);navCache.clear();if(p)wallFragments(p,lite()?4:9);return true}
+function bb74Side(b,c){return b[2]>=b[4]?(b[1]<c.z?'north':'south'):(b[0]<c.x?'west':'east')}
+function bb74HouseSides(h,arena){
+ if(arena===CITY_MAP){const f=wallHouseFaces.get(h);return f?Object.values(f).filter(k=>k.bounds).map(k=>[k]):[]}
+ const f=new Map();for(const b of h.sides||[]){const side=bb74Side(b,h);if(!f.has(side))f.set(side,[]);f.get(side).push(b)}return [...f.values()]
+}
+function bb74GenericSides(roof,blocks){
+ const [x,z,w,h,d,y=0]=roof,f=new Map();
+ for(const b of blocks){if(b===roof||!wallKey(b)||bb74Stair(b)||bb74Roof(b)||Math.min(b[2],b[4])>1.25||b[3]<1.4)continue;
+  const [X,Z,W,H,D,Y=0]=b;if(Math.abs(Y+H-y)>1.0||Y>=y-.7)continue;
+  const a=W>=D,edge=a?Math.abs(Math.abs(Z-z)-d/2):Math.abs(Math.abs(X-x)-w/2);
+  if(edge>1.0||Math.abs(X-x)>w/2+W/2||Math.abs(Z-z)>d/2+D/2)continue;
+  const side=bb74Side(b,{x,z}),key=wallKey(b);if(!f.has(side))f.set(side,[]);if(!f.get(side).includes(key))f.get(side).push(key)
+ }return [...f.values()]
+}
+function bb74Collapse(roof,sides,axis,base){
+ if(!roof||bb74Fallen.has(roof)||bb74Broken(roof)||sides.filter(s=>s.some(bb74Broken)).length<3)return;
+ const [x,z,w,h,d,y=0]=roof;
+ // Capture the original roof geometry before hiding it; rubble is visual-only to avoid trapping occupants.
+ bb74Breach(roof);const spans=(wallMeshSpans.get(roof)||[]).filter(s=>s.backup),parts=[[],[]];
+ let low=Infinity;for(const span of spans){const a=span.backup;for(let i=0;i+17<a.length;i+=18){const k=axis==='x'?0:2,c=(a[i+k]+a[i+k+6]+a[i+k+12])/3,j=c<(axis==='x'?x:z)?0:1;for(let n=0;n<18;n++)parts[j].push(a[i+n]);for(let n=1;n<18;n+=6)low=Math.min(low,a[i+n])}}
+ const landing=Math.max(0,base||0);bb74Fallen.set(roof,{arena:map,x,z,w,d,y,low:Number.isFinite(low)?low:y,base:landing,axis,t:matchElapsed,parts:parts.map(p=>new Float32Array(p))});
+ for(const keys of sides)for(const k of keys)bb74Breach(k);
+ shake=Math.max(shake,.13);wallFragments(V(x,Math.max(landing+.4,y-.5),z),lite()?12:28);announce('BUILDING COLLAPSED · ROOF DOWN')
+}
+let bb74LastCount=-1;
+function bb74Check(){
+ if(!bb74Campaign()||!wallDamage.size)return;let count=0;for(const q of wallDamage.values())if(q.breached)count++;if(count===bb74LastCount)return;bb74LastCount=count;
+ if(map===CITY_MAP||map===bbGresMap){const houses=map===CITY_MAP?cityHouseLots:bbGresHouses;
+  for(const h of houses){if(!h.bb74Roof||bb74Broken(h.bb74Roof))continue;const sides=bb74HouseSides(h,map);bb74Collapse(h.bb74Roof,sides,map===CITY_MAP?'x':'z',0)}
+ }
+ const blocks=obstacles();for(const b of blocks){if(!bb74Roof(b)||b.bb74House||bb74Broken(b)||!wallMeshSpans.has(b)||b[2]>45||b[4]>45)continue;
+  const sides=bb74GenericSides(b,blocks);if(sides.length<3)continue;
+  let base=Infinity;for(const side of sides)for(const k of side){const box=k.bounds||k;base=Math.min(base,box[5]||0)}
+  bb74Collapse(b,sides,b[2]<b[4]?'x':'z',Number.isFinite(base)?base:0)
+ }
+}
+function bb74DrawRoofs(){
+ for(const f of bb74Fallen.values()){if(f.arena!==map||dist(f,player)>(lite()?44:80))continue;
+  for(let n=0;n<2;n++){const sign=n?1:-1,u=clamp((matchElapsed-f.t-n*.13)/.85,0,1),drop=Math.max(0,f.low-f.base-.10)*u*u,shift=sign*.50*u;
+   const a=f.parts[n];if(a.length){for(let i=0;i<a.length;i+=6)vertices.push(a[i]+(f.axis==='x'?shift:0),a[i+1]-drop,a[i+2]+(f.axis==='z'?shift:0),a[i+3],a[i+4],a[i+5])}
+   else{const W=f.axis==='x'?f.w/2:f.w,D=f.axis==='z'?f.d/2:f.d;box(f.x+(f.axis==='x'?sign*W/2+shift:0),f.y-drop,f.z+(f.axis==='z'?sign*D/2+shift:0),W,.18,D,n?'#56585a':'#43494b')}
+  }
+ }
+}
+function bb74Resident(h,p,outfit,arena){const a={...p,id:undefined,scale:p.scale||.94,hp:100,bb74Resident:true};bb74Residents.push({h,a,home:{...a},outfit,arena,kind:null,at:null,goal:null})}
+function bb74HouseDamaged(r){return bb74HouseSides(r.h,r.arena).some(s=>s.some(bb74Broken))}
+function bb74Escape(r){const h=r.h,a=r.a,dx=a.x-h.x,dz=a.z-h.z,ang=Math.atan2(dx,dz);const options=[];
+ for(let i=0;i<8;i++){const t=ang+i*Math.PI/4,x=h.x+Math.sin(t)*(Math.max(h.w,h.d)/2+4),z=h.z+Math.cos(t)*(Math.max(h.w,h.d)/2+4);
+  if(!blocked(x,z,0,.32,1.8))options.push({x,z})}
+ const origin=V(a.x,a.y+.9,a.z);return options.find(q=>lineClear(origin,V(q.x,.9,q.z)))||options[0]||null
+}
+function bb74TickResidents(dt){
+ for(const r of bb74Residents){const a=r.a;if(r.arena!==map||a.hp<=0||dist(a,player)>48)continue;
+  if(r.at===null&&bb74HouseDamaged(r)){r.at=matchElapsed;r.kind=['angry','flee','sad'][Math.floor(Math.random()*3)];if(r.kind==='flee')r.goal=bb74Escape(r)}
+  if(r.kind==='flee'&&r.goal){const dx=r.goal.x-a.x,dz=r.goal.z-a.z,l=Math.hypot(dx,dz);if(l>.45){const x=a.x,z=a.z;a.yaw=Math.atan2(dx,dz);translate(a,dx/l*Math.min(l,dt*2.7),dz/l*Math.min(l,dt*2.7),.28);a.walk=(a.walk||0)+Math.hypot(a.x-x,a.z-z)*2.8;if(Math.hypot(a.x-x,a.z-z)<.003){r.goal=bb74Escape(r);if(!r.goal)r.kind='sad'}}else r.kind='safe'}
+  if(a.y>0)a.y=Math.max(0,a.y-dt*7)
+ }
+}
+function bb74Cry(a,o){const p={...a,yaw:Math.atan2(player.x-a.x,player.z-a.z)},skin=o.appearance?.skinColor||'#d2ae8e',hair=o.appearance?.hair||'#594538',c=o.color;
+ for(const k of [-1,1]){local(p,k*.15,.12,0,.25,.66,.25,o.secondary||'#485058');local(p,k*.15,0,.06,.26,.14,.38,'#283138');
+  bb67Limb(p,k*.30,1.34,0,k*.36,1.07,.20,.10,.10,c);bb67Limb(p,k*.36,1.07,.20,k*.10,1.53,.32,.085,.085,skin);local(p,k*.10,1.49,.22,.16,.17,.13,skin)}
+ local(p,0,.75,0,.58,.65,.36,c);local(p,0,1.37,0,.40,.42,.38,skin);local(p,0,1.74,-.025,.42,.10,.4,hair)
+}
+function bb74DrawResidents(arena){
+ if(mode!=='play'||arena!==map)return;
+ for(const r of bb74Residents){const a=r.a,o=r.outfit;if(r.arena!==arena||dist(a,player)>(lite()?23:36))continue;
+  if(a.hp<=0){const p={...a,yaw:a.yaw+(a.phase||0)*.25},skin=o.appearance?.skinColor||'#d2ae8e';local(p,0,.04,0,.55,.24,.63,o.color);local(p,0,.04,.48,.36,.25,.34,skin);for(const k of [-1,1]){local(p,k*.16,.04,-.55,.22,.22,.61,o.secondary||'#485058');local(p,k*.35,.04,.04,.19,.19,.45,o.color)}continue}
+  if(r.kind==='angry')bb67Resident(a,o,true);
+  else if(r.kind==='sad'&&matchElapsed-r.at>=5)bb74Cry(a,o);
+  else bb67Human(a,o,a.walk||0,false)
+ }
+}
+queueMicrotask(()=>{
+ for(const h of bbGresHouses){h.bb74Roof=bbGresBlocks.find(b=>b[6]==='gresRoof'&&b[0]===h.x&&b[1]===h.z);if(h.bb74Roof){h.bb74Roof.bb74House=true;h.bb74Roof.bb74Roof=true}}
+ for(const h of cityHouseLots){
+  const piece=h.shell?.find(p=>p[1]>=h.h-.21&&p[4]<=.21),b=piece&&wallShellBlocks.get(piece);if(b){h.bb74Roof=b;b.bb74House=true;b.bb74Roof=true}
+  if(h.w>=5.1&&h.d>=5.5&&h.h>=4.3){const along=Math.abs(Math.sin(h.yaw))>.5;
+   for(let i=0;i<12;i++){const q=cityLotPoint(h,h.w/2-.80,h.d/2-.85-i*.30);cityBlocks.push([q.x,q.z,along?.30:1.10,(i+1)*.18,along?1.10:.30,0,'city:cityStair'])}
+   const w=h.w-1.65,d=h.d-.42,q=cityLotPoint(h,-.69,0);cityBlocks.push([q.x,q.z,along?d:w,.17,along?w:d,2.16,'city:gallery'])
+  }
+  for(let n=0;n<h.residentCount;n++){const p=cityLotPoint(h,(n-.5)*1.13,-h.d*.20);bb74Resident(h,{...p,y:0,yaw:h.yaw,phase:n+h.seed%19},{color:n?'#738a7e':'#7f688d',secondary:'#485058',body:{fashion:0,gender:(h.residentGender+n)%2,footwear:1},appearance:{skinColor:['#c58d68','#ac775c','#e3b99a'][h.seed%3],hair:'#594538',hairStyle:(h.seed+n)%4}},CITY_MAP)}
+ }
+ for(const {p,h,style} of bbHomeResidents)bb74Resident(h,p,{color:['#a56b56','#557c89','#a29670','#78845d','#715b80','#9b646b'][style],secondary:'#485058',body:{fashion:3,build:style%3,gender:style%2,height:2},appearance:{skinColor:['#d2ae8e','#9c7257','#be9272'][style%3],hair:['#6b4c38','#32342e','#8a8075'][style%3],hairStyle:style%6}},bbGresMap);
+ bbGresDamageKinds.add('gresHomeStep');bbGresDamageKinds.add('gresStandStep');
+ const key=wallKey;wallKey=function(b){return bb74Stair(b)||bb74Roof(b)?b:key(b)};
+ const target=wallShotTarget;wallShotTarget=function(r){return bb74Stair(r?.wallBlock)&&!r.bot&&!r.vehicle&&!r.animal?r.wallBlock:target(r)};
+ const house=cityHouseMesh;cityHouseMesh=function(x,z,...a){const h=cityHouseLots.find(q=>q.x===x&&q.z===z),g=cityGabledRoof;cityGabledRoof=function(...v){const start=vertices.length;g(...v);wallCaptureKey(h?.bb74Roof,start)};try{return house(x,z,...a)}finally{cityGabledRoof=g}};
+ const shot=wallShotCommit;wallShotCommit=function(k,serial,p){
+  if(bb74Campaign()&&k&&!bb74Roof(k)&&(bb74Stair(k)||match==='friend'&&coopRun?.host)){let q=wallDamage.get(k);if(q?.breached)return;if(!q){q={hits:0,visualHits:0,arena:map,breached:false};wallDamage.set(k,q)}if(q.lastSerial===serial)return;q.lastSerial=serial;q.hits++;q.visualHits=q.hits;if(q.hits>=(map===JUNGLE_MAP?20:10)){bb74Breach(k,p);announce(bb74Stair(k)?'STAIRS DESTROYED':'WALL BREACHED');bb74Check()}return}
+  if(bb74Roof(k))return;const before=bb74Broken(k),out=shot(k,serial,p);if(!before&&bb74Broken(k))bb74Check();return out
+ };
+ const breach=breachPiece;breachPiece=function(b,p){if(bb74Roof(b))return false;const result=breach(b,p);if(result)bb74Check();return result};
+ const blast=boom;boom=function(s,p,hit){const result=blast(s,p,hit);if(bb74Campaign()&&bb69TreeWeapon(s)){const radius=Math.min(3.2,s.blast||2.8);for(const b of obstacles())if(bb74Stair(b)&&!bb74Broken(b)&&Math.hypot(Math.max(0,Math.abs(p.x-b[0])-b[2]/2),Math.max(0,Math.abs(p.z-b[1])-b[4]/2))<=radius&&p.y>=(b[5]||0)-radius&&p.y<=(b[5]||0)+b[3]+radius)bb74Breach(b,p);bb74Check()}return result};
+ const grenade=explodeGrenade;explodeGrenade=function(q){const r=grenade(q);if(bb74Campaign()&&q?.g?.damage>0&&!q.g.freeze&&!q.g.smoke&&!q.g.blackout){for(const b of obstacles())if(bb74Stair(b)&&!bb74Broken(b)&&Math.hypot(q.p.x-b[0],q.p.z-b[1])<Math.min(3,q.g.radius||2.8)&&Math.abs(q.p.y-(b[5]||0))<3)bb74Breach(b,q.p);bb74Check()}return r};
+ const reset=wallReset;wallReset=function(...a){bb74Fallen.clear();bb74LastCount=-1;for(const r of bb74Residents){Object.assign(r.a,r.home);r.at=null;r.kind=null;r.goal=null}return reset(...a)};
+ const tick=update;update=function(dt){const result=tick(dt);if(bb74Campaign()&&!paused&&(map===CITY_MAP||map===bbGresMap))bb74TickResidents(dt);return result};
+ // Keep the existing detailed doors and windows but replace the old duplicate static residents.
+ cityHomeGeometry=function(...a){const model=humanModel;humanModel=function(p,o,...v){if(p.id==null&&(o.color==='#738a7e'||o.color==='#7f688d'))return;return model(p,o,...v)};try{bb67CityHome(...a)}finally{humanModel=model}bb74DrawResidents(CITY_MAP)};
+ const ray=raycast;raycast=function(o,d,max=60,targets=bots,includeWildlife=false,includeAllies=false){const result=ray(o,d,max,targets,includeWildlife,includeAllies);if(!bb74Campaign()||!includeWildlife||map===JUNGLE_MAP)return result;
+  let distance=result.distance,who=null;for(const r of bb74Residents){const a=r.a;if(r.arena!==map||a.hp<=0||dist(a,o)>distance+2)continue;const t=rayBox(o,d,V(a.x-.30,a.y+.05,a.z-.30),V(a.x+.30,a.y+1.80,a.z+.30),distance);if(t<distance-.0001){distance=t;who=a}}
+  return who?{distance,bot:who,point:add(o,mul(d,distance)),zone:'body',normal:mul(d,-1)}:result
+ };
+ const hit=hitBot;hitBot=function(b,dmg,...a){if(b?.bb74Resident){b.hp=Math.max(0,b.hp-Math.max(0,dmg));return}return hit(b,dmg,...a)};
+ const dyn=dynamicGeometry;dynamicGeometry=function(...a){const base=dyn(...a);if(!bb74Campaign()||!bb74Fallen.size)return base;const old=vertices;vertices=[];try{bb74DrawRoofs();const out=new Float32Array(base.length+vertices.length);out.set(base);out.set(vertices,base.length);return out}finally{vertices=old}};
+ // Co-op: host owns structure damage, guests apply the same stable block coordinates.
+ const id=b=>[b[6],...b.slice(0,6).map(x=>Math.round(x*100)/100)].join(':');
+ const net=coopNetworkState;coopNetworkState=function(){const r=net();if(r.world){const broken=[];for(const b of obstacles())if((bb74Stair(b)||bb74Roof(b)||wallKey(b))&&wallIsBroken(b))broken.push(id(b));r.world.structures=broken.slice(0,90)}return r};
+ const damage=coopDamage;coopDamage=function(o,d,local=false){const r=raycast(o,d,65);const k=wallShotTarget(r);if(coopRun?.host&&k)wallShotCommit(k,++friendlyShotSerial,r.point);return damage(o,d,local)};
+ const receive=coopReceive;coopReceive=function(s){const out=receive(s);if(coopRun&&!coopRun.host&&Array.isArray(s.world?.structures)){const set=new Set(s.world.structures);let changed=false;for(const b of obstacles())if(set.has(id(b))&&!bb74Roof(b))changed=bb74Breach(wallKey(b))||changed;if(changed)bb74Check()}return out};
+ bbGresCarInvalidate();navCache.clear();menuMeshPending=true;
+});
+
 })();
 
 
