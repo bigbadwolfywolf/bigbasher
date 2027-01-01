@@ -6431,11 +6431,14 @@ let hopeStep=0,hopeGreenUntil=0,hopeCrossWait=0;
 const hopeGreen=()=>matchElapsed<hopeGreenUntil;
 function hopeRequestCross(){hopeCrossWait=1.25}
 const hopeRoads=[{x:0,z:-124,X:0,Z:124,w:7.1},{x:-104,z:-42,X:-6,Z:-46,w:5.6},{x:-102,z:-42,X:-96,Z:65,w:5.1},{x:6,z:-99,X:105,Z:-101,w:5.5},{x:9,z:64,X:102,Z:62,w:5.4}];
+// Fagl Lane runs to the right of the supermarket when viewed from the church.
+const hopeFaglZ=-109,hopeFaglPlanters=[-96,-88,-79,-68,-58,-50];
 function hopeAddHome(x,z,n,rot){if(x< -11&&x> -103&&z> -106&&z< -45)return;const w=5.6+n%3*.38,d=6.7+n%2*.45,h=n%5===2?2.95:4.65,y=hopeGrade(x,z);bbHopeHomes.push({x,z,w,d,h,y,n,rot});hopeCollider(x,z,Math.abs(rot)>.1?d:w,h+1,Math.abs(rot)>.1?w:d,y)}
 for(let i=0;i<7;i++)hopeAddHome(-15,-40+i*7.2,i,Math.PI/2);
 for(let i=0;i<10;i++){hopeAddHome(14,-35+i*5.65,i+10,-Math.PI/2);bbHopeHomes[bbHopeHomes.length-1].terrace=true;bbHopeHomes[bbHopeHomes.length-1].h=4.65}
-for(let i=0;i<7;i++){hopeAddHome(-30,-119+i*9,i+20,Math.PI/2);hopeAddHome(66,-89+i*10,i+30,-Math.PI/2)}
+for(let i=0;i<7;i++){if(i>=2)hopeAddHome(-30,-119+i*9,i+20,Math.PI/2);hopeAddHome(66,-89+i*10,i+30,-Math.PI/2)}
 for(let i=0;i<6;i++){hopeAddHome(-16,64+i*9,i+40,Math.PI/2);hopeAddHome(15,67+i*9,i+50,-Math.PI/2)}
+for(let i=0;i<9;i++){const x=-18-i*11.1;hopeAddHome(x,-119,i+62,0)}
 // Church model is the existing game's original stylised church, rotated toward the main road.
 for(const b of bbGresBlocks){if(!['gresChurch','gresScriptWindow','gresPew'].includes(b[6]))continue;const q=hopeChurchPoint(b[0],b[1]);hopeCollider(q.x,q.z,b[4],b[3],b[2],(b[5]||0)+hopeHillY,'hopeChurch')}
 // Large original walk-in supermarket, with the frontage retained near the road.
@@ -6447,6 +6450,12 @@ for(const z of [-101.8,-46.2])hopeMartWall(-56,z,88,6.5,.4);
 hopeMartWall(-99.8,-74,.4,6.5,56);for(const [a,b] of [[-102,-76.1],[-71.5,-46]])hopeMartWall(-12,(a+b)/2,.42,6.5,b-a);
 hopeMartWall(-12,-73.8,.42,3.55,4.6,2.95);hopeMartWall(-56,-74,88.3,.25,56.3,6.5);
 for(const k of [-1,1])hopeMartDoorBlocks.push(hopeCollider(-11.98,-73.8+k*1.15,.13,2.85,2.3,0,'hopeSlidingDoor'));
+// Small, collidable street furniture, kept clear of the shop entrance and junction.
+for(const z of hopeFaglPlanters)hopeCollider(-7.9,z,1.12,.75,1.8,0,'hopeFaglPlanter');
+for(const x of [-21,-39,-60,-82,-104])hopeCollider(x,-114.3,.48,4.8,.48,0,'hopeFaglTree');
+for(const x of [-29,-55,-79,-102])hopeCollider(x,-115.5,9,.85,.32,0,'hopeFaglWall');
+for(const x of [-36,-67,-92])hopeCollider(x,-111.6,4.1,1.38,1.75,0,'hopeFaglCar');
+for(const [x,z,w,d] of [[-6.7,-103.1,1.4,.45],[-8.3,-101.9,.43,.42],[-10.2,-98.3,.20,.20],[-18,-104.0,.20,.20],[-46,-104.0,.20,.20],[-74,-104.0,.20,.20],[-100,-104.0,.20,.20]])hopeCollider(x,z,w,1.15,d,0,'hopeFaglFurniture');
 function hopeFixture(kind,x,z,w,d,h,label){const q={kind,x,z,w,d,h,label};hopeMart.fixtures.push(q);hopeCollider(x,z,w,h,d,0,'hopeStoreFixture');return q}
 for(const k of [-1,1])hopeFixture('veg',-19,-62+k*4,3.8,5.2,1.05,'FRESH VEG');
 for(const [z,items] of [[-61,['MEAT','MEAT']],[-73.5,['CHILLED','CEREALS','CHOCOLATE','CRISPS']],[-86,['MAGAZINES','PHARMACY']]]){for(let i=0;i<items.length;i++){let x=-32-i*13.2;hopeFixture(items[i]==='MEAT'||items[i]==='CHILLED'?'fridge':items[i]==='MAGAZINES'?'mag':'shelf',x,z,10.6,2.25,2.15,items[i])}}
@@ -6483,6 +6492,85 @@ function hopeShopLegacy(){
  box(-9.35,.01,-74,5.05,.065,13,'#b8b8ad');for(let z=-79;z<=-69;z+=2.5){box(-9.1,.079,z,4.2,.02,.075,'#e8e6ce')}
  for(const z of [-79,-69]){box(-11.2,.08,z,.80,.42,.80,'#7c6650');box(-11.2,.48,z,.88,.51,.88,'#567942')}
 }
+
+function hopeCoopExterior(){
+ // Grey rendered twin gables with brick plinths; the original walk-in shell remains intact.
+ const front=-11.69, grey='#656d6e', slate='#454d54', trim='#dddcd1';
+ for(const [a,b] of [[-101.9,-76.15],[-71.45,-46.1]]){const z=(a+b)/2,d=b-a;box(front,.04,z,.20,6.47,d,grey);box(front+.12,.045,z,.08,.68,d,'#925e4b');for(let row=0;row<4;row++){for(let k=a+.25+(row%2?.34:0);k<b-.12;k+=.68)box(front+.18,.10+row*.15,k,.025,.115,.60,['#8a5848','#a26b52','#9b6754'][(row+Math.round((k+105)*10))%3])}}
+ // Each gable roof is modelled in slate courses, extending back over the flat ceiling.
+ for(const z of [-85.4,-62.2]){
+  const half=8.2,ridge=10.4,eave=6.52;
+  triangle(V(front+.15,eave,z-half),V(front+.15,ridge,z),V(front+.15,eave,z+half),rgb(grey));
+  for(const side of [-1,1]){
+   const pt=(x,u,offset=0)=>V(x,eave+(ridge-eave)*(1-u)+offset,z+side*(half+.25)*u);
+   cityFaceQuad(pt(-26,0),pt(-11.20,0),pt(-11.20,1),pt(-26,1),slate);
+   for(let row=0;row<13;row++){const u=row/13,v=(row+1)/13;for(let k=0;k<20;k++){const x=-25.94+k*.73;cityFaceQuad(pt(x,u+.007,.025),pt(x+.69,u+.007,.025),pt(x+.69,v-.009,.025),pt(x,v-.009,.025),['#41494f','#4a5259','#596067'][(row*4+k*7)%3])}}
+   box(-18.6,eave-.07,z+side*(half+.20),14.9,.15,.16,'#41494a');
+   roundSegment(V(-11.15,ridge+.04,z),V(-11.15,eave-.05,z+side*(half+.25)),.105,.10,'#41494a',5)
+  }
+  box(-18.55,ridge-.04,z,15.05,.15,.27,'#3f484d');
+  // White multi-pane windows and illustrated produce displays.
+  for(const [y,w,h] of [[.92,5.1,2.17],[4.05,4.5,1.6]]){
+   box(front+.20,y-.12,z,.18,h+.24,w+.25,trim);box(front+.32,y,z,.07,h,w,'#506a71');
+   for(let k=0;k<4;k++)box(front+.39,y,z-w/2+(k+.5)*w/4,.035,h-.10,w/4-.08,k%2?'#6f8990':'#5a777e');
+   if(y<2){for(let k=0;k<6;k++){const Z=z-w*.40+k*w*.16;roundSegment(V(front+.435,y+.24+(k%3)*.20,Z),V(front+.49,y+.24+(k%3)*.20,Z),.37,.37,k%2?'#96ab5f':'#d5a969',9);box(front+.49,y+.53+(k%3)*.20,Z,.025,.12,.18,'#4e763c')}}
+   for(let k=0;k<=4;k++)box(front+.52,y-.03,z-w/2+k*w/4,.08,h+.06,.085,trim);box(front+.52,y+h*.72,z,.08,.065,w,trim);box(front+.55,y-.13,z,.30,.12,w+.35,trim)
+  }
+  // Four blue Co-op style letters in a compact two-by-two arrangement.
+  const markX=front+.3;for(let row=0;row<2;row++)for(let col=0;col<2;col++){const glyph=(row===0?'CO':'OP')[col],g=bbGresGlyphs[glyph];if(!g)continue;for(let r=0;r<5;r++)for(let k=0;k<3;k++)if(g[r]&(1<<(2-k)))box(markX,3.80-row*.43-r*.068,z+.24-col*.32-k*.068,.075,.065,.065,'#75cbe5')}
+  // Brick chimneys, projecting mortar bands, chimney pots.
+  for(const [X,Z,H] of [[-21.5,z-4.9,2.8],[-25,z+5.1,2.0]]){box(X,7.6,Z,.73,H,.85,'#855747');for(let k=0;k<Math.floor(H/.23);k++)box(X,7.75+k*.23,Z,.76,.025,.88,'#ac8b72');box(X,7.6+H,Z,.90,.13,.99,'#61544a');for(const s of [-1,1])roundSegment(V(X,7.75+H,Z+s*.22),V(X,8.03+H,Z+s*.22),.12,.12,'#9a6b51',8)}
+ }
+ // Brick inset and small dark entrance canopy, rather than the former continuous teal stripe.
+ box(-11.47,3.02,-73.8,.27,3.35,4.56,'#a96b50');for(let y=3.13;y<6.3;y+=.26)box(-11.31,y,-73.8,.035,.025,4.5,'#c18b70');
+ box(-11.22,2.94,-73.8,1.35,.19,5.3,'#3d494d');for(const z of [-76.45,-71.15])box(-11.1,.10,z,.18,2.83,.18,'#41494a');hopeSign(-10.46,3.22,-73.8,'CO-OP',Math.PI/2);
+ // Lower side wings with framed white windows and slate canopy.
+ for(const z of [-99,-96,-51.5,-48.4]){box(-11.42,1.02,z,.16,1.65,2.6,trim);box(-11.31,1.12,z,.065,1.45,2.38,'#637c83');for(const o of [-.78,0,.78])box(-11.24,1.10,z+o,.04,1.50,.07,trim);box(-11.24,2.12,z,.04,.075,2.38,trim)}
+ for(const z of [-97.5,-50]){box(-11.18,2.78,z,1.33,.19,8.1,'#485254');box(-11.12,2.68,z,.12,.14,8.1,'#394448')}
+ box(-8.65,.032,-74,6.25,.06,55.5,'#b0afa4');for(const z of hopeFaglPlanters){box(-7.9,.10,z,1.12,.56,1.8,'#363e3b');box(-7.9,.65,z,1.19,.09,1.87,'#525851');box(-7.9,.738,z,1.02,.05,1.68,'#77705a');for(let k=0;k<5;k++){box(-7.9+(k%2-.5)*.34,.78,z-.64+k*.32,.45,.24,.37,['#67814b','#72894f','#81934f'][k%3]);if(k%2===0)box(-7.90,.99,z-.64+k*.32,.13,.09,.13,'#d5c294')}}
+}
+function hopeFaglSign(x,z,y,w,h,lines,bg='#e8e7df',ink='#30383a'){
+ box(x,y,z,.17,h,w,'#565b58');box(x+.10,y+.045,z,.06,h-.09,w-.09,bg);
+ const step=Math.min(.069,(h-.15)/(lines.length*6), (w-.65)/(Math.max(...lines.map(t=>t.length))*4));
+ for(let j=0;j<lines.length;j++){const str=lines[j],wide=str.length*4*step;for(let i=0;i<str.length;i++){const g=bbGresGlyphs[str[i]];if(!g)continue;for(let r=0;r<5;r++)for(let k=0;k<3;k++)if(g[r]&(1<<(2-k)))box(x+.15,y+h-.13-j*step*6-r*step,z+w*.43-i*4*step-k*step,.025,step*.87,step*.87,ink)}}
+ const A=V(x+.17,y+.15,z-w*.35),B=V(x+.17,y+h*.5,z-w*.47),C=V(x+.17,y+h-.15,z-w*.35);roundSegment(A,B,.047,.047,ink,4);roundSegment(B,C,.047,.047,ink,4)
+}
+function hopeFaglLane(){
+ const z=hopeFaglZ;
+ // Walkable tarmac road, kerbs, pavements and double yellow lines.
+ for(const side of [-1,1]){box(-58,.092,z+side*4.42,115,.045,1.64,'#aaa9a0');box(-58,.105,z+side*3.57,115,.08,.12,'#c6bfae');for(const o of [0,.18])box(-58,.155,z+side*(3.31-o),115,.018,.072,'#d6a64b');for(let x=-113;x<-6;x+=3.2)box(x,.14,z+side*4.45,.022,.008,1.55,'#8e938e')}
+ box(-59,.089,z,118,.049,7.05,'#777c7b');
+ for(let x=-113;x<-8;x+=6.4)box(x,.147,z,2.85,.017,.105,'#e4e2d8');
+ // Side road mouth with give-way dashes and a hollow triangle.
+ for(let i=0;i<6;i++)box(-4.1,.15,z-3.02+i*1.02,.36,.018,.65,'#eeeae1');
+ for(const [ax,az,bx,bz] of [[-8,z-1.42,-5.9,z],[-5.9,z,-8,z+1.42],[-8,z+1.42,-8,z-1.42]])roundSegment(V(ax,.17,az),V(bx,.17,bz),.07,.07,'#efeee2',4);
+ for(const side of [-1,1]){box(-4.65,.13,z+side*4.25,1.8,.035,1.12,'#d6c29b');for(let i=0;i<4;i++)for(let j=0;j<6;j++)box(-5.32+i*.42,.169,z+side*4.25-.46+j*.18,.08,.018,.08,'#b8a984')}
+ roundSegment(V(-2,.105,z+4.5),V(-2,.137,z+4.5),.45,.45,'#424949',16);
+ // Bilingual direction signs and dark planters by the forecourt.
+ for(const s of [-1,1])box(-6.7,.08,-103.1+s*.72,.095,3.55,.095,'#969c98');
+ hopeFaglSign(-6.7,-103.1,2.73,2.6,1.04,['YR WYDDGRUG 6','MOLD A541','SPORTS CENTRE']);
+ hopeFaglSign(-6.7,-103.1,1.92,2.6,.76,['OVERHEIGHT VEHICLES','TURN RIGHT']);
+ hopeFaglSign(-6.7,-103.1,1.27,2.6,.60,['PARC Y GORFFENNOL','PARK IN THE PAST'],'#996740','#f7edda');
+ hopeSign(-5.0,1.25,-114.8,'FAGL LANE',Math.PI/2);box(-5.0,.10,-114.8,.10,1.4,.10,'#767e77');
+ // Pavement benches, public waste bin, stone walls, timber fencing and hedge.
+ for(const [x,Z] of [[-5.9,-115.3],[-12,-115.3]]){box(x,.44,Z,1.85,.12,.55,'#9d7651');for(let k=0;k<3;k++)box(x,.67+k*.14,Z-.24,1.85,.09,.07,'#a67c55');for(const o of [-.65,.65]){box(x+o,.10,Z,.10,.42,.4,'#424947');box(x+o,.42,Z-.25,.075,.65,.075,'#424947')}}
+ box(-8.3,.10,-101.9,.43,.77,.42,'#394440');box(-8.3,.87,-101.9,.48,.11,.47,'#535b56');box(-8.04,.66,-101.9,.03,.15,.23,'#222c2a');
+ for(const x of [-29,-55,-79,-102]){box(x,.05,-115.5,9,.80,.32,'#929183');for(let j=0;j<3;j++)for(let k=0;k<16;k++)box(x-4.2+k*.55+(j%2)*.12,.13+j*.23,-115.30,.48,.16,.035,['#a09e8e','#827f71','#b4ad96'][(j+k)%3]);box(x,.84,-115.5,9.1,.12,.40,'#b2ae9b');for(let i=0;i<8;i++)box(x-3.9+i*1.10,.95,-115.6,1.2,.67+(i%3)*.13,.93,['#536f3e','#607e43','#466739'][i%3])}
+ for(let x=-19;x>-96;x-=1.8){box(x,.08,-103.1,.105,1.45,.12,'#8b8171');box(x+.77,.30,-103.1,1.7,.13,.105,'#978b78');box(x+.77,1.14,-103.1,1.7,.13,.105,'#978b78')}
+ // Mature trees and varied low-poly crowns.
+ for(const [i,x] of [-21,-39,-60,-82,-104].entries()){const Z=-114.3,H=5.0+i%3*.8;roundSegment(V(x,.08,Z),V(x,H,Z),.27,.17,'#726050',8);for(let j=0;j<7;j++){const a=j*2.39996,X=x+Math.sin(a)*1.45,ZZ=Z+Math.cos(a)*1.16,Y=H-1.3+(j%3)*.65;roundSegment(V(x,H-2.4,Z),V(X,Y,ZZ),.10,.055,'#685443',5);box(X,Y,ZZ,2.1,1.65,2.1,['#5a7946','#6d884b','#486a3c'][j%3],a)}box(x,H+.3,Z,2.55,1.65,2.5,'#68844b')}
+ for(const x of [-18,-46,-74,-100]){box(x,.12,-104,.14,4.8,.14,'#777e78');box(x,4.83,-105.03,.14,.12,2.12,'#757e79');box(x,4.74,-105.98,.38,.10,.55,'#aeb5a8')}
+ for(const [i,x] of [-36,-67,-92].entries())hopeParkCar(x,-111.6,1,i+1);
+ // Roadside warning sign, green utility cabinet and a second public bin.
+ box(-15,.12,-104.65,.10,2.45,.10,'#7c8279');box(-14.94,1.75,-104.65,.12,.72,.58,'#dcb35a');
+ triangle(V(-14.86,2.39,-104.65),V(-14.86,1.86,-104.91),V(-14.86,1.86,-104.39),rgb('#a94136'));
+ triangle(V(-14.85,2.27,-104.65),V(-14.85,1.93,-104.84),V(-14.85,1.93,-104.46),rgb('#eee6d0'));
+ box(-19.3,.12,-104.45,.56,.85,.66,'#56745a');box(-19.3,.99,-104.45,.64,.08,.76,'#687d65');
+ box(-9.1,.13,-115.2,.46,.82,.44,'#3c4442');box(-9.1,.95,-115.2,.51,.09,.49,'#59625b');
+
+ // Utility poles and overhead cables.
+ for(let i=0;i<3;i++){const x=-20-i*37;box(x,.10,-115.0,.17,5.8,.17,'#756653');box(x,5.65,-115,.10,.10,1.0,'#65655c');if(i<2)for(const o of [-.34,.34])roundSegment(V(x,5.65,-115+o),V(x-37,5.65,-115+o),.016,.016,'#454b48',4)}
+}
 function hopeShop(){
  const q=hopeMart;
  // Physics blocks have already been mirrored into world space; convert back to
@@ -6500,10 +6588,8 @@ function hopeShop(){
  box(q.x,.018,q.z,q.w-.5,.055,q.d-.54,'#dedbd0');
  for(let x=-98;x<-13;x+=3.1)box(x,.075,q.z,.023,.007,q.d-.8,'#b3b4a9');
  for(let z=-101;z<-46;z+=3.1)box(q.x,.075,z,q.w-.5,.007,.026,'#b3b4a9');
- for(let z=-99;z<-47;z+=4){if(Math.abs(z+73.8)<4)continue;box(-11.76,.55,z,.16,2.45,3.45,'#668c96');for(const off of [-1.7,0,1.7])box(-11.65,.48,z+off,.07,2.6,.09,'#c3cecb');box(-11.65,1.71,z,.08,.065,3.5,'#dae2dd')}
- box(-11.65,3.15,-74,.29,1.30,56.25,'#168ca3');hopeSign(-11.43,3.56,-74,'CO-OP',Math.PI/2);
- box(-11.65,2.84,-73.8,.31,.14,9.5,'#a7bbb9');box(-11.70,.01,-73.8,.36,.08,4.7,'#9aa9a8');box(-11.55,2.97,-73.8,.18,.16,.45,'#344953');
- box(-9.15,.01,-73.8,5.35,.06,10.5,'#b7b8ad');for(const k of [-1,1])box(-11.2,.08,-73.8+k*3.7,.75,.65,.75,'#66814d');
+ hopeCoopExterior();
+ box(-11.65,2.84,-73.8,.31,.14,5.0,'#a7bbb9');box(-11.70,.01,-73.8,.36,.08,4.7,'#9aa9a8');box(-11.55,2.97,-73.8,.18,.16,.45,'#344953');
  for(let x=-93;x<-15;x+=8)for(const z of [-96,-83,-69,-56]){box(x,6.25,z,4,.13,.46,'#f8f1d9');box(x,6.39,z,4.1,.09,.56,'#a3b1ae')}
  const goods=['#c94c46','#e9bd58','#5b9a7a','#7299b5','#be885a','#83985c','#e5e0cb','#854e68'];
  for(const a of q.fixtures){const {kind,x,z,w,d,h,label}=a,front=z+d/2;
@@ -6624,7 +6710,7 @@ function hopeLandscape(){
  const start=vertices.length,cap=wallCaptureRanges.length;bbGresChurchMesh();hopeChurchInteriorDetail();wallCaptureRanges.length=cap;hopeShift(start,-37,-40,hopeChurch.x,hopeChurch.z,hopeHillY,-Math.PI/2);
  for(const z of [-87,-60]){box(18,hopeHillY,z,.47,1.3,.47,'#99978c');for(let x=19;x<=39;x+=1.1){box(x,hopeHillY,z,.07,1.1,.07,'#4a5650');box(x,hopeHillY+.68,z,1.15,.07,.07,'#4a5650')}}
  hopeSign(15.9,hopeHillY+.95,-76.4,'HOPE CHURCH',-Math.PI/2);box(16,hopeHillY,-76.4,.15,1.0,.17,'#696155');
- hopeShop();hopeSchool();hopePark();hopeCrossStatic();hopeChurchside();hopeStreetDetail();
+ hopeShop();hopeSchool();hopePark();hopeCrossStatic();hopeChurchside();hopeStreetDetail();hopeFaglLane();
  for(const a of hopeTrees){const start=vertices.length;bbGresTreeMesh(a.x,a.z);hopeShift(start,a.x,a.z,a.x,a.z,a.y)}
  for(const x of [-4.9,4.9])for(let z=-108;z<112;z+=17){box(x,.04,z,.12,3.8,.12,'#66716c');box(x*.82,3.74,z,1.0,.11,.13,'#666d66');box(x*.75,3.7,z,.37,.09,.30,'#b8b7a0')}
  for(const [z,label] of [[-96,'HAWARDEN ROAD'],[55,'HAWARDEN ROAD']]){box(5.9,.04,z,.11,1.35,.11,'#647267');hopeSign(5.9,1.28,z,label,-Math.PI/2)}
