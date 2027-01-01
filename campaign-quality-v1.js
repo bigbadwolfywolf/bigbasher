@@ -5296,4 +5296,52 @@ const bb47Geo=jobGeometry;jobGeometry=function(){if(!bb47Active())return bb47Geo
  if(j.kind==='bbpuppies'&&j.logBroken)for(const b of bb47Blocks){if(dist(player,{x:b[0],z:b[1]})<80){box(b[0],.1,b[1],b[2],.18,.40,'#8e653e');box(b[0],.9,b[1],b[2],.13,.40,'#997552');for(const x of [-3,3])box(b[0]+x,0,b[1],.3,1.35,.3,'#765237')}}
 };
 
+
+/* V50 — always-visible touch controls for actual vehicles, without opening Controls. */
+function bb50VehicleState(){
+ if(!mobileFpsLayout||mobileModalPresent()||!player||playerChute||match==='race'||match==='friend')return null;
+ if(cityRide)return{kind:'city',exit:'EXIT CAR',exitReady:cityRide.stage==='drive'};
+ const f=capturedHeli();if(f){const parked=['parked','landed'].includes(f.phase);return{kind:'heli',exit:parked?'EXIT AIRCRAFT':'EXIT AFTER LANDING',exitReady:parked,flight:parked?'↑ TAKE OFF':f.phase==='airborne'?'↓ LAND':f.phase==='takeoff'?'TAKING OFF…':'LANDING…',flightReady:parked||f.phase==='airborne'}}
+ if(hqRide)return{kind:'hq',exit:'EXIT VEHICLE',exitReady:true};
+ if(jungleRoute?.ride)return{kind:'route',exit:jungleRoute.ride.type==='boat'?'EXIT BOAT':'EXIT VEHICLE',exitReady:true};
+ if(vehicleOn==='jet'){const p=player.bb50JetPhase||'airborne',ground=p==='landed';return{kind:'jet',exit:ground?'EXIT JET':'EXIT AFTER LANDING',exitReady:ground,flight:ground?'↑ TAKE OFF':p==='airborne'?'↓ LAND':p==='landing'?'LANDING…':'TAKING OFF…',flightReady:ground||p==='airborne'}}
+ if(vehicleOn)return{kind:'gear',exit:'EXIT VEHICLE',exitReady:true};
+ const hq=$('hqVehicleAction'),car=$('cityCarAction'),boat=$('routeBoatBoard');
+ if(hq&&!hq.hidden&&!hq.disabled)return{kind:'hq-enter',enter:'ENTER VEHICLE'};
+ if(car&&!car.hidden&&!car.disabled)return{kind:'city-enter',enter:'GET IN CAR'};
+ if(boat&&!boat.hidden&&!boat.disabled)return{kind:'boat-enter',enter:'BOARD SPEEDBOAT'};
+ return null;
+}
+function bb50Button(el,label,ready=true){const show=!!label;if(el.hidden===show)el.hidden=!show;if(show&&el.textContent!==label)el.textContent=label;if(el.disabled===ready)el.disabled=!ready}
+function bb50VehicleHUD(){
+ const dock=$('mobileVehicleDock');if(!dock)return;
+ const s=bb50VehicleState();dock.hidden=!s;document.documentElement.classList.toggle('bb50-vehicle-dock',!!s);
+ if(!s)return;
+ bb50Button($('mobileVehicleEnter'),s.enter);bb50Button($('mobileVehicleExit'),s.exit,!!s.exitReady);bb50Button($('mobileVehicleFlight'),s.flight,!!s.flightReady);
+}
+function bb50JetFlight(){
+ const p=player.bb50JetPhase||'airborne';
+ if(p==='landed'){player.bb50JetPhase='takeoff';stopInput();return true}
+ if(p!=='airborne')return false;
+ const y=floorAt(player.x,player.z,player.y+.10,.45);
+ if(y<-.1||y>player.y+.05||inRiver(player.x,player.z)||realCanyon()&&canyonInsideXZ(player)||blocked(player.x,player.z,y,.55,1.9)){announce('MOVE ABOVE A CLEAR SPACE TO LAND');return false}
+ player.bb50JetGround=y;player.bb50JetPhase='landing';stopInput();return true
+}
+function bb50ExitGear(){
+ let p=null;for(const r of [0,1.5,2.5,4,6]){for(let i=0;i<(r?12:1);i++){const a=i*Math.PI/6,x=player.x+Math.sin(a)*r,z=player.z+Math.cos(a)*r,y=floorAt(x,z,player.y+.2,.35);if(inRiver(x,z)||blocked(x,z,y,.38,1.82))continue;p={x,z,y};break}if(p)break}
+ if(!p){announce('FIND A CLEAR SPACE TO EXIT');return false}
+ if(loanVehicle===null)loanVehicle=vehicleOn;vehicleOn='';delete player.bb50JetPhase;delete player.bb50JetGround;resetWeaponSelection();Object.assign(player,p,{vy:0,crouched:false,rollT:0});applyLoadout(false);Object.assign(player,p,{vy:0});stopInput();announce('VEHICLE PARKED · ON FOOT');updateHUD();return true
+}
+function bb50VehicleAction(action){
+ const s=bb50VehicleState();if(!s)return false;let ok=false;
+ if(action==='enter'&&s.enter){if(s.kind==='hq-enter')ok=hqVehicleAction();else if(s.kind==='city-enter')ok=cityCarAction();else if(s.kind==='boat-enter')ok=boatBoard()}
+ if(action==='exit'&&s.exitReady){if(s.kind==='city')ok=cityCarAction();else if(s.kind==='hq'||s.kind==='heli')ok=hqDismountVehicle();else if(s.kind==='route')ok=jungleRouteExit(false);else if(s.kind==='gear'||s.kind==='jet')ok=bb50ExitGear()}
+ if(action==='flight'&&s.flightReady){if(s.kind==='heli'){const f=capturedHeli(),landed=f?.phase==='landed';if(landed)f.phase='parked';ok=capturedFlightAction();if(!ok&&landed&&f.phase==='parked')f.phase='landed'}else if(s.kind==='jet')ok=bb50JetFlight()}
+ bb50VehicleHUD();return ok
+}
+for(const [id,action] of [['mobileVehicleEnter','enter'],['mobileVehicleExit','exit'],['mobileVehicleFlight','flight']]){
+ const b=$(id);if(!b)continue;b.onclick=e=>{e.preventDefault();e.stopPropagation();bb50VehicleAction(action)};b.addEventListener('pointerdown',e=>e.stopPropagation());b.addEventListener('pointerup',e=>e.stopPropagation())
+}
+const bb50MobileSync=mobileSyncDisplay;mobileSyncDisplay=function(...args){const result=bb50MobileSync(...args);bb50VehicleHUD();return result};
+
 })();
