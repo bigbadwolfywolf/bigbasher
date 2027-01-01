@@ -2628,7 +2628,7 @@ renderWorld=function(c){
  ensureBattleMesh();if(contextLost(gl||soft)){requestRendererRepair('Graphics context lost');return}
  c.farClip=gl?(bb46MobileAuto()?47:lite()?68:85):48;c.fogNear=gl?22:12;c.fogFar=gl?(bb46MobileAuto()?48:76):44;
  const state=skyState(),skyOK=drawSky(c,state),fog=blendColor(arenas[map].fog,state.fog,.60);
- worldDaylight=1;worldLightDirection=unit(V(-.46,.84,.28));
+ worldDaylight=1-state.night;worldLightDirection=unit(V(-.46,.33+.51*state.day,.28));
  const dy=dynamicGeometry(),gun=mode==='play'&&!localPlaying()&&!replayDraw&&!playerPitRescue?firstPersonStrikeGeometry():null,tiles=cityVisibleTiles(c);
  if(lastSkyLabel!==state.name){const label=$('skyLabel');if(label)label.textContent=state.name;lastSkyLabel=state.name}
  if(gl){
@@ -5941,6 +5941,150 @@ const bb54DrawExplosions=drawExplosions;drawExplosions=function(c){
   const grow=1-Math.exp(-t*7),r=Math.min(Math.max(W,H)*.95,p.scale*b.r*(.15+.93*grow)),alpha=Math.max(0,1-t/1.35);
   bb54Glow(p.x,p.y,r*1.15,[[0,'rgba(255,255,212,'+alpha*.9+')'],[.27,'rgba(255,225,129,'+alpha*.66+')'],[.56,'rgba(255,114,25,'+alpha*.45+')'],[.81,'rgba(151,47,18,'+alpha*.18+')'],[1,'rgba(70,23,14,0)']]);
   fx.strokeStyle='rgba(255,201,125,'+(alpha*.42)+')';fx.lineWidth=Math.max(1,r*.032);fx.beginPath();fx.ellipse(p.x,p.y,r*(.65+t*.62),r*(.43+t*.37),0,0,Math.PI*2);fx.stroke()
+ }
+ fx.restore();return result
+};
+
+
+/* V55 — a continuous morning to starry-night cycle for the two Welsh campaigns.
+   A separate, lazy WebGL lighting program keeps the base renderer and jungle unchanged. */
+const bb55IsVillage=()=>mode==='play'&&(map===bbGresMap||map===CITY_MAP&&match==='contract'&&jobRun?.kind==='city');
+const bb55Frames=[
+ {t:0,top:'#58a8e7',horizon:'#d9edf5',fog:'#b6d2d7',night:0,day:1,name:'SUNNY MORNING'},
+ {t:65,top:'#3489d1',horizon:'#dbedf4',fog:'#bacfd3',night:0,day:1,name:'SUNNY AFTERNOON'},
+ {t:120,top:'#648cbd',horizon:'#f8c58a',fog:'#c5aaa0',night:.16,day:.76,name:'GOLDEN HOUR'},
+ {t:173,top:'#434263',horizon:'#dc795a',fog:'#806c80',night:.51,day:.37,name:'SUNSET'},
+ {t:207,top:'#17223e',horizon:'#59607b',fog:'#41495f',night:.82,day:.10,name:'TWILIGHT'},
+ {t:240,top:'#060d21',horizon:'#24344f',fog:'#202e43',night:1,day:0,name:'STARRY NIGHT'}
+];
+function bb55Time(seconds){
+ const t=clamp(Number(seconds)||0,0,240);let n=1;while(n<bb55Frames.length-1&&t>bb55Frames[n].t)n++;
+ const a=bb55Frames[n-1],b=bb55Frames[n],u=clamp((t-a.t)/(b.t-a.t),0,1),v=u*u*(3-2*u);
+ return {phase:t/240,top:blendColor(a.top,b.top,v),horizon:blendColor(a.horizon,b.horizon,v),fog:blendColor(a.fog,b.fog,v),day:a.day+(b.day-a.day)*v,night:a.night+(b.night-a.night)*v,name:u<.5?a.name:b.name,bb55:true,time:t}
+}
+const bb55SkyPrior=skyState;skyState=function(seconds=mode==='play'?matchElapsed:0){return bb55IsVillage()?bb55Time(seconds):bb55SkyPrior(seconds)};
+let bb55DrawingSky=null;
+const bb55SkyDrawPrior=drawSky;drawSky=function(c,s){bb55DrawingSky=s.bb55?s:null;try{return bb55SkyDrawPrior(c,s)}finally{bb55DrawingSky=null}};
+const bb55SkyBodyPrior=skyBody;skyBody=function(c,d,size,col,halo,alpha,moon=false){
+ const s=bb55DrawingSky;if(!s)return bb55SkyBodyPrior(c,d,size,col,halo,alpha,moon);
+ const u=clamp(s.time/180,0,1);
+ if(moon){const az=Math.PI-.20+(s.phase-.83)*.7,el=.23+.37*clamp((s.time-140)/100,0,1);d=V(Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el));return bb55SkyBodyPrior(c,d,2.1,'#e5e9f4','#c7b9ef',s.night*.99,true)}
+ const az=.84+u*Math.PI,el=.13+.87*Math.sin(Math.PI*(.18+u*.82));
+ d=V(Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el));
+ return bb55SkyBodyPrior(c,d,2.7,col,halo,1-clamp((s.time-145)/49,0,1),false)
+};
+const bb55VisitorsPrior=drawSkyVisitors;drawSkyVisitors=function(c,s){if(s.bb55&&map===bbGresMap)citySkyClouds(c,s);return bb55VisitorsPrior(c,s)};
+
+// Reuse the game's original vertex/fragment programs, with a small local-light shader
+// addition. The standard renderer retains all buffers, fog, quality and recovery paths.
+let bb55Program=null,bb55ProgramFailed=null;
+const bb55Fragment=String.raw`
+  if(uUseFog>0.5){
+   float night=1.0-uDaylight;
+   vec3 base=col;
+   col*=mix(vec3(1.0),vec3(.31,.36,.48),night);
+   if(uWelshVillage>.5){
+    float px=vWorld.x,py=vWorld.y,pz=vWorld.z;
+    // Wide soft uplighting on the existing stone nave and tower, not a flat overlay.
+    float side=1.0-smoothstep(.14,1.14,abs(abs(pz+40.0)-6.74));
+    float nave=smoothstep(-51.5,-49.0,px)*(1.0-smoothstep(-24.6,-22.5,px))*side*(1.0-smoothstep(5.5,8.2,py))*smoothstep(-.1,.60,py);
+    float tower=(1.0-smoothstep(3.7,5.0,abs(px+54.0)))*(1.0-smoothstep(.2,1.2,abs(abs(pz+40.0)-3.72)))*(1.0-smoothstep(11.0,16.3,py))*smoothstep(-.1,1.0,py);
+    float flood=max(nave*(.66+.22*cos((px+40.0)*.81)),tower*.71);
+    float sat=max(vColor.r,max(vColor.g,vColor.b))-min(vColor.r,min(vColor.g,vColor.b));
+    float window=nave*smoothstep(2.35,2.60,py)*(1.0-smoothstep(4.95,5.4,py))*smoothstep(.15,.34,sat);
+    col=mix(col,base*vec3(.96,.99,1.04),clamp(night*flood,0.0,1.0));
+    col=mix(col,mix(base,vec3(1.,.90,.75),.36),clamp(night*window*1.55,0.0,.90));
+   }
+  }
+`;
+function bb55LightingProgram(){
+ if(!gl||!program)return null;
+ if(bb55Program?.gl===gl&&bb55Program.base===program)return bb55Program;
+ if(bb55ProgramFailed===program)return null;
+ try{
+  const attached=gl.getAttachedShaders(program)||[],vs0=attached.find(s=>gl.getShaderParameter(s,gl.SHADER_TYPE)===gl.VERTEX_SHADER),fs0=attached.find(s=>gl.getShaderParameter(s,gl.SHADER_TYPE)===gl.FRAGMENT_SHADER);
+  if(!vs0||!fs0)throw Error('Missing standard lighting shaders');
+  let fragment=gl.getShaderSource(fs0);
+  if(!fragment.includes('float strength=(uQuality'))throw Error('Unsupported lighting shader');
+  fragment=fragment.replace('uniform vec3 uFog,uLightDir;','uniform vec3 uFog,uLightDir;uniform float uWelshVillage;').replace('float strength=(uQuality',bb55Fragment+'\n  float strength=(uQuality');
+  const vs=shader(gl.VERTEX_SHADER,gl.getShaderSource(vs0)),fs=shader(gl.FRAGMENT_SHADER,fragment),p=gl.createProgram();gl.attachShader(p,vs);gl.attachShader(p,fs);gl.linkProgram(p);
+  if(!gl.getProgramParameter(p,gl.LINK_STATUS)){const error=gl.getProgramInfoLog(p);gl.deleteProgram(p);throw Error(error)}
+  gl.deleteShader(vs);gl.deleteShader(fs);
+  const loc={pos:gl.getAttribLocation(p,'aPos'),color:gl.getAttribLocation(p,'aColor')};
+  for(const name of ['Eye','Right','Up','Forward','Scale','Depth','FogRange','Fog','UseFog','Quality','Daylight','LightDir','Vivid','WelshVillage'])loc[name]=gl.getUniformLocation(p,'u'+name);
+  if(bb55Program?.gl===gl)gl.deleteProgram(bb55Program.p);
+  bb55Program={p,gl,base:program,loc};return bb55Program
+ }catch(e){bb55ProgramFailed=program;console.warn('Welsh night lighting fallback:',e);return null}
+}
+const bb55GLDrawPrior=glDraw;glDraw=function(data,buffer,c,fog,useFog,...rest){
+ if(!bb55IsVillage()||!useFog||!data?.length||worldDaylight>=.995)return bb55GLDrawPrior(data,buffer,c,fog,useFog,...rest);
+ const s=bb55LightingProgram();if(!s)return bb55GLDrawPrior(data,buffer,c,fog,useFog,...rest);
+ const prev=locations;try{locations=s.loc;gl.useProgram(s.p);gl.uniform1f(s.loc.WelshVillage,map===bbGresMap?1:0);return bb55GLDrawPrior(data,buffer,c,fog,useFog,...rest)}
+ finally{locations=prev;gl.useProgram(program)}
+};
+const bb55RenderPrior=renderWorld;let bb55FilteredCanvas=null;
+renderWorld=function(c){
+ if(!bb55IsVillage()){if(bb55FilteredCanvas){bb55FilteredCanvas.style.filter='none';bb55FilteredCanvas=null}return bb55RenderPrior(c)}
+ const state=skyState(),m=arenas[map],old=m.fog;m.fog=state.fog;
+ try{const result=bb55RenderPrior(c);
+  if(!gl||bb55ProgramFailed===program){canvas.style.filter='brightness('+(1-.61*state.night).toFixed(3)+')';bb55FilteredCanvas=canvas}
+  else if(bb55FilteredCanvas){bb55FilteredCanvas.style.filter='none';bb55FilteredCanvas=null}
+  return result
+ }finally{m.fog=old}
+};
+
+// Village road lamps, including the previous petrol station approach lights.
+let bb55LampCache=null;
+function bb55Lamps(){
+ if(bb55LampCache)return bb55LampCache;
+ const list=[];
+ for(const r of bbGresRoads){const dx=r.X-r.x,dz=r.Z-r.z,len=Math.hypot(dx,dz),ux=dx/len,uz=dz/len,nx=uz,nz=-ux;
+  if(bb53MainRoad(r)){for(let u=-len/2+9;u<len/2-6;u+=19){const v=(Math.floor((u+len/2)/19)%2?1:-1)*(r.w/2+1.35),mx=(r.x+r.X)/2+ux*u,mz=(r.z+r.Z)/2+uz*u,p={x:mx+nx*v,z:mz+nz*v};
+    if(Math.hypot(p.x-bbGresFuel.x,p.z-bbGresFuel.z)<17||bbGresRoads.some(q=>q!==r&&bbGresSegGap(p.x,p.z,q)<q.w/2+1))continue;
+    list.push({x:p.x,z:p.z,lx:mx+nx*v*.61,lz:mz+nz*v*.61,y:0,h:5.56,existing:true});
+   }continue}
+  if(r.w<5.2)continue;
+  for(let u=10;u<len-6;u+=26){const sign=Math.floor(u/26)%2?1:-1,v=sign*(r.w/2+.92),x=r.x+ux*u+nx*v,z=r.z+uz*u+nz*v;
+   if(list.some(p=>Math.hypot(p.x-x,p.z-z)<12)||bbGresRoads.some(q=>q!==r&&bbGresSegGap(x,z,q)<q.w/2+.5)||bbGresHouses.some(h=>Math.abs(x-h.x)<h.w/2+.8&&Math.abs(z-h.z)<h.d/2+.8))continue;
+   if(x>-62&&x<-19&&z>-56&&z<-10)continue; // never place road furniture in the church grounds
+   const y=bbGriffinGrade(x,z);list.push({x,z,lx:x-nx*sign*.85,lz:z-nz*sign*.85,y,h:y+4.57,existing:false})
+  }
+ }
+ return bb55LampCache=list
+}
+const bb55LandscapePrior=bbGresLandscape;bbGresLandscape=function(...a){
+ const result=bb55LandscapePrior(...a);for(const q of bb55Lamps()){if(q.existing)continue;
+  box(q.x,q.y,q.z,.14,4.52,.14,'#566267');roundSegment(V(q.x,q.y+4.45,q.z),V(q.lx,q.h,q.lz),.065,.047,'#69767a',5);box(q.lx,q.h-.045,q.lz,.38,.12,.30,'#687679');box(q.lx,q.h-.054,q.lz,.30,.029,.23,'#f2e7c7');
+ }
+ for(const s of [-1,1])for(const x of [-48,-40,-33,-26]){const z=-40+s*9.15;box(x,.07,z,.35,.28,.36,'#333c3d');box(x,.33,z,.28,.05,.22,'#d7e5df')}
+ return result
+};
+function bb55Pool(c,p,r,alpha,white=false){
+ const g=project(p,c);if(!g||g.x<-100||g.x>W+100||g.y<-100||g.y>H+100||!lineClear(eye(),p))return;
+ const pts=[];for(let i=0;i<16;i++){const a=i*Math.PI/8,q=project(V(p.x+Math.cos(a)*r,p.y,p.z+Math.sin(a)*r),c);if(!q)return;pts.push(q)}
+ fx.save();fx.beginPath();pts.forEach((v,i)=>i?fx.lineTo(v.x,v.y):fx.moveTo(v.x,v.y));fx.closePath();fx.clip();fx.globalAlpha=alpha;
+ glowCircle(g,Math.max(4,g.scale*r*1.15),white?[[0,'rgba(221,242,212,.50)'],[.46,'rgba(174,209,176,.25)'],[1,'rgba(174,209,176,0)']]:[[0,'rgba(255,199,112,.48)'],[.5,'rgba(255,168,56,.20)'],[1,'rgba(255,168,56,0)']]);fx.restore()
+}
+const bb55StreetFXPrior=cityStreetLightFX;cityStreetLightFX=function(c){
+ const result=bb55StreetFXPrior(c);if(map!==bbGresMap||!bb55IsVillage()||!player)return result;
+ const s=skyState(),strength=clamp((s.night-.12)/.88,0,1);if(strength<.025)return result;
+ fx.save();fx.globalCompositeOperation='screen';
+ for(const q of bb55Lamps()){
+  if(Math.hypot(player.x-q.x,player.z-q.z)>(lite()?30:52))continue;
+  const w=V(q.lx,q.h,q.lz),p=project(w,c);if(!p||p.x<-40||p.x>W+40||p.y<-40||p.y>H+40||!lineClear(eye(),V(q.lx,q.h-.07,q.lz)))continue;
+  fx.globalAlpha=strength;glowCircle(p,Math.max(5,Math.min(60,p.scale*1.6)),[[0,'#fff9e2'],[.12,'#ffe9b0'],[.36,'rgba(255,184,78,.31)'],[1,'rgba(255,166,45,0)']]);
+  bb55Pool(c,V(q.lx,q.y+.12,q.lz),2.85,strength);
+ }
+ if(dist(player,{x:-38,z:-40})<55){for(const side of [-1,1])for(const x of [-48,-40,-33,-26]){
+   const z=-40+side*9.15,p=project(V(x,.34,z),c);
+   if(p&&lineClear(eye(),V(x,.41,z))){fx.globalAlpha=strength;glowCircle(p,Math.max(4,Math.min(32,p.scale*.88)),[[0,'#eaf6ff'],[.2,'rgba(230,246,255,.52)'],[1,'rgba(201,232,255,0)']])}
+   bb55Pool(c,V(x,.13,z),2.75,strength*.94,true)
+  }
+  // Existing stained glass remains in place and is never recreated after the boss escape.
+  for(const side of [-1,1])for(const x of [-40,-33,-26]){
+   if(side===1&&x===-33&&bbGresRun?.windowBroken)continue;const z=-40+side*7.12,w=V(x,3.8,z),p=project(w,c);
+   if(!p||!lineClear(eye(),w))continue;fx.globalAlpha=strength*.45;glowCircle(p,Math.min(45,Math.max(4,p.scale*1.25)),[[0,'rgba(255,227,175,.42)'],[.48,'rgba(245,213,179,.16)'],[1,'rgba(245,213,179,0)']])
+  }
  }
  fx.restore();return result
 };
