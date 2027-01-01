@@ -1822,7 +1822,10 @@ bbGresRoad(-15,-7.3,12,-10,6.4);
 bbGresRoad(12,-10,48,64,6.4);
 bbGresRoad(-66,11,-66,-61,5.4);
 bbGresRoad(-66,-7.3,-15,-7.3,5.8);
-bbGresRoad(-15,-35,65,-54,5.0); // northern lane, on the east side of the enclosure
+bbGresRoad(-15,-35,75,-49,5.4); // Pant Lane: a gentle rise away from The Green
+const bb71PantRoad=bbGresRoads[bbGresRoads.length-1];
+function bb71PantLocal(x,z){const r=bb71PantRoad,l=Math.hypot(r.X-r.x,r.Z-r.z),ux=(r.X-r.x)/l,uz=(r.Z-r.z)/l;return {u:(x-r.x)*ux+(z-r.z)*uz,v:(x-r.x)*-uz+(z-r.z)*ux,l}}
+function bb71PantGrade(x,z){const {u,v,l}=bb71PantLocal(x,z);return 2.25*clamp((u-24)/58,0,1)*clamp((l+13-u)/13,0,1)*clamp((7.1-Math.abs(v))/3.0,0,1)}
 bbGresRoad(12,-10,65,34,5.6);
 bbGresRoad(26,14,61,-24,4.4);
 const bbGresResidentialRoadStart=bbGresRoads.length;
@@ -1849,9 +1852,9 @@ function bbGresHouse(x,z,w,d,h,face,seed){
  gardens.push(bbGresCollider(x+w/2-.75,zz,1.45,.68,.28,0,'gresGardenWall'));
 }
 [[ -16,13,5.2,7,4.5,0],[-10,23,5.7,7,4.7,0],[-4,33,5.5,7.5,4.3,0],[1,43,5.2,6,4.2,0],
- [5,-44,6,7,4.2,0],[14,-39,6,7,4.8,0],[23,-34,5.8,7,4.7,0],[31,-30,6.5,7,4.4,0],
+ [5,-56,6,7,4.2,0],[14,-51,6,7,4.8,0],[23,-34,5.8,7,4.7,0],[31,-30,6.5,7,4.4,0],
  [17,-60,6,7,4.3,0],[28,-60,6.3,6,4.6,0],[41,-61,7,7,4.1,0],[53,-61,7,7,4.5,0],
- [45,-41,7,6.5,4.4,1],[56,-35,6,7,4.5,1],[58,-15,6,7,4.5,0],[48,-9,6,6,4.4,1],
+ [45,-32,7,6.5,4.4,1],[56,-35,6,7,4.5,1],[58,-15,6,7,4.5,0],[48,-9,6,6,4.4,1],
  [57,10,6.4,7,4.5,0],[48,21,6,6,4.6,0],[59,45,7,7,4.2,1],[54,57,6,6,4.6,1],
  [-34,24,6,7,4,0],[-45,24,7,7,4,0],[-55,29,6,7,4.3,0],[-44,52,7,6,4.3,1],[-55,53,6,7,4.3,1]].forEach((a,i)=>bbGresHouse(...a,i));
 // Additional detached and terraced homes, with original façades and gardens.
@@ -1870,6 +1873,10 @@ for(const r of bbGresRoads.slice(bbGresResidentialRoadStart)){
 }
 // A stylised school footprint, not a reproduction of any real building plan.
 bbGresCollider(-49,4,16,4,12);
+// Original, closed scenic buildings at the Pant Lane junction; no interior interactions.
+const bb71FormerPub={x:-4,z:-45.2,w:11.5,d:8.6,h:4.7},bb71Takeaway={x:-4,z:-27.1,w:10.8,d:6.4,h:2.9};
+for(const q of [bb71FormerPub,bb71Takeaway])bbGresCollider(q.x,q.z,q.w,q.h,q.d,0,'gresSolid');
+const bb71Terrace={x:-4.2,z:-18.3,w:9.5,d:7.7,h:4.7};bbGresCollider(bb71Terrace.x,bb71Terrace.z,bb71Terrace.w,bb71Terrace.h,bb71Terrace.d,0,'gresSolid');
 // Church shell: original walk-in nave, side porch, altar and symbolic tower.
 const bbGresChurch={x:-37,z:-40,w:27,d:13,h:7};
 const bbGresStone='#b69b78',bbGresTrim='#dbc7a6';
@@ -1914,7 +1921,7 @@ for(const [x,z] of [[-57,-2],[-72,-22],[-71,-49],[-24,-67],[-9,-56],[0,50],[-7,5
  const block=bbGresCollider(x,z,.62,3.5,.65,0,'gresTree');bbGresPlants.push({x,z,block});
 }
 // A fictional churchyard perimeter, inspired by the sandstone and ironwork reference.
-const bbGresYard={L:-60.5,R:-20.5,F:-12.5,B:-54.5,front:-45.8,side:-50.0};
+const bbGresYard={L:-60.5,R:-20.5,F:-12.5,B:-54.5,front:-45.8,side:-35.0,north:-48.3};
 const bbGresYardEdges=[];
 function bbGresYardEdge(x,z,X,Z){
  const dx=X-x,dz=Z-z,len=Math.hypot(dx,dz);if(len<.02)return;
@@ -1924,11 +1931,12 @@ function bbGresYardEdge(x,z,X,Z){
 const bbGY=bbGresYard,bbGateHalf=1.65;
 bbGresYardEdge(bbGY.L,bbGY.F,bbGY.front-bbGateHalf,bbGY.F);
 bbGresYardEdge(bbGY.front+bbGateHalf,bbGY.F,bbGY.R,bbGY.F);
-bbGresYardEdge(bbGY.L,bbGY.B,bbGY.R,bbGY.B);
+bbGresYardEdge(bbGY.L,bbGY.B,bbGY.north-2.15,bbGY.B);
+bbGresYardEdge(bbGY.north+2.15,bbGY.B,bbGY.R,bbGY.B);
 bbGresYardEdge(bbGY.L,bbGY.B,bbGY.L,bbGY.F);
 bbGresYardEdge(bbGY.R,bbGY.B,bbGY.R,bbGY.side-bbGateHalf);
 bbGresYardEdge(bbGY.R,bbGY.side+bbGateHalf,bbGY.R,bbGY.F);
-const bbGresYardTrees=[[-58.1,-50.6],[-54.8,-52.2],[-42.0,-52.2],[-31.4,-52.3],[-21.8,-43.3],[-22.7,-33],[-22.9,-15.2],[-55,-16.9],[-58.1,-23.5],[-26.8,-29.3],[-51.8,-34.6],[-43.5,-15.5]];
+const bbGresYardTrees=[[-58.1,-50.6],[-54.8,-52.2],[-42.0,-52.2],[-31.4,-52.3],[-21.8,-43.3],[-25.5,-52.4],[-22.9,-15.2],[-55,-16.9],[-58.1,-23.5],[-26.8,-29.3],[-51.8,-34.6],[-43.5,-15.5]];
 for(const [x,z] of bbGresYardTrees)bbGresCollider(x,z,.76,3,.76,0,'gresYardTree');
 // Decorative grave markers in the fictional churchyard, kept away from paths and objectives.
 const bbGresGraves=[];
@@ -1971,8 +1979,12 @@ function bbGresYardMesh(){
   bbGresRailLine(g.R-.02,z,g.R-1.37,z,false);
  }
  bbGresYardPath(g.front,g.F+1.45,g.front,-28.25,2.7);
- bbGresYardPath(g.R+1.50,g.side,-48.3,g.side,2.25);
- bbGresYardPath(-48.3,g.side,-48.3,-46.5,2.25);
+ bbGresYardPath(g.R+1.50,g.side,-22.1,g.side,1.65);
+ bbGresYardPath(-22.1,g.side,-22.1,-49.7,1.65);
+ bbGresYardPath(-22.1,-49.7,-48.3,-49.7,1.75);
+ bbGresYardPath(-48.3,-49.7,-48.3,-46.5,1.75);
+ bbGresYardPath(g.north,g.B-2.8,g.north,-46.5,2.8);
+ for(const s of [-1,1]){const x=g.north+s*2.15;box(x,0,g.B,.58,2.65,.62,'#a18e73');box(x,2.65,g.B,.76,.16,.78,'#c4b493');box(x,2.81,g.B,.38,.23,.42,'#a99b80');bbGresRailLine(x,g.B+.05,x,g.B+1.65,false)}
  for(let i=0;i<bbGresYardTrees.length;i++){
   const [x,z]=bbGresYardTrees[i],start=vertices.length;if(i%3===0){
    box(x,0,z,.74,4.3,.74,'#68553d');
@@ -2180,9 +2192,9 @@ function bbGriffinGrade(x,z){
  const horizontal=bbGriffinProfile(x)*side(Math.abs(z-g.z));
  const along=z<g.z?clamp((z-(g.z-10))/10,0,1):z<=-36?1:clamp((-12-z)/24,0,1);
  const vertical=-g.h*along*side(Math.abs(x-g.turn));
- return Math.min(horizontal,vertical)
+ return Math.min(horizontal,vertical)+bb71PantGrade(x,z)
 }
-function bbGriffinTerrainNear(x,z){const c=bbGriffinCut;return x>c.L-.1&&x<c.R+.1&&z>c.B-.1&&z<c.F+.1}
+function bbGriffinTerrainNear(x,z){const c=bbGriffinCut;return (x>c.L-.1&&x<c.R+.1&&z>c.B-.1&&z<c.F+.1)||(x>7&&x<90&&z>-62&&z<-30)}
 const bbGresFloor24=floorAt;
 floorAt=function(x,z,above,r=.26){
  if(map!==bbGresMap||!bbGriffinTerrainNear(x,z))return bbGresFloor24(x,z,above,r);
@@ -2198,7 +2210,7 @@ worldRay=function(o,d,limit=60){
  let end=bbGresRay24(o,d,limit);
  if(map!==bbGresMap)return end;
  const X=o.x+d.x*limit,Z=o.z+d.z*limit,c=bbGriffinCut;
- if(Math.max(o.x,X)<c.L||Math.min(o.x,X)>c.R||Math.max(o.z,Z)<c.B||Math.min(o.z,Z)>c.F)return end;
+ const griffin=!(Math.max(o.x,X)<c.L||Math.min(o.x,X)>c.R||Math.max(o.z,Z)<c.B||Math.min(o.z,Z)>c.F),pant=!(Math.max(o.x,X)<7||Math.min(o.x,X)>90||Math.max(o.z,Z)<-62||Math.min(o.z,Z)>-30);if(!griffin&&!pant)return end;
  const plane=d.y<-.000001?-o.y/d.y:-1;
  // The usual flat-ground intersection must not stop rays over the excavated terrain.
  if(plane>=0&&Math.abs(end-plane)<.001&&bbGriffinGrade(o.x+d.x*plane,o.z+d.z*plane)<-.02){
@@ -2408,14 +2420,14 @@ function bbGresVillageExtension(){
  for(const [x,z,b] of bbGresOuterTrees){const start=vertices.length;bbGresTreeMesh(x,z);wallCaptureKey(b,start)}
 }
 function bbGresLandscape(){
- for(const r of bbGresRoads)bbGresRoadMesh(r);
+ for(const r of bbGresRoads)if(r===bb71PantRoad)bb71PantMesh(r);else bbGresRoadMesh(r);
+ bb71StreetMesh();
  box(-40.5,.015,-33.5,39.5,.025,41.5,'#8cab67');box(-45.8,.06,-25.5,3.1,.035,7.3,'#c9c1ac');
  box(-31.5,.062,-24,21,.035,1.9,'#c9c1ac');
  for(const b of bbGresBlocks.filter(b=>b[6]==='gresLake')){const[x,z,w,h,d]=b;box(x,.02,z,w+.45,.025,d+.10,'#889884');box(x,.056,z,w,.025,d+.09,'#4f828e');for(let k=-1;k<=1;k++)box(x+k*w*.29,.087,z+.4,Math.min(2,w*.18),.009,.07,'#76a8b1')}
  for(const a of bbGresHouses)bbGresHouseMesh(a);
  // School-like community building and playing field, using generic architecture.
- box(-49,0,4,16,4,12,'#b6a28a');cityGabledRoof(-49,4,4,16,12,'#4a5259');
- for(let i=-3;i<=3;i++)box(-49+i*2,1.3,10.06,1.2,1.45,.12,'#7797a0');
+ bb71SchoolMesh();
  box(-45,.035,15,22,.04,7,'#699957');
  for(const p of bbGresPlants){const start=vertices.length;bbGresTreeMesh(p.x,p.z);wallCaptureKey(p.block,start)}
  bbGresChurchMesh();
@@ -3416,6 +3428,7 @@ function bbGresVehicleReset(){
  for(let i=bbGresBlocks.length-1;i>=0;i--)if(bbGresBlocks[i][6]==='gresParkedCar')bbGresBlocks.splice(i,1);
  bbGresCarList.length=0;bbGresGardenDogs.length=0;bbGresCarInvalidate();
  for(const [i,t] of bbGriffinCars.entries())bbGresCarAdd(t.x,t.z,Math.PI/2,i%CITY_CAR_TYPES.length,t.c);
+ for(const [i,z] of [-23,-16].entries())bbGresCarAdd(-13.2,z,0,i%CITY_CAR_TYPES.length,['#e5e6e2','#a3b2b5'][i]);
  const colors=['#748fa2','#bd6d44','#d0d3cd','#5b7661','#6a5e83','#96774d','#313e4b'];
  for(const [i,h] of bbGresHouses.entries()){
   const side=h.face===0?1:-1;
@@ -7132,9 +7145,9 @@ bb66Style.textContent=`
 function bb66Entrance(r,p){
  const g=bbGresYard;
  // Keep one gate selected until the player has passed its railing. No nearest-gate oscillation.
- if(!r.bb66Gate)r.bb66Gate=p.z>=g.F-2||p.x<g.R-2?'front':'side';
- const goal=r.bb66Gate==='front'?{x:g.front,z:g.F-1.55,y:0}:{x:g.R-1.55,z:g.side,y:0};
- const name=r.bb66Gate==='front'?'CHURCHYARD FRONT GATE':'CHURCHYARD SIDE GATE';
+ if(!r.bb66Gate)r.bb66Gate=p.z<g.B-1?'north':p.z>=g.F-2||p.x<g.R-2?'front':'side';
+ const goal=r.bb66Gate==='north'?{x:g.north,z:g.B+1.55,y:0}:r.bb66Gate==='front'?{x:g.front,z:g.F-1.55,y:0}:{x:g.R-1.55,z:g.side,y:0};
+ const name=r.bb66Gate==='north'?'CHURCHYARD LARGE GATE':r.bb66Gate==='front'?'CHURCHYARD FRONT GATE':'CHURCHYARD SMALL GATE';
  let q=r.bb66Route;
  // Calculate the route only when needed, never on every rendered frame.
  const recheck=q&&matchElapsed>=q.nextCheck;
@@ -7610,4 +7623,84 @@ const bb70Geo=dynamicGeometry;dynamicGeometry=function(...a){
  const out=new Float32Array(base.length+vertices.length);out.set(base);out.set(vertices,base.length);return out
  }finally{vertices=old}
 };
+
+/* V71 — Pant Lane, The Green, School Hill and High Street streetscape. */
+function bb71PantMesh(r){
+ const l=Math.hypot(r.X-r.x,r.Z-r.z),ux=(r.X-r.x)/l,uz=(r.Z-r.z)/l;
+ const P=(u,v,dy=0)=>{const x=r.x+ux*u-uz*v,z=r.z+uz*u+ux*v;return V(x,bb71PantGrade(x,z)+dy,z)};
+ const strip=(a,b,u,U,col,y=.06)=>raceQuad(P(u,a,y),P(U,a,y),P(U,b,y),P(u,b,y),col);
+ const marks=[-7.1,-4.0,-2.7,-2.47,-2.35,-2.22,0,2.22,2.35,2.47,2.7,4.0,7.1];
+ for(let u=0;u<l+13;u+=2){const U=Math.min(l+13,u+2);
+  for(let j=0;j<marks.length-1;j++){const a=marks[j],b=marks[j+1],m=(a+b)/2,road=u<l;strip(a,b,u,U,road&&Math.abs(m)<2.7?'#696d70':road&&Math.abs(m)<4?'#aaa69b':'#76974e',road?.055:.012)}
+  if(u<l){for(const s of [-1,1])for(const v of [2.22,2.42])strip(s*v-.045,s*v+.045,u,Math.min(l,U), '#cfb75a',.079)}
+ }
+ for(let u=3;u<l-2;u+=6)strip(-.055,.055,u,Math.min(u+2.5,l), '#dfdfce',.083)
+}
+function bb71Window(x,y,z,w,h,sg=1){
+ box(x,y,z,w+.18,h+.17,.12,'#333b40');box(x,y+.08,z+sg*.076,w,h,.07,'#e7e6db');box(x,y+.15,z+sg*.12,w-.15,h-.15,.048,'#789294');
+ for(const k of [-1,0,1])box(x+k*w*.24,y+.14,z+sg*.155,.045,h-.13,.035,'#eeeeea');
+ box(x,y+h*.59,z+sg*.16,w-.05,.045,.03,'#e8e7df');box(x,y-.06,z+sg*.12,w+.32,.10,.28,'#595d59')
+}
+function bb71Gable(x,z,w,base,depth,peak,body){
+ const front=z+depth/2;box(x,0,z,w,base,depth,body);
+ triangle(V(x-w/2,base,front),V(x+w/2,base,front),V(x,base+peak,front),rgb(body));
+ for(const s of [-1,1]){
+  const low=x+s*(w/2+.14),a=V(x,base+peak+.05,z-depth/2-.2),b=V(x,base+peak+.05,front+.27),d=V(low,base-.03,z-depth/2-.2),e=V(low,base-.03,front+.27);cityFaceQuad(a,b,e,d,'#41464a');
+  for(let j=1;j<7;j++){const t=j/7,X=x+s*(w/2+.14)*t,Y=base+peak*(1-t)+.058;box(X,Y,z,.045,.035,depth+.45,'#65676a')}
+  roundSegment(V(x,base+peak,front+.13),V(low,base,front+.13),.09,.09,'#303639',5)
+ }
+}
+function bb71FormerPubMesh(){
+ const q=bb71FormerPub,f=q.z+q.d/2,body='#e2e1d6',dark='#30373c';
+ box(q.x,0,q.z,q.w,q.h,q.d,body);bbHomeRoof({...q,seed:0,face:0},'#4b5053',body);
+ for(const dx of [-3.7,3.7])bb71Gable(q.x+dx,f-.8,3.75,q.h,1.7,1.6,body);
+ for(const dx of [-3.7,0,3.7]){bb71Window(q.x+dx,2.9,f+.09,1.10,1.32);if(dx)bb71Window(q.x+dx,.83,f+.09,2.23,1.45)}
+ for(const dx of [-5.55,-1.8,1.8,5.55])for(let j=0;j<9;j++)box(q.x+dx,.15+j*.50,f+.07,j%2?.48:.31,.30,.12,dark);
+ box(q.x,0,f+.045,1.15,2.30,.16,dark);box(q.x,1.32,f+.14,.75,.65,.035,'#627a7a');box(q.x+.38,1.02,f+.22,.075,.08,.04,'#beaa79');
+ bb71Gable(q.x,f+.49,2.65,2.33,1.15,.78,body);
+ // Restore visible closed door over the porch façade.
+ box(q.x,0,f+1.10,1.12,2.15,.11,'#394342');box(q.x,.99,f+1.17,.82,.98,.04,'#6e8686');
+ bbGriffinSign(q.x-3.7,4.33,f+.15,'YEW TREE',1);
+ for(const dx of [-2.8,2.9]){box(q.x+dx,4.8,q.z-.6,.76,2.3,.78,'#925d46');box(q.x+dx,7.07,q.z-.6,.97,.16,.96,'#665d53');for(let i=0;i<3;i++)box(q.x+dx+(i-1)*.25,7.2,q.z-.6,.17,.34,.18,'#9c7659')}
+ box(q.x,.016,f+.76,q.w+.35,.06,1.45,'#a9a9a2');
+ const sx=q.x-5.0,sz=f+.82;box(sx,0,sz,.16,3.55,.17,'#655039');box(sx+.52,3.23,sz,1.15,.16,.16,'#655039');box(sx+.48,2.0,sz,1.04,1.12,.12,'#754c3d');box(sx+.48,2.07,sz+.07,.88,.90,.035,'#375749');bbGriffinSign(sx+.48,2.18,sz+.15,'YEW',1);
+ for(let i=0;i<7;i++){const x=q.x-5+i*1.55;box(x,0,f+.53,.87,.55,.70,'#3c633a');box(x+.09,.36,f+.53,.88,.44,.67,'#598047')}
+}
+function bb71TakeawayMesh(){
+ const q=bb71Takeaway,f=q.z-q.d/2;
+ box(q.x,0,q.z,q.w,q.h,q.d,'#e8e6db');bbHomeRoof({...q,seed:2,face:1},'#6d6b63','#e8e6db');
+ box(q.x,0,f-.04,q.w,.60,.10,'#31383a');box(q.x-4.1,0,f-.07,1.12,2.15,.15,'#252d30');box(q.x-4.1,1.1,f-.16,.78,.72,.04,'#647b7e');
+ for(const [dx,w] of [[-1.55,2.4],[2.6,3.35]]){bb71Window(q.x+dx,.67,f-.08,w,1.54,-1);box(q.x+dx,1.70,f-.19,w,.065,.04,'#e3e6df')}
+ bbGriffinSign(q.x,2.20,f-.18,'YEW TREE TAKEAWAY',-1);
+ bbGriffinSign(q.x-1.55,.99,f-.21,'YEW TREE',-1);
+ box(q.x+.9,2.8,q.z-.55,.52,1.22,.56,'#8e604b');
+ // The high street elevation also carries shop glazing.
+ const X=q.x-q.w/2-.045;box(X,0,q.z,.11,.66,q.d,'#31383a');box(X,.83,q.z,.12,1.4,3.7,'#cbcfc8');box(X-.08,.96,q.z,.055,1.16,3.47,'#789093');for(const j of [-1,0,1])box(X-.12,.95,q.z+j*.93,.035,1.19,.052,'#ededdf')
+}
+function bb71SchoolMesh(){
+ const x=-49,z=4,f=-2.05,stone='#b3a18c';box(x,0,z,16,4,12,stone);bbHomeRoof({x,z,w:16,d:12,h:4,seed:0,face:1},'#4d5558',stone);
+ for(const dx of [-5.4,0,5.4]){bb71Gable(x+dx,f+.8,4.7,4,1.7,1.55,stone);for(const a of [-.78,.78])bb71Window(x+dx+a,1.04,f-.10,.85,1.70,-1)}
+ for(let i=-3;i<=3;i++)bb71Window(x+i*2,1.3,10.06,1.20,1.45,1);
+ box(x,0,f-.14,1.5,2.4,.18,'#535b55');box(x,1.1,f-.25,1.11,1.12,.035,'#7d9290');bbGriffinSign(x,2.83,f-.25,'ALL SAINTS SCHOOL',-1);
+ box(x,.016,f-1.55,2.35,.06,3.0,'#b8b3a2');for(const s of [-1,1])for(let i=0;i<6;i++){let X=x+s*(2.5+i*1.28);box(X,0,f-2.1,1.30,.59,.67,'#456d39');box(X,.50,f-2.1,1.31,.62,.72,'#537d40')}
+}
+function bb71StreetMesh(){
+ bb71FormerPubMesh();bb71TakeawayMesh();
+ const t=bb71Terrace,X=t.x-t.w/2;box(t.x,0,t.z,t.w,t.h,t.d,'#deded4');bbHomeRoof({...t,seed:0,face:0},'#4d5352','#deded4');
+ box(X-.04,0,t.z,.12,.42,t.d,'#343a3a');for(const dz of [-2.4,2.1]){box(X-.09,.2,t.z+dz,.14,2.02,.95,'#3c4445');box(X-.09,2.9,t.z+dz,.12,1.3,1.06,'#eee9dc');box(X-.17,3.01,t.z+dz,.04,1.11,.86,'#738b91')}
+ box(X-.09,.91,t.z+.18,.13,1.18,1.8,'#e1e3d9');box(X-.16,1.0,t.z+.18,.042,1.0,1.61,'#799497');box(X-.185,1.0,t.z+.18,.035,1.0,.07,'#f1f0e6');
+ for(const q of [{x:-10,z:-34.7,s:'PANT LANE'},{x:-19,z:-31,s:'THE GREEN'},{x:-6,z:-5.8,s:'HIGH STREET'},{x:-31,z:-10.8,s:'SCHOOL HILL'},{x:5,z:-5.5,s:'LAKE'}]){box(q.x,0,q.z,.11,1.64,.11,'#525a55');bbGriffinSign(q.x,1.17,q.z,q.s,1);bbGriffinSign(q.x,1.17,q.z,q.s,-1)}
+ // Double yellow lines and pale kerbs round the church, without adding road collision.
+ for(const x of [-17.67,-17.46,-12.54,-12.33])box(x,.093,-35,.066,.013,55.5,'#d1b958');
+ for(const z of [-9.92,-9.70,-4.90,-4.68])box(-40,.094,z,44,.013,.065,'#d1b958');
+ for(const x of [-17.96,-12.04])box(x,.065,-35,.18,.085,55.5,'#adada2');
+ for(const z of [-10.24,-4.37])box(-40,.065,z,45,.085,.18,'#adada2');
+ // Mark the junction with short give-way dashes, kept clear of the running lane.
+ for(let i=0;i<5;i++)box(-11.7,.098,-37.0+i*.96,.23,.014,.57,'#e6e3d6');
+ // Hedged front gardens on the High Street approach, with drop kerbs and overhead wires.
+ for(const [x,z] of [[-7,1],[-2,7],[4,15],[9,24],[13,31]]){for(let i=0;i<5;i++){let X=x+i*.70;box(X,.03,z,.72,.56,.72,'#5c7050');box(X,.49,z,.77,.69,.79,['#416935','#50753d','#5b8145'][i%3])}}
+ const poles=[[-8,-34],[-8,-10],[1,11],[12,32],[23,52]];
+ for(const [x,z] of poles){box(x,0,z,.17,4.8,.17,'#79694e');box(x,4.53,z,1.08,.10,.11,'#504e44');for(const s of [-1,1])box(x+s*.42,4.65,z,.14,.13,.14,'#858e8a')}
+ for(let i=1;i<poles.length;i++){const [x,z]=poles[i-1],[X,Z]=poles[i];for(const s of [-1,1]){let old=V(x+s*.42,4.72,z);for(let j=1;j<=5;j++){const u=j/5,q=V(x+(X-x)*u+s*.42,4.72-.48*Math.sin(u*Math.PI),z+(Z-z)*u);roundSegment(old,q,.017,.017,'#414743',4);old=q}}}
+}
 })();
