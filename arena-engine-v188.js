@@ -12127,7 +12127,13 @@ function coopStart(s){
  }else{initAssets();captureAssets=captureAssets.slice(0,2)}
  const tech=morfia?{...pad}:coopLocalGround(63,-13,.75);
  coopRun={host:s.host,round:coopRound,morfia,phase:'assets',done:[false,false],tech:{...tech,yaw:0,walk:0,escort:true},pad,hp:[100,100],kills:0,result:'',peerDraw:{...s.peer,walk:0},navT:0,path:[]};
- const hold={x:player.x,z:player.z,y:player.y};Object.assign(player,morfia?{x:captureAssets[0].x,y:captureAssets[0].y,z:captureAssets[0].z}:{x:48,z:32,y:0});bots=s.host?placeRivals(Array.from({length:5},(_,i)=>makeBot(i))):[];Object.assign(player,hold);
+ const hold={x:player.x,z:player.z,y:player.y};bots=[];
+ if(s.host){
+  const first=captureAssets[0],distance=Math.hypot(first.x-hold.x,first.z-hold.z)||1,near=coopLocalGround(hold.x+(first.x-hold.x)/distance*16,hold.z+(first.z-hold.z)/distance*16,.45);
+  Object.assign(player,near);bots=placeRivals(Array.from({length:2},(_,i)=>makeBot(i)));
+  Object.assign(player,morfia?{x:first.x,y:first.y,z:first.z}:{x:48,z:32,y:0});bots.push(...placeRivals(Array.from({length:3},(_,i)=>makeBot(i+2))));
+ }
+ Object.assign(player,hold);
  if(s.host){if(!coopRun.morfia)addAssetRoofGunners();for(let i=0;i<captureAssets.length;i++){const p=captureAssets[i],b=makeBot(820+i);const q=p.remoteTree?{x:p.x+3,z:p.z+1,y:p.y}:safeGround(p.x+5,p.z+6);Object.assign(b,q,{hp:85,maxHp:85,name:coopRun.morfia?'MORFIA GUARD':'SUPPLY GUARD'});bots.push(b)}}
  friendPeerShot=s.peer.shot||0;coopRun.peerDraw={...s.peer,walk:0};
  $('pauseOpen').title='Leave co-op contract';$('roundLabel').textContent='CO-OP '+coopRound+' · '+coopCampaignName(coopRound);$('playerLabel').textContent='TEAM KOs';$('rivalLabel').textContent='ASSETS';$('objective').textContent='WORK TOGETHER · RECOVER BOTH ASSETS';$('objectiveNav').hidden=false;clock=s.seconds;
@@ -12157,7 +12163,8 @@ function coopReceive(s){
 function coopNear(a,b,d=COLLECTION_HALF){return Math.abs(a.x-b.x)<d&&Math.abs(a.z-b.z)<d&&Math.abs((a.y||0)-(b.y||0))<1.4}
 function coopHostTick(dt){
  const r=coopRun;if(!r.host||r.result||!friendState.peerOnline||coopCountdown())return;const heroes=[player,friendRemote].filter(Boolean);if(ownerPowerActive('god'))r.hp[0]=100;if(friendRemote?.god)r.hp[1]=100;if(ownerPowerActive('regen'))r.hp[0]=Math.min(100,r.hp[0]+22*dt);
- for(const b of bots){if(b.hp<=0)continue;b.flash=Math.max(0,b.flash-dt);b.cooldown=Math.max(0,b.cooldown-dt);
+ const activeBots=bots.filter(b=>b.hp>0).map(b=>({b,d:Math.min(...heroes.map(h=>dist(h,b)))})).filter(q=>q.d<50).sort((a,b)=>a.d-b.d).slice(0,5).map(q=>q.b);
+ for(const b of activeBots){b.flash=Math.max(0,b.flash-dt);b.cooldown=Math.max(0,b.cooldown-dt);
   const a=heroes.reduce((best,v)=>dist(b,v)<dist(b,best)?v:best,heroes[0]),d=dist(a,b),o=V(b.x,b.y+1.45,b.z),t=V(a.x,a.y+1.05,a.z),clear=lineClear(o,t);b.yaw=Math.atan2(a.x-b.x,a.z-b.z);
   if(!ownerPowerActive('freeze')&&!b.roofGunner&&d>6&&d<45){let next=a;b.navT-=dt;if(!clear){if(b.navT<=0){b.path=cachedPathfind(b,a);b.navT=2.3}if(b.path.length){next=b.path[0];if(dist(b,next)<.8)b.path.shift()}}else b.path=[];const dx=next.x-b.x,dz=next.z-b.z,n=Math.hypot(dx,dz)||1;translate(b,dx/n*2.7*dt,dz/n*2.7*dt);b.y=floorAt(b.x,b.z,b.y+.36,.23);b.walk+=dt*8}
   if(!ownerPowerActive('freeze')&&clear&&d<26&&b.cooldown<=0){b.cooldown=1.4+Math.random()*.8;const ix=a===player?0:1,protectedUser=ix===0?(ownerPowerActive('god')||!!playerChute):!!friendRemote?.god||!!friendRemote?.chute;if(!protectedUser)r.hp[ix]=Math.max(1,r.hp[ix]-6);if(a===player&&!protectedUser){damageFlash=.18;shake=.05}addTrace(o,t,'#ef9d5c',.15,1.2)}
