@@ -97,18 +97,118 @@ updateAssets=function(dt){if(cityContract()&&!jobRun?.bonusPending)return;for(co
 const oldCollect=jobCollect;jobCollect=function(p){if(jobRun?.kind==='salvage'||jobRun?.kind==='bridgebuild'){const next=missionPoints.find(q=>!q.done);if(next&&p!==next)routeClean=false}return oldCollect(p)};
 const oldMathOpen=missionMathOpen;missionMathOpen=function(owner,key,onDone){if(key==='goldCharge'&&owner){const conf=MISSION_MATH[key];conf.title='GOLD SITE · SCIENCE & SAFETY';conf.instruction='Answer two educational questions for the fictional game action.';owner.missionMath=owner.missionMath||{};if(!owner.missionMath[key])owner.missionMath[key]={questions:safetyRows().map(safeQuestion),index:0,done:false,retryAt:0}}return oldMathOpen(owner,key,onDone)};
 const oldTruckChoose=hqTruckChoose;hqTruckChoose=function(yes){if(!yes)return oldTruckChoose(false);if(hqTruckRun.phase!=='offered'||!modal.hidden)return;$('hqTruckPrompt').hidden=true;quizCase('TRUCK · SAFETY CHECK',safetyRows(),()=>oldTruckChoose(true))};
-const builders=[
-['Materials: which set could be used for a school and shelter?','Concrete, bricks, structural steel, timber and roof tiles','Cardboard, loose paper and thin plastic sheets','Concrete foundations, masonry, engineered steel and timber each have a different structural role.'],
-['Plans and groundworks: what comes first?','Survey the site and follow approved architect and engineering plans.','Start laying bricks before checking the ground.','Groundworks include drainage, preparing the site and installing designed foundations.'],
-['Structure: what is the correct approach?','Build the brick walls, designed steelwork, timber joinery and weatherproof roof.','Fit the furniture before the supporting structure.','Bricklaying, steelwork, joinery and roofing follow the design and inspections.'],
-['Services and finishing: how should water and electricity be installed?','Use competent plumbers and electricians, test services and finish safely.','Connect wiring and pipes without checking the design.','Qualified trades install and test services; finish the interiors and check fire safety.']];
-beginHavenBuild=function(){if(havenBuild||!modal.hidden)return;extractionRun.step='build';vehicleOn='';quizCase('OPERATION SAFE HAVEN · BUILD TWO BUILDINGS',builders,()=>{const houses=['Shelter','School'].map(name=>{const h=havenHouse(name);h.floor.fill('stone');for(let i=0;i<h.room.length;i++)if(havenEdge(i))h.room[i]='stonewall';h.room[22]='door';h.room[10]=h.room[14]='window';for(const i of [6,8,16])h.room[i]='furniture';h.roofTiles.fill('rooftile');h.roof=true;return h});havenBuild={houses,active:0};finishHavenBuild()},'UK construction overview: secure land and finance; survey the site; have an architect and engineer prepare plans; check planning permission and building regulations with the relevant authority; appoint competent trades; inspect foundations, structure, roof and services; complete safety checks and obtain completion approval. Requirements vary across the UK.')};
+const builders=[[["A classroom floor measures 8 m by 5 m. Allow 10% extra flooring for waste. How much is needed?","44 m²","45 m²","8 × 5 = 40 m². An extra 10% is 4 m²."],["A shelter floor is 6 m by 4 m. Add 10% for cuts and waste. How much flooring is needed?","26.4 m²","24.6 m²","6 × 4 = 24 m², plus 2.4 m² for waste."]],[["A rectangular slab in a design is 5 m by 4 m and 0.15 m thick. What is its volume?","3 m³","30 m³","Volume = length × width × thickness: 5 × 4 × 0.15 = 3."],["A design shows a 6 m by 5 m slab, 0.10 m thick. What volume is shown?","3 m³","0.3 m³","6 × 5 × 0.10 = 3 cubic metres. The engineer specifies the actual slab."]],[["What is the main job of a lintel above a doorway?","Transfer the weight above the opening to the walls at either side.","Transfer the weight to the door frame itself.","A structural lintel bridges the gap and transfers loads to its supports."],["Why must the strength of the ground be checked before foundations are designed?","To assess how the ground will bear the building's weight.","To determine the thermal insulation thickness.","Ground conditions affect bearing capacity and movement; engineers design accordingly."]],[["Why are vertical joints in a typical brick wall staggered rather than lined up in every course?","To interlock the courses and distribute forces.","To make cutting every brick to the same length easier.","A brick bond helps distribute forces and avoid continuous vertical joints."],["Why is suitable mortar used between bricks?","To bond the units and distribute loads across their contact surfaces.","To serve as the main insulation layer inside the wall.","Mortar helps bond masonry and accommodates irregular contact surfaces."]],[["What does flashing do where a roof meets an upright wall?","Helps direct rainwater away from the vulnerable junction.","Supports the weight of the roof rafters.","Flashing protects junctions from water ingress."],["Why should roofing have a suitable slope and a planned drainage route?","To shed rainwater rather than let it accumulate.","To allow rain to soak through the roofing into the insulation.","The roof and drainage work together to keep water away from the structure."]],[["Why test concealed plumbing and electrical services before finishes cover them?","Faults can be found before the services become inaccessible.","Testing only matters once paint and furniture are installed.","Competent trades inspect and test services at the appropriate stages."],["Insulation reduces heat loss. Why is suitable ventilation still needed?","To help remove moisture and maintain indoor air quality.","To replace the insulation whenever the weather gets cold.","Insulation and ventilation perform different but complementary functions."]],[["Flooring costs £14 per pack. Twelve packs and £36 delivery are needed. What is the total?","£204","£188","12 × £14 = £168; plus £36 = £204."],["The project budget is £2,400. Materials cost £1,650 and labour costs £350. What remains?","£400","£750","£2,400 − (£1,650 + £350) = £400."]]];
+beginHavenBuild=function(){if(havenBuild||!modal.hidden)return;extractionRun.step='build';vehicleOn='';quizCase('OPERATION SAFE HAVEN · BUILD TWO BUILDINGS',builders.map(pick),()=>{const houses=['Shelter','School'].map(name=>{const h=havenHouse(name);h.floor.fill('stone');for(let i=0;i<h.room.length;i++)if(havenEdge(i))h.room[i]='stonewall';h.room[22]='door';h.room[10]=h.room[14]=h.room[21]=h.room[23]='window';for(const i of [6,8,16])h.room[i]='furniture';h.roofTiles.fill('rooftile');h.roof=true;return h});havenBuild={houses,active:0};finishHavenBuild()},'UK construction overview: secure land and finance; survey the site; have an architect and engineer prepare plans; check planning permission and building regulations with the relevant authority; appoint competent trades; inspect foundations, structure, roof and services; complete safety checks and obtain completion approval. Requirements vary across the UK.')};
 const oldHavenScene=hqMakeScene;hqMakeScene=function(region,plans,...args){const s=oldHavenScene(region,plans,...args);if(region!=='haven'||plans.length!==2||args[1])return s;const u=HQ_TILE;for(const i of [6,8,16]){const x=6+(i%5-2)*u,z=(Math.floor(i/5)-2)*u;hqBox(s,x-.23,.77,z-.2,.38,.05,.29,'#2b81ae',false,'item','Exercise book');hqBox(s,x+.18,.77,z-.16,.05,.025,.25,'#d4bd47',false,'item','Pen');}
 const x=-6+u,z=u;hqBox(s,x,.12,z,1.3,.76,.8,'#9b765c',true,'item','Kitchen counter');hqBox(s,x,.88,z,1.35,.09,.85,'#d7dee2');hqBox(s,x-.3,.98,z,.38,.04,.37,'#7f9eae',false,'item','Kitchen sink');for(const dx of [.17,.43])hqBox(s,x+dx,.98,z,.19,.025,.19,'#27313d');hqBox(s,x-.25,.98,z+.2,.05,.25,.05,'#aabac4');
 function poster(key,title,paint,px){const c=document.createElement('canvas');c.width=320;c.height=200;const cx=c.getContext('2d');paint(cx);hqArtCache.set(key,c);const p=hqBox(s,px,1.12,-2*u+.25,1.35,.84,.045,'#f0e4c4',false,'art',title);p.art=key;p.artSide='zMax'}
 poster('bb-alphabet','Alphabet',(c)=>{c.fillStyle='#fff4d1';c.fillRect(0,0,320,200);c.font='bold 24px sans-serif';for(let i=0;i<26;i++){c.fillStyle=['#b23d48','#195c92','#327853'][i%3];c.fillText(String.fromCharCode(65+i),14+(i%7)*43,36+Math.floor(i/7)*43)}},6+u);
 poster('bb-arnie','Arnold · strength and kindness',(c)=>{c.fillStyle='#263d58';c.fillRect(0,0,320,200);c.fillStyle='#d6aa82';c.beginPath();c.arc(160,60,25,0,Math.PI*2);c.fill();c.fillStyle='#75513b';c.fillRect(137,38,46,14);c.fillStyle='#d6aa82';c.fillRect(92,77,33,50);c.fillRect(195,77,33,50);c.fillRect(80,54,25,50);c.fillRect(215,54,25,50);c.fillStyle='#111d2f';c.fillRect(127,87,66,55);c.fillStyle='#fff0ae';c.font='bold 21px sans-serif';c.fillText('ARNOLD',110,166);c.font='14px sans-serif';c.fillText('Strength & kindness',93,187)},-6);
-return s};
+
+bb51HavenDetail(s,!!args[0]);return s};
+function bb51HavenTexture(key,w,h,paint){
+ const id='bb51-haven-'+key;if(hqArtCache.has(id))return id;const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');if(!g)return '';paint(g,w,h);hqArtCache.set(id,c);return id
+}
+function bb51HavenDetail(s,cutaway){
+ const u=HQ_TILE,box=(...a)=>hqBox(s,...a),clampColor=(a,i)=>a[((i%a.length)+a.length)%a.length];
+ const masonry=(key,colors,mortar,rows,cols)=>bb51HavenTexture(key,144,192,(g,w,h)=>{
+  g.fillStyle=mortar;g.fillRect(0,0,w,h);let bh=h/rows,bw=w/cols;
+  for(let r=0;r<rows;r++)for(let k=-1;k<=cols;k++){
+   let x=k*bw+(r%2?bw/2:0),y=r*bh;g.fillStyle=clampColor(colors,r*7+k*5);g.fillRect(x+1.2,y+1.3,bw-2.4,bh-2.6);
+   g.fillStyle='rgba(255,255,255,.10)';g.fillRect(x+2,y+2,bw-4,2);g.fillStyle='rgba(20,25,30,.12)';g.fillRect(x+2,y+bh-4,bw-4,2);
+  }
+ });
+ const stone=masonry('stone',['#a69b82','#918c7e','#b7ab91','#a49e8c','#9e9989'],'#776f62',10,3);
+ const brick=masonry('brick',['#a96548','#b77150','#a35b45','#c08059','#975e4e'],'#d2bca1',15,4);
+ const glass=bb51HavenTexture('glass',144,110,(g,w,h)=>{
+  g.fillStyle='#e7e1d1';g.fillRect(0,0,w,h);const grad=g.createLinearGradient(0,0,0,h);grad.addColorStop(0,'#83a8b8');grad.addColorStop(.55,'#52768c');grad.addColorStop(1,'#36566a');
+  for(let j=0;j<2;j++)for(let i=0;i<3;i++){const x=6+i*45,y=6+j*51;g.fillStyle=grad;g.fillRect(x,y,42,47);g.fillStyle='rgba(235,251,255,.27)';g.beginPath();g.moveTo(x+4,y+4);g.lineTo(x+25,y+4);g.lineTo(x+4,y+26);g.fill()}
+  g.fillStyle='#b8aa96';g.fillRect(0,h-4,w,4)
+ });
+ const doorArt=(key,base,edge)=>bb51HavenTexture(key,96,168,(g,w,h)=>{
+  g.fillStyle=edge;g.fillRect(0,0,w,h);g.fillStyle=base;g.fillRect(5,5,w-10,h-10);
+  for(let j=0;j<3;j++)for(let i=0;i<2;i++){let x=10+i*39,y=12+j*47;g.fillStyle=edge;g.fillRect(x,y,36,39);g.fillStyle=j===0?'#6e9aab':base;g.fillRect(x+3,y+3,30,33)}
+  g.fillStyle='#dcc181';g.fillRect(79,84,11,5);g.fillStyle='#4b4534';g.fillRect(83,91,3,5)
+ });
+ const shelterDoor=doorArt('shelter-door','#587765','#3d574a'),schoolDoor=doorArt('school-door','#346777','#254c5c');
+ const original=s.boxes.slice();
+ for(const b of original){
+  if(Math.abs(b.z)>2*u+.2||Math.abs(b.x)>6+2*u+.2||Math.abs(b.x)<6-2*u-.2)continue;
+  const school=b.x>0,ox=school?6:-6,outer=b.w>b.d?(b.z>0?'zMax':'zMin'):(b.x>ox?'xMax':'xMin');
+  if(b.kind==='wall'&&(Math.abs(b.z)>=2*u-.2||Math.abs(b.x-ox)>=2*u-.2)){
+   b.color=school?'#b4775b':'#aaa28f';b.art=school?brick:stone;b.artSide=outer;
+  }
+  if(b.kind==='window'){
+   b.color='#6993a4';b.art=glass;b.artSide=outer;
+   const across=b.w>b.d,trim='#d9cdb6';
+   box(b.x,.99,b.z,across?b.w+.10:.42,.09,across?.42:b.d+.10,trim);
+   box(b.x,2.1,b.z,across?b.w+.09:.35,.09,across?.35:b.d+.09,trim);
+   for(const t of [-1,1])box(b.x+(across?t*.77:0),1.05,b.z+(across?0:t*.77),across?.09:.31,1.05,across?.31:.09,trim);
+   for(const t of [-.26,.26])box(b.x+(across?t:0),1.05,b.z+(across?0:t),across?.047:.31,1.05,across?.31:.047,trim)
+  }
+  if(b.kind==='door'){
+   b.color=b.closedColor=school?'#346777':'#587765';b.art=school?schoolDoor:shelterDoor;b.bb51Door=true;b.artSide=b.open?'xMin':'zMax';
+   const z=b.anchorZ,x=b.anchorX;for(const t of [-1,1])box(x+t*.605,.12,z,.095,2.13,.37,'#d7c6a9');box(x,2.23,z,1.33,.115,.38,'#d7c6a9')
+  }
+ }
+ if(!cutaway)s.boxes=s.boxes.filter(b=>b.kind!=='roof');
+ for(const school of [false,true]){
+  const ox=school?6:-6,edge=school?'#4a626c':'#586861',roof=school?'#3d5567':'#4c575c';
+  const face=school?'#ae7155':'#aaa28e',name=school?'SAFE HAVEN SCHOOL':'SAFE HAVEN SHELTER',accent=school?'#234d62':'#385b4c';
+  if(!cutaway){
+   const count=9,width=8.4/count,depth=7.6;
+   for(let i=0;i<count;i++){
+    const dx=(i-4)*width,rise=(4-Math.abs(i-4))*.31;
+    const r=box(ox+dx,2.76+rise,0,width+.025,.34,depth,i%2?edge:roof,false,'roof');
+    // End gables prevent an open gap beneath the stepped, pitched roof.
+    for(const z of [-3.3,3.3])if(rise>.02)box(ox+dx,2.7,z,width+.03,rise+.07,.27,face,false,'wall');
+    // Raised slate seams and a contrasting ridge cap are geometry, not separate tile meshes.
+    for(const z of [-3.76,3.76])box(ox+dx,2.75+rise,z,width+.04,.25,.10,edge);
+   }
+   box(ox,4.34,0,.24,.14,7.77,school?'#586b76':'#6e7677');
+   for(const t of [-1,1])box(ox+t*4.18,2.70,0,.13,.14,7.7,'#46545a');
+  }
+  const sign=bb51HavenTexture(school?'school-sign':'shelter-sign',320,64,(g,w,h)=>{g.fillStyle=accent;g.fillRect(0,0,w,h);g.strokeStyle='#e1d3af';g.lineWidth=4;g.strokeRect(4,4,w-8,h-8);g.fillStyle='#fff5d8';g.font='bold 23px sans-serif';g.textAlign='center';g.fillText(name,w/2,40)});
+  const plaque=box(ox,2.39,3.51,2.56,.35,.095,accent,false,'art',name);plaque.art=sign;plaque.artSide='zMax';
+  // Entrance canopy, level threshold, and rainwater pipes.
+  box(ox,2.30,3.91,1.78,.14,.95,edge);
+  box(ox,.075,4.08,1.62,.08,.82,'#a9a89a');box(ox,.065,4.87,1.62,.075,.74,'#b7b2a1');
+  for(const t of [-1,1]){
+   box(ox+t*3.23,.14,3.54,.10,2.58,.11,'#67736e');
+   box(ox+t*2.35,.10,3.94,.76,.32,.5,'#795d49');box(ox+t*2.35,.42,3.94,.61,.32,.40,'#57834f');box(ox+t*2.35,.67,3.94,.35,.12,.33,school?'#e6bb58':'#c89668')
+  }
+  // Internal floor finish and ceiling lights.
+  for(const b of original)if(Math.abs(b.x-ox)<=2*u+.001&&Math.abs(b.z)<=2*u+.001&&b.y===.015&&b.h===.11)b.color=school?(Math.round((b.x-ox)/u+(b.z/u))%2?'#b0a58e':'#c9bda5'):'#b4b1a1';
+  if(!cutaway)for(const z of [-1.25,1.25]){box(ox,2.58,z,1.35,.09,.16,'#dce4db');box(ox,2.54,z,1.22,.045,.12,'#fff2cd')}
+ }
+ // Beds, desks, chairs and shelving. Additional trim is non-solid; existing colliders are retained.
+ for(const i of [6,8,16]){
+  const x=-6+(i%5-2)*u,z=(Math.floor(i/5)-2)*u,linen=['#658d89','#607eaa','#a58665'][[6,8,16].indexOf(i)];
+  box(x,.66,z+.16,.99,.10,1.02,linen);
+  for(const dx of [-.48,.48])for(const dz of [-.72,.72])box(x+dx,.14,z+dz,.10,1.52,.10,'#685e4d');
+  box(x,1.48,z,1.10,.09,1.55,'#8a806c');box(x,1.57,z,1.02,.10,1.48,'#d7d4be');box(x,1.67,z+.15,.98,.07,1.06,linen);box(x,1.67,z-.48,.84,.105,.36,'#eee8d8');
+  box(x-.49,1.75,z+.12,.075,.12,1.15,'#796c55');
+  // Ladder rungs are flush with the bed so the walking lane remains clear.
+  for(const j of [0,1,2,3])box(x-.49,.35+j*.30,z+.55,.09,.065,.30,'#d0b38b');
+  const sx=x+12,sz=z;
+  const desks=original.filter(b=>b.kind==='item'&&b.label==='Desk · double student desk'&&Math.abs(b.x-sx)<.02&&Math.abs(b.z-(sz-.18))<.02);
+  for(const b of desks)b.color='#59676a';
+  box(sx,.67,sz-.18,1.26,.095,.66,'#c29b70');
+  box(sx,.17,sz-.45,1.10,.42,.045,'#9b7955');
+  for(const t of [-1,1]){
+   box(sx+t*.54,.13,sz-.18,.065,.54,.48,'#515b60');
+   box(sx+t*.32,.37,sz+.48,.40,.085,.38,'#4e8391');box(sx+t*.32,.45,sz+.67,.40,.43,.075,'#538a96');
+   for(const dx of [-.15,.15])box(sx+t*.32+dx,.12,sz+.50,.04,.26,.30,'#5e6868')
+  }
+ }
+ // Shelter kitchen doors and cupboard handles; school bookshelf mounted clear of the aisle.
+ const kx=-6+u,kz=u;for(const dx of [-.33,.33]){
+  box(kx+dx,.19,kz+.414,.58,.61,.035,'#b28e6f');box(kx+dx+.17,.61,kz+.445,.13,.035,.025,'#d7c5a5')
+ }
+ const bx=6+2*u-.40,bz=-u;
+ box(bx,.85,bz,.35,1.42,1.12,'#9b7955');for(let j=0;j<3;j++){box(bx-.19,.9+j*.42,bz,.40,.055,1.14,'#c69c6b');for(let k=0;k<4;k++)box(bx-.24,1.0+j*.42,bz-.39+k*.26,.16,.28,.18,['#4f8495','#b86a55','#879c68','#d9af66'][(k+j)%4])}
+}
+const bb51OldDoorPose=hqDoorPose;hqDoorPose=function(d){bb51OldDoorPose(d);if(d.bb51Door)d.artSide=d.open?'xMin':'zMax'};
 const oldTribe=tribeChoice;tribeChoice=function(i){const m=tribeModal;if(!m||m.kind!=='talk'||m.q!==2||i!==1)return oldTribe(i);const r=extractionRun;tribeModalReset();squadBriefingReset();let hp=100,foe=100,round=0;function finish(won){r.bbTribePenalty=!won;r.ceremonyRefused=false;r.step='escort';r.rested=false;r.rescueZone.done=true;player.inv=Math.max(player.inv,6);screen(won?'BOUT WON':'BOUT LOST','FOREST GUARDIANS',won?'The champion respects your choice. Continue the evacuation.':'Because you lost - you are forced to give 50% of your campaign profits to the tribe.');button('CONTINUE CAMPAIGN ▶',()=>{dismiss();refreshMissionGuide();objectiveNavHUD();updateHUD()})}function turn(){const attack=Math.random()<.58;screen('FOREST GUARDIANS · BOXING','YOU '+hp+'%  ·  CHAMPION '+foe+'%  ·  ROUND '+(++round),attack?'The champion is preparing a punch.':'The champion has left an opening.');function move(guard){if(guard){hp=Math.max(0,hp-(attack?3:0));foe=Math.max(0,foe-(attack?13:0))}else{foe=Math.max(0,foe-(attack?8:22));hp=Math.max(0,hp-(attack?27:4))}if(hp===0||foe===0||round>=12)return finish(foe===0&&hp>0||round>=12&&hp>foe);turn()}button('PUNCH',()=>move(false));button('GUARD & COUNTER',()=>move(true))}turn()};
 const sniper=()=>mode==='play'&&campaign()&&weaponSlot==='gun'&&currentGun()&&weaponVisual(currentGun())==='sniper'&&aiming();
 let manual=false;
