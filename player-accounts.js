@@ -67,7 +67,7 @@ function cacheRow(row){if(!validateRow(row))throw apiError('Invalid online save.
 function reload(){document.location.reload()}
 function activateRow(row){cacheRow(row);reload()}
 function backup(id=uid){if(id)write(PREFIX+id+'.backup',{at:Date.now(),progress:snapshot(id),meta:read(PREFIX+id+'.meta')})}
-async function verifyOwner(){try{owner=(await rpc('arena_is_owner'))===true}catch{owner=false}if(!owner)ownerUnlocked=false;refreshLabel()}
+async function verifyOwner(){try{owner=(await rpc('arena_is_owner'))===true}catch{owner=false}ownerUnlocked=owner;refreshLabel()}
 async function unlockOwner(password){
  if(!configured()||!uid||!session||!owner)throw apiError('Owner access is unavailable.');
  if(typeof password!=='string'||!password||password.length>72)throw apiError('Enter your separate admin password.');
