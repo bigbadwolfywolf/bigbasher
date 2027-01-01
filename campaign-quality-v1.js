@@ -974,6 +974,21 @@ function applyCombatSlot(n,initial=false){
  const g=currentGun();player.ammo=combatMag.has(active)?clamp(combatMag.get(active),0,g.mag):g.mag;player.reload=0;player.cooldown=Math.max(player.cooldown,.13);
  if(!initial)announce(g.name.toUpperCase());updateHUD();
 }
+// V87: expose only the temporary mission-slot operations across script scopes.
+window.bbMissionCombatSlots={
+ add(id,equip=true){
+  if(!player||!item(guns,id))return false;
+  if(!runCombatLoadout||combatLoadoutPlayer!==player){runCombatLoadout=readCombatLoadout();combatLoadoutPlayer=player;combatMag=new Map();combatSlot=Math.max(0,runCombatLoadout.indexOf(active))}
+  if(!runCombatLoadout.includes(id))runCombatLoadout=[...runCombatLoadout,id];
+  if(equip)applyCombatSlot(runCombatLoadout.indexOf(id));else combatMag.set(id,item(guns,id).mag);
+  return true;
+ },
+ remove(id){
+  if(!runCombatLoadout?.includes(id))return;
+  runCombatLoadout=runCombatLoadout.filter(v=>v!==id);combatMag.delete(id);
+  combatSlot=Math.max(0,runCombatLoadout.indexOf(active));
+ }
+};
 const startBeforeCombatLoadout=start;
 start=function(){
  const was=mode;const result=startBeforeCombatLoadout();
@@ -8590,9 +8605,9 @@ function bb83Grant(s,k){
  if(k==='weapon'){
   if(!item(guns,bb83ID))guns.push(bb83Weapon);
   s.weapon=true;s.previous=active;
-  if(!runCombatLoadout||combatLoadoutPlayer!==player){runCombatLoadout=readCombatLoadout();combatLoadoutPlayer=player;combatMag=new Map()}
-  if(!runCombatLoadout.includes(bb83ID))runCombatLoadout=[...runCombatLoadout,bb83ID];
-  if(bb83Foot())applyCombatSlot(runCombatLoadout.indexOf(bb83ID));else combatMag.set(bb83ID,bb83Weapon.mag);
+  if(!window.bbMissionCombatSlots?.add(bb83ID,bb83Foot())){
+   s.weapon=false;return bb83Grant(s,'shield');
+  }
  }else if(k==='shield'){s.shield=true;player.maxShield=Math.max(player.maxShield,150);player.shield=player.maxShield}
  else if(k==='speed'){s.speed=true}
  else if(k==='operator'){s.pending=true;s.operator=true;bb83Deploy(s)}
@@ -8635,6 +8650,6 @@ const bb83Geometry=dynamicGeometry;dynamicGeometry=function(...a){
  const old=vertices;vertices=[];try{const col=bb83Colors[p.kind];box(p.x,p.y+.05,p.z,.78,.42,.62,'#35464b');box(p.x,p.y+.45,p.z,.84,.13,.68,col);for(const k of [-1,1])box(p.x+k*.27,p.y+.05,p.z,.075,.52,.65,'#ccd5cc');box(p.x,p.y+.63,p.z,.22,.22,.22,col,matchElapsed);const out=new Float32Array(base.length+vertices.length);out.set(base);out.set(vertices,base.length);return out}finally{vertices=old}
 };
 const bb83Save=save;save=function(...a){if(active!==bb83ID)return bb83Save(...a);const tmp=active;active=bb83Run?.previous||'pulse';try{return bb83Save(...a)}finally{active=tmp}};
-function bb83Clear(){if(active===bb83ID)active=bb83Run?.previous||'pulse';if(runCombatLoadout)runCombatLoadout=runCombatLoadout.filter(id=>id!==bb83ID);const i=guns.findIndex(g=>g.id===bb83ID);if(i>=0)guns.splice(i,1);bb83Run=null;bb83Clicks=[];const t=document.getElementById('bb83RewardToast');if(t)t.hidden=true}
+function bb83Clear(){if(active===bb83ID)active=bb83Run?.previous||'pulse';window.bbMissionCombatSlots?.remove(bb83ID);const i=guns.findIndex(g=>g.id===bb83ID);if(i>=0)guns.splice(i,1);bb83Run=null;bb83Clicks=[];const t=document.getElementById('bb83RewardToast');if(t)t.hidden=true}
 const bb83Reset=resetWorld;resetWorld=function(...a){bb83Clear();return bb83Reset(...a)};
 const bb83Lobby=lobby;lobby=function(...a){bb83Clear();return bb83Lobby(...a)};
