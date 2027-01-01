@@ -6404,6 +6404,176 @@ queueMicrotask(()=>{
  bbGresCarInvalidate();navCache.clear();menuMeshPending=true;
 });
 
+
+/* V75 — Hope village: peaceful local exploration and road safety. */
+const bbHopeMap=arenas.length,bbHopeLimit=124,bbHopeBlocks=[],bbHopeHomes=[];
+arenas.push({name:'Hope · Village Trail',sky:'#85bde5',fog:'#b9d2ca',floor:'#80a75c',wall:'#a49a85',panel:'#d3ccbd',accent:'#ead291',dark:'#43564a',blocks:bbHopeBlocks});
+const hopeHillY=3.18,hopeChurch={x:29,z:-65},hopeCrossZ=35;
+const hopeOn=()=>map===bbHopeMap,hopePlay=()=>hopeOn()&&mode==='play';
+const hopeGrade=(x,z)=>hopeHillY*clamp((x-4.6)/11.87,0,1)*clamp((58-x)/9,0,1)*clamp((z+99)/12,0,1)*clamp((-31-z)/12,0,1);
+const hopeCollider=(x,z,w,h,d,y=0,kind='hopeScenery')=>{const b=[x,z,w,h,d,y,kind];bbHopeBlocks.push(b);return b};
+const hopeChurchPoint=(x,z)=>({x:hopeChurch.x-(z+40),z:hopeChurch.z+(x+37)});
+const hopeStops=[
+ {x:15.0,z:-73.8,label:'CHURCH APPROACH',detail:'Visit the church noticeboard at the top of the hill.'},
+ {x:-9.1,z:-73.8,label:'CO-OP',detail:'Walk to the village shop. Look both ways before crossing.'},
+ {x:-5.55,z:hopeCrossZ,label:'PELICAN CROSSING',detail:'Follow Hawarden Road to the crossing. Wait for the green pedestrian signal.'},
+ {x:5.55,z:hopeCrossZ,label:'CROSS SAFELY',detail:'Cross the road while the pedestrian signal is green.'},
+ {x:-5.55,z:hopeCrossZ,label:'RETURN ACROSS THE ROAD',detail:'Cross back towards the recreation field when the pedestrian signal is green.'},
+ {x:-32,z:hopeCrossZ,label:'RECREATION FIELD',detail:'Follow the footpath to the playground and complete the village trail.'}
+].map(p=>({...p,y:hopeGrade(p.x,p.z)}));
+let hopeStep=0,hopeGreenUntil=0,hopeCrossWait=0;
+const hopeGreen=()=>matchElapsed<hopeGreenUntil;
+function hopeRequestCross(){hopeCrossWait=1.25}
+const hopeRoads=[{x:0,z:-124,X:0,Z:124,w:7.1},{x:-104,z:-42,X:-6,Z:-46,w:5.6},{x:-102,z:-42,X:-96,Z:65,w:5.1},{x:6,z:-99,X:105,Z:-101,w:5.5},{x:9,z:64,X:102,Z:62,w:5.4}];
+function hopeAddHome(x,z,n,rot){const w=5.6+n%3*.38,d=6.7+n%2*.45,h=n%5===2?2.95:4.65,y=hopeGrade(x,z);bbHopeHomes.push({x,z,w,d,h,y,n,rot});hopeCollider(x,z,Math.abs(rot)>.1?d:w,h+1,Math.abs(rot)>.1?w:d,y)}
+for(let i=0;i<6;i++){hopeAddHome(-17,-37+i*9,i,Math.PI/2);hopeAddHome(15,-24+i*8,i+10,-Math.PI/2)}
+for(let i=0;i<7;i++){hopeAddHome(-30,-119+i*9,i+20,Math.PI/2);hopeAddHome(66,-89+i*10,i+30,-Math.PI/2)}
+for(let i=0;i<6;i++){hopeAddHome(-16,64+i*9,i+40,Math.PI/2);hopeAddHome(15,67+i*9,i+50,-Math.PI/2)}
+// Church model is the existing game's original stylised church, rotated toward the main road.
+for(const b of bbGresBlocks){if(!['gresChurch','gresScriptWindow'].includes(b[6]))continue;const q=hopeChurchPoint(b[0],b[1]);hopeCollider(q.x,q.z,b[4],b[3],b[2],(b[5]||0)+hopeHillY,'hopeChurch')}
+hopeCollider(-19,-74,14,4.2,12); // village shop, exterior scenery
+hopeCollider(20,36,16,5,18); // school exterior only
+hopeCollider(-43,36,.3,1.1,27);hopeCollider(-31,22,24,1.1,.3);hopeCollider(-31,50,24,1.1,.3);
+const hopeTrees=[];
+// Low roadside sandstone retaining wall, with a generous gap for the main church path.
+for(const [z,d] of [[-84,17.5],[-61.3,21.5]])hopeCollider(5.18,z,.57,1.0,d,0,'hopeRetainingWall');
+for(const [x,z] of [[12,-96],[44,-86],[48,-57],[34,-40],[21,-43],[-32,-96],[-31,-63],[-40,-57],[19,-81],[20,-62],[27,-50],[-53,-48],[-53,12],[-55,23],[-46,54],[-55,63],[44,42],[38,60],[74,17],[80,-20],[83,46],[-72,-24],[-72,52]]){const y=hopeGrade(x,z);hopeTrees.push({x,z,y});hopeCollider(x,z,.68,3,.68,y)}
+// A few thin collisions for play equipment, keeping the open field walkable.
+for(const [x,z] of [[-31,34],[-35,34],[-31,38],[-35,38],[-25,33],[-25,39]])hopeCollider(x,z,.18,2.5,.18);
+function hopeShift(start,fromX,fromZ,toX,toZ,y,rot=0){const c=Math.cos(rot),s=Math.sin(rot);for(let i=start;i<vertices.length;i+=6){const x=vertices[i]-fromX,z=vertices[i+2]-fromZ;vertices[i]=toX+x*c+z*s;vertices[i+1]+=y;vertices[i+2]=toZ-x*s+z*c}}
+function hopeHouse(h){
+ const start=vertices.length,{w,d,n}=h,body=['#b16c53','#d9d3c2','#a16d57','#d5c4ad','#b26151','#a99b86'][n%6],mock={x:0,z:0,w,d,h:h.h,face:0,seed:n,bbDormer:n%5===2};
+ box(0,0,0,w,h.h,d,body);bbHomeRoof(mock,'#495057',body);
+ for(const k of [-1,1]){bbHomeWindow(mock,k*w*.29,1.02,d/2,n%6,1.33,1.14);if(h.h>3.3)bbHomeWindow(mock,k*w*.27,2.85,d/2,(n+3)%6,1.25,1.10)}
+ const rear={...mock,face:1};for(const k of [-1,1])bbHomeWindow(rear,k*w*.28,1.1,-d/2,(n+1)%6,1.2,1.1);
+ mock.bbDoor={x:0,z:d/2+.12,sg:1,angle:0,style:bbHouseDoorStyles[n%bbHouseDoorStyles.length],block:[]};bbHomeDoorMesh(mock);
+ box(0,.015,d/2+1.05,1.45,.055,2.1,'#c6bba7');for(const k of [-1,1]){box(k*(w/2-.65),0,d/2+1.9,1.35,.50,.24,'#a19580');box(k*(w/2-.65),.49,d/2+1.9,1.4,.21,.29,'#527443')}
+ hopeShift(start,0,0,h.x,h.z,h.y,h.rot)
+}
+function hopeSign(x,y,z,label,rot=0){const start=vertices.length;bbGriffinSign(0,y,0,label,1);for(let i=start;i<vertices.length;i+=6)vertices[i]=-vertices[i];hopeShift(start,0,0,x,z,0,rot)}
+function hopeShop(){
+ box(-19,0,-74,14,4.2,12,'#d8d9d0');box(-19,4.2,-74,14.5,.24,12.5,'#505c60');
+ box(-11.93,2.85,-74,.20,.99,12.2,'#168ca3');hopeSign(-11.75,3.02,-74,'CO-OP',Math.PI/2);
+ for(const z of [-78,-75.65,-71.4]){box(-11.88,.36,z,.15,2.15,2.12,'#a5b9ba');box(-11.78,.44,z,.06,1.98,1.94,'#4f747e');for(const k of [-1,1])box(-11.71,.43,z+k*.50,.05,2,.045,'#cbd5d0');box(-11.7,1.52,z,.04,.05,2,'#c9d5cf')}
+ box(-11.82,.04,-73.4,.17,2.55,1.66,'#345d67');box(-11.70,.24,-73.4,.05,1.95,1.38,'#7599aa');box(-11.62,1.12,-73.4,.045,.06,.08,'#d9e0da');
+ box(-9.35,.01,-74,5.05,.065,13,'#b8b8ad');for(let z=-79;z<=-69;z+=2.5){box(-9.1,.079,z,4.2,.02,.075,'#e8e6ce')}
+ for(const z of [-79,-69]){box(-11.2,.08,z,.80,.42,.80,'#7c6650');box(-11.2,.48,z,.88,.51,.88,'#567942')}
+}
+function hopeSchool(){
+ // Gresford-style sandstone frontage and slate roof; no real floor plan or combat interior.
+ const start=vertices.length,x=0,z=0,stone='#b5a18b',w=18,d=16;
+ box(x,0,z,w,4.6,d,stone);bbHomeRoof({x,z,w,d,h:4.6,seed:0,face:0},'#4d5558',stone);
+ for(let i=-3;i<=3;i++){if(i===0)continue;bb71Window(i*2.35,1.12,d/2+.05,1.40,1.72,1)}
+ box(0,.02,d/2+.09,1.85,2.35,.18,'#4e5e5c');box(0,1.02,d/2+.21,1.4,1.13,.055,'#89a3a3');
+ {const signStart=vertices.length;bbGriffinSign(0,2.92,d/2+.20,'YSGOL TESTYN',1);for(let i=signStart;i<vertices.length;i+=6)vertices[i]=-vertices[i]}
+ box(0,.012,d/2+1.75,3.2,.06,3.5,'#c1b9a9');
+ hopeShift(start,0,0,20,36,0,-Math.PI/2)
+}
+function hopePark(){
+ box(-29,.014,36,46,.045,42,'#83ad5e');box(-33,.065,36,13.3,.045,11.7,'#bbae90');
+ box(-16,.06,36,18,.045,1.8,'#b8b9a5');box(-6.0,.05,36,2.0,.04,1.8,'#b8b9a5');
+ // Original swing, climbing platform, colourful slide, roundabout, benches and low rail.
+ for(const x of [-31,-35])for(const z of [34,38])box(x,.11,z,.16,2.55,.16,'#506a7b');
+ box(-33,2.56,36,4.4,.18,.19,'#e5ae45');
+ for(const x of [-34,-32]){for(const k of [-1,1])roundSegment(V(x+k*.23,2.55,36),V(x+k*.19,.76,36),.025,.025,'#5d6361',5);box(x,.70,36,.54,.11,.28,'#7f4635')}
+ for(const x of [-25,-27])for(const z of [33,39])box(x,.10,z,.17,2.05,.17,'#ca8e3a');
+ box(-26,1.75,36,2.45,.19,2.4,'#ba614f');box(-26,3.0,36,2.7,.20,2.6,'#567b91');
+ for(const k of [-1,1])roundSegment(V(-26+k*.43,1.78,36.8),V(-26+k*.43,.16,40.8),.085,.085,'#e5ad43',6);
+ cityFaceQuad(V(-26.34,1.78,36.8),V(-25.66,1.78,36.8),V(-25.66,.18,40.8),V(-26.34,.18,40.8),'#d4ae49');
+ for(let i=0;i<7;i++)box(-26,.23+i*.23,33.4,.76,.10,.17,'#a99771');
+ for(const z of [27,46]){box(-36,.46,z,2.2,.15,.56,'#96714c');box(-36,.70,z-.26,2.2,.31,.16,'#96714c');for(const k of [-1,1])box(-36+k*.8,.08,z,.13,.40,.45,'#4c5855')}
+ for(const z of [22,50])for(let x=-44;x<=-19;x+=1){box(x,.06,z,.07,1,.07,'#586b5a');box(x,.65,z,1.04,.07,.07,'#687d65')}
+}
+function hopeCrossStatic(){
+ for(const x of [-5.6,5.6])for(const z of [hopeCrossZ-2.0,hopeCrossZ+2.0]){
+  box(x,.02,z,.14,3.1,.14,'#435358');box(x,2.01,z,.30,1.03,.34,'#26363e');
+  box(x,1.18,z,.28,.32,.28,'#dcaa42');box(x,.025,z,.44,.11,.44,'#a49980')
+ }
+ for(const x of [-4.48,4.48])for(let i=0;i<6;i++)box(x,.094,hopeCrossZ-1.3+i*.49,.68,.023,.42,'#c4a071');
+ for(let x=-3.12;x<=3.2;x+=.67)box(x,.085,hopeCrossZ,.39,.018,2.52,'#eee9da');
+ for(const z of [hopeCrossZ-3.1,hopeCrossZ+3.1])box(0,.082,z,7.0,.018,.16,'#eee9da');
+}
+function hopeLights(){
+ for(const x of [-5.6,5.6])for(const z of [hopeCrossZ-2,hopeCrossZ+2]){
+  const facing=z<hopeCrossZ?1:-1;for(let i=0;i<3;i++)box(x,2.77-i*.28,z+facing*.18,.17,.15,.07,hopeGreen()?(i===0?'#ef6250':'#384246'):(i===2?'#69c47a':'#414445'));
+  const p=x<0?1:-1;box(x+p*.18,1.25,z,.07,.13,.13,hopeGreen()?'#62df90':'#ed6257')
+ }
+}
+function hopeChurchside(){
+ // Side street rises alongside the churchyard, as in the supplied view.
+ const z=-46.7;for(let x=3.5;x<77;x+=.75){const X=x+.75;for(const [half,color,offset] of [[3.30,'#c2b9a6',.025],[2.78,'#73787a',.045]]){const p=(a,b)=>V(a,hopeGrade(a,b)+offset,b);cityFaceQuad(p(x,z-half),p(X,z-half),p(X,z+half),p(x,z+half),color)}}
+ for(const [z,d] of [[-84,17.5],[-61.3,21.5]]){box(5.18,0,z,.57,1.0,d,'#9f9988');for(let y=.16;y<.95;y+=.22)for(let p=z-d/2+.25;p<z+d/2-.1;p+=.46)box(4.88,y,p,.06,.16,.42,((Math.round(p*10)+Math.round(y*10))%3===0)?'#b1aa99':'#858579');box(5.18,.95,z,.68,.12,d+.10,'#bdb5a2')}
+ for(const z of [-80,-59]){box(4.65,.05,z,.12,1.8,.12,'#52675a');box(4.65,.82,z,.16,.83,1.1,'#435c50');box(4.54,.91,z,.037,.61,.88,'#ddd7bd');for(let i=0;i<3;i++)box(4.51,1.04+i*.15,z,.03,.04,.65,'#88948a')}
+ box(4.53,.43,-63.5,.48,.13,1.80,'#85694b');box(4.74,.69,-63.5,.12,.33,1.8,'#8b6d4c');for(const z of [-64.1,-62.9])box(4.55,.06,z,.27,.42,.12,'#515853');
+ // Original simplified graveyard silhouettes and mature roadside foliage.
+ for(let i=0;i<11;i++){const x=13+(i%3)*2.7,z=-82+Math.floor(i/3)*3.0;if(Math.abs(z+73.8)<1.8)continue;const y=hopeGrade(x,z);box(x,y,z,.16,.66,.50,i%3===0?'#969488':'#8b8b83');box(x,y-.01,z,.53,.12,.67,'#9a988a')}
+ for(const [x,z] of [[12,-85],[18,-62]]){const y=hopeGrade(x,z);box(x,y,z,.85,4.2,.84,'#6b5540');for(let j=0;j<6;j++){const a=j*Math.PI/3;box(x+Math.sin(a)*1.55,y+3.2+(j%2)*.7,z+Math.cos(a)*1.55,3.25,2.4,3.25,j%2?'#486a3d':'#597748')}box(x,y+5.1,z,3.5,1.5,3.3,'#557644')}
+ hopeSign(7,1.4,-44,'KILN LANE',-Math.PI/2)
+}
+function hopeLandscape(){
+ box(0,-.17,0,bbHopeLimit*2,.17,bbHopeLimit*2,'#80a75c');
+ // Heightfield is rendered as matching triangles; at the path the gradient is tan(15°).
+ for(let x=4.6;x<58;x+=1.8)for(let z=-99;z<-31;z+=1.8){const X=Math.min(x+1.8,58),Z=Math.min(z+1.8,-31);
+  const p=(a,b)=>V(a,hopeGrade(a,b)+.008,b);const col=rgb((Math.round(x+z)%3===0)?'#80a45f':'#84a95e');triangle(p(x,z),p(X,z),p(X,Z),col);triangle(p(x,z),p(X,Z),p(x,Z),col)}
+ for(const r of hopeRoads)bbGresRoadMesh(r);
+ for(let x=4.6;x<17.0;x+=.6){const X=x+.6,z=-73.8,y1=hopeGrade(x,z)+.028,y2=hopeGrade(X,z)+.028;cityFaceQuad(V(x,y1,z-1.1),V(X,y2,z-1.1),V(X,y2,z+1.1),V(x,y1,z+1.1),'#c8bfa5')}
+ for(const h of bbHopeHomes)hopeHouse(h);
+ const start=vertices.length,cap=wallCaptureRanges.length;bbGresChurchMesh();wallCaptureRanges.length=cap;hopeShift(start,-37,-40,hopeChurch.x,hopeChurch.z,hopeHillY,-Math.PI/2);
+ for(const z of [-87,-60]){box(18,hopeHillY,z,.47,1.3,.47,'#99978c');for(let x=19;x<=39;x+=1.1){box(x,hopeHillY,z,.07,1.1,.07,'#4a5650');box(x,hopeHillY+.68,z,1.15,.07,.07,'#4a5650')}}
+ hopeSign(15.9,hopeHillY+.95,-76.4,'HOPE CHURCH',-Math.PI/2);box(16,hopeHillY,-76.4,.15,1.0,.17,'#696155');
+ hopeShop();hopeSchool();hopePark();hopeCrossStatic();hopeChurchside();
+ for(const a of hopeTrees){const start=vertices.length;bbGresTreeMesh(a.x,a.z);hopeShift(start,a.x,a.z,a.x,a.z,a.y)}
+ for(const x of [-4.9,4.9])for(let z=-108;z<112;z+=17){box(x,.04,z,.12,3.8,.12,'#66716c');box(x*.82,3.74,z,1.0,.11,.13,'#666d66');box(x*.75,3.7,z,.37,.09,.30,'#b8b7a0')}
+ for(const [z,label] of [[-96,'HAWARDEN ROAD'],[55,'HAWARDEN ROAD']]){box(5.9,.04,z,.11,1.35,.11,'#647267');hopeSign(5.9,1.28,z,label,-Math.PI/2)}
+ // Engine camera faces +X with screen right toward -Z; mirror the layout so turning left out of the church leads to the school.
+ for(let i=2;i<vertices.length;i+=6)vertices[i]=-vertices[i];
+}
+for(const b of bbHopeBlocks)b[1]=-b[1];for(const p of hopeStops)p.z=-p.z;
+const hopeWorldGrade=(x,z)=>hopeGrade(x,-z);
+queueMicrotask(()=>{
+ const priorBuild=buildMap;buildMap=function(force=false){if(!hopeOn())return priorBuild(force);LIMIT=bbHopeLimit;GRID=GRIDZ=2*LIMIT-1;loGrid=loGridZ=1-LIMIT;navCache.clear();
+  if(!force&&mode!=='play'){menuMeshPending=true;return}menuMeshPending=false;vertices=[];wallCaptureRanges=[];wallMeshSpans=new Map();hopeLandscape();staticMesh=cityChunkMesh(new Float32Array(vertices));vertices=[];battleMeshMap=map;groundMesh=worldMesh=staticBSP=null;if(gl&&!contextLost(gl)){gl.bindBuffer(gl.ARRAY_BUFFER,bufStatic);gl.bufferData(gl.ARRAY_BUFFER,staticMesh,gl.STATIC_DRAW)}};
+ const priorFloor=floorAt;floorAt=function(x,z,above,r=.26){if(!hopeOn())return priorFloor(x,z,above,r);let h=hopeWorldGrade(x,z);for(const b of bbHopeBlocks){const top=(b[5]||0)+b[3];if(above>=top-.045&&overlapXZ(x,z,b,r))h=Math.max(h,top)}return h};
+ const priorMove=translate;translate=function(a,dx,dz,r=.34){if(!hopeOn()||a!==player)return priorMove(a,dx,dz,r);const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.15)),h=playerHeight();r=Math.max(r,playerCollisionRadius());
+  const move=(x,z)=>{const from=hopeWorldGrade(a.x,a.z),to=hopeWorldGrade(x,z),y=Math.abs(a.y-from)<.24&&(a.vy||0)<=.2?to:a.y;if(!blocked(x,z,y,r,h)){a.x=x;a.z=z;a.y=y;return true}return false};for(let i=0;i<n;i++){if(!move(a.x+dx/n,a.z+dz/n)){move(a.x+dx/n,a.z);move(a.x,a.z+dz/n)}}};
+ const spawn=spawnPlayer;spawnPlayer=function(...a){const p=spawn(...a);if(hopeOn())Object.assign(p,{x:12.3,z:73.8,y:hopeWorldGrade(12.3,73.8),yaw:Math.PI/2,pitch:0});return p};
+ const priorDemo=demo;demo=function(...a){const result=priorDemo(...a);if(hopeOn()){bots=[];Object.assign(player,{x:7,z:73.8,y:hopeWorldGrade(7,73.8),yaw:Math.PI/2,pitch:0})}return result};
+ const mission=initMission;initMission=function(...a){if(!hopeOn())return mission(...a);hopeStep=0;hopeGreenUntil=0;hopeCrossWait=0;checkpoint=0;missionPoints=hopeStops.map(p=>({...p,done:false}));bots=[];pickups=[];arenaGadgets=[];captureAssets=[];clock=0;score=rivalScore=0;};
+ const updateM=updateMission;updateMission=function(dt){if(!hopeOn())return updateM(dt);matchElapsed+=dt;const p=missionPoints[hopeStep];if(!p)return false;
+  if(hopeCrossWait>0){hopeCrossWait-=dt;if(hopeCrossWait<=0)hopeGreenUntil=matchElapsed+20}
+  if([2,3,4].includes(hopeStep)&&Math.abs(player.z+hopeCrossZ)<3.0&&Math.abs(player.x)<8&&!hopeGreen()&&hopeCrossWait<=0)hopeRequestCross();
+  if(dist(player,p)<1.9&&Math.abs(player.y-p.y)<1.0&&(![2,3,4].includes(hopeStep)||hopeGreen())){p.done=true;hopeStep++;checkpoint=hopeStep;score=hopeStep;sound(740,'sine',.12);announce(hopeStep===hopeStops.length?'HOPE VILLAGE TRAIL COMPLETE':'CHECKPOINT COMPLETE · '+hopeStops[hopeStep].label);if(hopeStep===hopeStops.length){finishMission(true,'HOPE · VILLAGE TRAIL COMPLETE');return true}refreshMissionGuide();objectiveNavHUD()}return false};
+ const boss=finalBossUpdate;finalBossUpdate=function(...a){return hopeOn()?false:boss(...a)};
+ const target=objectiveTarget;objectiveTarget=function(){if(!hopePlay())return target();const p=missionPoints[hopeStep];return p&&!finishResult?{p,name:p.label}:null};
+ const guide=missionGuide;missionGuide=function(){if(!hopePlay())return guide();const p=hopeStops[hopeStep];return p&&!finishResult?['hope-'+hopeStep,p.label,p.detail]:null};
+ const sky=skyState;skyState=function(...a){return hopeOn()?{phase:.83,top:'#79b6de',horizon:'#e0e7d6',fog:'#a6c3ac',night:0,day:1,name:'HOPE DAYLIGHT'}:sky(...a)};
+ const render=renderWorld;renderWorld=function(c){if(!hopeOn())return render(c);ensureBattleMesh();if(contextLost(gl||soft)){requestRendererRepair('Graphics context lost');return}
+  c.farClip=gl?(bb46MobileAuto()?52:80):47;c.fogNear=gl?22:12;c.fogFar=c.farClip-2;const state=skyState(),skyOK=drawSky(c,state),fog=state.fog,tiles=cityVisibleTiles(c);worldDaylight=1;worldLightDirection=unit(V(-.46,.84,.28));const old=vertices;vertices=[];hopeLights();for(let i=2;i<vertices.length;i+=6)vertices[i]=-vertices[i];const mark=hopePlay()&&!finishResult?missionPoints[hopeStep]:null;if(mark){const q=mark.y+.09;for(let i=0;i<12;i++){const a=i*Math.PI/6,b=(i+1)*Math.PI/6;roundSegment(V(mark.x+Math.sin(a)*.95,q,mark.z+Math.cos(a)*.95),V(mark.x+Math.sin(b)*.95,q,mark.z+Math.cos(b)*.95),.045,.045,'#e8cf72',4)}}const dy=new Float32Array(vertices);vertices=old;
+  if(gl){if(skyOK)gl.clearColor(0,0,0,0);else gl.clearColor(...rgb(state.top),1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);glDraw(staticMesh,bufStatic,c,fog,true,true,tiles);glDraw(dy,bufDynamic,c,fog,true)}else if(soft){if(skyOK)soft.clearRect(0,0,W,H);else{soft.fillStyle=state.top;soft.fillRect(0,0,W,H)}softDraw([...tiles.map(t=>staticMesh.subarray(t.start,t.start+t.count)),dy],c,fog,true)}};
+ const take=shoot;shoot=function(...a){if(!hopeOn())return take(...a)};
+ const grenade=throwGrenade;throwGrenade=function(...a){if(!hopeOn())return grenade(...a)};
+ const rocket=fireAttachedRocket;fireAttachedRocket=function(...a){if(!hopeOn())return rocket(...a)};
+ const power=ownerPowerActive;ownerPowerActive=function(k){return hopeOn()?false:power(k)};
+ const place=placeRivals;placeRivals=function(...a){return hopeOn()?[]:place(...a)};
+ const op=operatorStart;operatorStart=function(...a){if(!hopeOn())return op(...a);academySquad=[]};
+ const squad=academyStartSquad;academyStartSquad=function(...a){if(!hopeOn())return squad(...a);academySquad=[]};
+ const edu=eduInit;eduInit=function(...a){if(!hopeOn())return edu(...a)};
+ const snipers=roamingSnipers;roamingSnipers=function(...a){if(!hopeOn())return snipers(...a)};
+ const dog=dogStart;dogStart=function(...a){if(!hopeOn())return dog(...a);dogResetActors()};
+ const assets=initAssets;initAssets=function(...a){if(!hopeOn())return assets(...a);captureAssets=[]};
+ const startPrior=start;start=function(...a){if(!hopeOn())return startPrior(...a);const previousVehicle=vehicleOn;vehicleOn='';const result=startPrior(...a);if(!hopePlay()){vehicleOn=previousVehicle;return result}loanVehicle=previousVehicle;if(hopePlay()){bots=[];academySquad=[];shots=[];arenaGadgets=[];pickups=[];captureAssets=[];document.documentElement.classList.add('bbhope-play');announce('HOPE · VILLAGE TRAIL · EXPLORE AT YOUR OWN PACE');refreshMissionGuide();updateHUD()}return result};
+ const hud=updateHUD;updateHUD=function(...a){const result=hud(...a);if(hopePlay()){$('roundLabel').textContent='HOPE · VILLAGE TRAIL';$('objective').textContent=hopeStep+'/'+hopeStops.length+' · '+(hopeStops[hopeStep]?.label||'COMPLETE');$('clock').textContent=Math.floor(matchElapsed/60)+':'+String(Math.floor(matchElapsed)%60).padStart(2,'0');$('rivalLabel').textContent='CHECKPOINTS';$('rivalScore').textContent=hopeStep;$('shopOpen').disabled=true;$('pauseShop').disabled=true}return result};
+ const nav=objectiveNavHUD;objectiveNavHUD=function(...a){const r=nav(...a);if(hopePlay()&&!finishResult&&hopeStops[hopeStep])$('objectiveNavName').textContent=[2,3,4].includes(hopeStep)&&!hopeGreen()?'WAIT FOR GREEN':hopeStops[hopeStep].label;return r};
+ const lobbyPrior=lobby;lobby=function(...a){const r=lobbyPrior(...a);if(mode!=='play')document.documentElement.classList.remove('bbhope-play');return r};
+ const victory=settleVictory;settleVictory=function(...a){const r=victory(...a);if(hopeOn())r.match='Hope · Village Trail';return r};
+ const css=document.createElement('style');css.textContent='.bbhope-play #fire,.bbhope-play #reloadBtn,.bbhope-play #swap,.bbhope-play #rocketQuick,.bbhope-play .hud-ammo,.bbhope-play #shopOpen,.bbhope-play #grenadeBtn,.bbhope-play #rocketBtn{display:none!important}';document.head.append(css);
+ const choose=()=>{selectMatch('parkour');map=bbHopeMap;lastBattleMap=map;buildMap();demo();syncMapChoices();lobbyFoldLabels()};
+ const b=document.createElement('button');b.type='button';b.className='choice';b.dataset.map=String(bbHopeMap);b.innerHTML='EXPLORE · Hope<small>Church, village shop, road safety & recreation field</small>';b.onclick=()=>{if(mode!=='menu'||accountLayer?.isOpen()||briefingState)return;choose();launchChosenGame()};bbGresBtn.after(b);
+ // Optional replayable guest deep link, consistent with the existing location campaigns.
+ const direct=()=>{const q=new URLSearchParams(location.search);if(q.get('mission')==='hope'&&!q.has('room')&&mode==='menu'){if(briefingState)briefingClose(false);choose();launchChosenGame()}};
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',direct,{once:true});else direct()
+});
+
 })();
 
 
