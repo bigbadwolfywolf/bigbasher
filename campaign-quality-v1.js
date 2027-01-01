@@ -6421,13 +6421,13 @@ queueMicrotask(()=>{
 
 
 /* V75 — Hope village: peaceful local exploration and road safety. */
-const bbHopeMap=arenas.length,bbHopeLimit=224,bbHopeBlocks=[],bbHopeHomes=[];
+const bbHopeMap=arenas.length,bbHopeLimit=326,bbHopeBlocks=[],bbHopeHomes=[];
 arenas.push({name:'Hope · Village Trail',sky:'#85bde5',fog:'#b9d2ca',floor:'#80a75c',wall:'#a49a85',panel:'#d3ccbd',accent:'#ead291',dark:'#43564a',blocks:bbHopeBlocks});
 const bbHopeSimMap=arenas.length,hopeSimBlocks=[];arenas.push({name:'Hope · Virtual Robot Academy',sky:'#26354a',fog:'#566b80',floor:'#65737d',wall:'#495362',panel:'#677785',accent:'#66ddd6',dark:'#303a46',blocks:hopeSimBlocks});
 const hopeSim=()=>map===bbHopeSimMap;
 const hopeHillY=3.18,hopeChurch={x:29,z:-65},hopeCrossZ=35;
 const hopeOn=()=>map===bbHopeMap||hopeSim(),hopePlay=()=>hopeOn()&&mode==='play';
-const hopeGrade=(x,z)=>hopeHillY*clamp((x-4.6)/11.87,0,1)*clamp((58-x)/9,0,1)*clamp((z+99)/12,0,1)*clamp((-31-z)/12,0,1);
+const hopeGrade=(x,z)=>hopeHillY*clamp((x-4.6)/11.87,0,1)*clamp((58-x)/9,0,1)*clamp((z+99)/12,0,1)*clamp((-31-z)/12,0,1)+hope85Hill(x,z);
 const hopeRoadY=z=>z< -5||z>=35?0:z<22?(z+5)*Math.tan(Math.PI/18)*13/27:(35-z)*Math.tan(Math.PI/18);
 const hopeRoadX=z=>z<19?0:z<35?(z-19)*.115:z<62?1.84:z<88?1.84*(88-z)/26:0;
 function hopeWarpMesh(start=0){for(let i=start;i<vertices.length;i+=6){const z=vertices[i+2];vertices[i]+=hopeRoadX(z);vertices[i+1]+=hopeRoadY(z)}}
@@ -6442,7 +6442,9 @@ const hopeStops=[
  {x:-5.55,z:hopeCrossZ,label:'RETURN ACROSS THE ROAD',detail:'Cross back towards the recreation field when the pedestrian signal is green.'},
  {x:-32,z:hopeCrossZ,label:'RECREATION FIELD',detail:'Follow the footpath to the playground.'},
  {x:-6.2,z:129,label:'SOUTHERN VILLAGE TRAIL',detail:'Continue along the pavement towards the village greenway.'},
- {x:-15,z:154,label:'THE WILLOW GREENWAY',detail:'Explore the new recreation area and finish the village trail.'}
+ {x:-15,z:154,label:'THE WILLOW GREENWAY',detail:'Explore the recreation area before continuing towards the wooded village approach.'},
+ {x:-5.25,z:235,label:'WOODLAND WALK',detail:'Follow the southern pavement towards the tree-lined lane.'},
+ {x:-22,z:302,label:'CAERGWRLE HERITAGE WALK',detail:'Explore the bridge and the path towards the stylised castle ruins to finish the trail.'}
 ].map(p=>({...p,y:hopeGrade(p.x,p.z)}));
 let hopeStep=0,hopeGreenUntil=0,hopeCrossWait=0;
 const hopeGreen=()=>matchElapsed<hopeGreenUntil;
@@ -6767,6 +6769,73 @@ function hope84Roads(){
  for(let i=0;i<9;i++){const x=-170+i*40,z=218-((i%3)*4),col=['#729252','#78985b','#68874a'][i%3];box(x,-.05,z,38,.28,14,col)}
 }
 
+
+/* V85 — Caergwrle-inspired scenic extension; peaceful walking and heritage only. */
+function hope85Hill(x,z){
+ if(z<226)return 0;
+ const mound=(cx,cz,rx,rz,h)=>h*Math.max(0,1-((x-cx)/rx)**2-((z-cz)/rz)**2)**2;
+ const h=mound(-82,298,49,42,6.1)+mound(46,276,34,39,4.2)+mound(-145,271,38,42,4.2);if(h<.001)return 0;let near=Infinity;for(const path of [[[0,221],[0,238],[-2,255],[-7,269],[-12,283],[-17,298],[-19,320]],[[-2,255],[13,259],[31,270],[53,284],[78,290]],[[-16,297],[-41,297],[-63,287],[-91,286],[-118,295]]])for(let i=1;i<path.length;i++){const [a,b]=path[i-1],[u,v]=path[i],dx=u-a,dz=v-b,t=clamp(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz),0,1);near=Math.min(near,Math.hypot(x-a-t*dx,z-b-t*dz))}return h*clamp((near-7)/7,0,1)
+}
+const hope85Main=[[0,221],[0,238],[-2,255],[-7,269],[-12,283],[-17,298],[-19,320]];
+const hope85Branch=[[[-2,255],[13,259],[31,270],[53,284],[78,290]], [[-16,297],[-41,297],[-63,287],[-91,286],[-118,295]]];
+const hope85Trees=[];
+for(const [x,z] of [[-15,230],[11,232],[-19,247],[10,244],[-24,260],[-25,275],[4,279],[-28,290],[-35,309],[8,301],[16,313],[35,240],[39,256],[55,261],[63,271],[68,301],[89,303],[102,282],[-42,240],[-48,254],[-54,266],[-64,271],[-94,254],[-103,266],[-113,282],[-119,305],[-98,315],[-76,316],[-58,313],[-130,248],[-152,275],[-153,303],[-160,320],[116,314],[134,282],[142,313]]){
+ const y=hope85Hill(x,z);hope85Trees.push({x,z,y});hopeCollider(x,z,.62,3,.62,y,'hope85Tree')
+}
+// Original cottages, without private-property layouts or address labels.
+const hope85Cottages=[[-26,239,190,Math.PI/2],[14,224,191,-Math.PI/2],[-38,277,192,0],[-44,309,193,Math.PI],[8,304,194,-Math.PI/2],[-113,307,195,Math.PI]];
+for(const a of hope85Cottages)hopeAddHome(...a);
+// Decorative bridge with clear road opening; proportions are invented for the game.
+const hope85Bridge={x:-10,z:278,span:38,d:7.2,y:4.7};
+hopeCollider(-10,278,38,.68,7.2,4.7,'hope85BridgeDeck');
+for(const x of [-18.4,-1.6])hopeCollider(x,278,3.6,4.7,7.5,0,'hope85BridgePier');
+for(const [x,z,len] of [[-6.1,231,14],[6.1,235,12],[-8.1,249,8],[4.0,267,7],[-21.6,286,9],[0,298,12]])hopeCollider(x,z,.65,1.0,len,0,'hope85StoneWall');
+function hope85Road(points,w,walk=true){
+ for(let j=1;j<points.length;j++){
+  const [x,z]=points[j-1],[X,Z]=points[j],dx=X-x,dz=Z-z,len=Math.hypot(dx,dz),a=Math.atan2(dx,dz),mx=(x+X)/2,mz=(z+Z)/2,ux=Math.cos(a),uz=-Math.sin(a);
+  if(j>1){box(x,.026,z,w+1.1,.027,w+1.1,'#c3bba9');box(x,.055,z,w,.027,w,'#747b7c',a)}
+  box(mx,.025,mz,w+1.2,.027,len+.3,'#c3bba9',a);box(mx,.056,mz,w,.026,len+.17,'#747b7c',a);
+  if(w>6.5)for(let p=-len/2+2;p<len/2-1;p+=5.7)box(mx+Math.sin(a)*p,.089,mz+Math.cos(a)*p,.095,.014,2.3,'#e2dfca',a);
+  if(walk)for(const s of [-1,1]){box(mx+s*ux*(w/2+.77),.028,mz+s*uz*(w/2+.77),1.38,.06,len+.3,'#aaa99e',a);box(mx+s*ux*(w/2+.06),.055,mz+s*uz*(w/2+.06),.12,.06,len+.25,'#c8c2b5',a)}
+ }
+}
+function hope85StoneWall(x,z,len){
+ box(x,.035,z,.59,.94,len,'#827b66');box(x,.97,z,.72,.12,len,'#a39a80');
+ for(let row=0;row<4;row++)for(let i=0;i<Math.ceil(len/.77);i++){const q=z-len/2+.38+i*.77+(row%2?.20:0);if(q>z+len/2-.1)continue;for(const s of [-1,1])box(x+s*.31,.12+row*.21,q,.045,.18,.65,['#a19a85','#928a76','#b1a38c','#8a826f'][(i+row)%4])}
+}
+function hope85Scenery(){
+ // Tiled low-poly heightfield, with the surface matching walking physics.
+ for(let x=-185;x<105;x+=5)for(let z=226;z<326;z+=5){
+  const a=hope85Hill(x,z),b=hope85Hill(x+5,z),d=hope85Hill(x,z+5),e=hope85Hill(x+5,z+5);if(Math.max(a,b,d,e)<.006)continue;
+  const color=rgb(['#799b55','#80a35a','#759751'][Math.abs(Math.floor(x/5+z/5))%3]);
+  triangle(V(x,a+.008,z),V(x+5,b+.008,z),V(x+5,e+.008,z+5),color);triangle(V(x,a+.008,z),V(x+5,e+.008,z+5),V(x,d+.008,z+5),color)
+ }
+ hope85Road(hope85Main,7.05);for(const r of hope85Branch)hope85Road(r,5.6,false);
+ for(const [x,z,len] of [[-6.1,231,14],[6.1,235,12],[-8.1,249,8],[4.0,267,7],[-21.6,286,9],[0,298,12]]){hope85StoneWall(x,z,len);for(let i=0;i<Math.floor(len/2);i++)box(x,.99,z-len/2+1+i*2,.83,.92,1.8,['#4a693b','#577744','#5f7c43'][i%3])}
+ for(const [x,z,side] of [[-5,227,-1],[5,242,1],[-9,261,-1],[1,268,1],[-23,309,-1]])hope84Lamp(x,z,side);
+ // A stone-and-steel railway-style bridge: underside beams, parapet, masonry and tracks.
+ const q=hope85Bridge;for(const x of [-18.4,-1.6]){box(x,0,q.z,3.6,4.7,7.5,'#8b8476');
+  for(let row=0;row<10;row++)for(let k=0;k<9;k++){const z=q.z-3.4+k*.77+(row%2?.16:0);if(z>q.z+3.5)continue;for(const s of [-1,1])box(x+s*1.82,.10+row*.45,z,.055,.39,.65,['#a59a84','#918574','#b6a888'][Math.abs(row+k)%3])}
+ }
+ box(q.x,q.y,q.z,q.span,.68,q.d,'#647076');
+ for(const s of [-1,1]){box(q.x,4.68,q.z+s*3.42,q.span,.88,.31,'#556467');box(q.x,5.56,q.z+s*3.42,q.span,.11,.45,'#a7aba0');for(let i=0;i<19;i++)box(q.x-18+i*2,5.66,q.z+s*3.42,.10,.73,.10,'#727f80');for(const y of [5.93,6.28])box(q.x,y,q.z+s*3.42,q.span,.08,.10,'#939b96')}
+ for(let i=0;i<9;i++)box(q.x-18+i*4.5,4.58,q.z, .18,.10,6.9,'#35484b');
+ for(const s of [-1,1]){for(let i=0;i<46;i++)box(q.x-18+i*.8,5.40,q.z+s*.96,.22,.12,2.5,'#6e6253');box(q.x,5.53,q.z+s*.87,q.span,.10,.07,'#8c9898')}
+ // Stylised leafy lanes and a signed junction.
+ for(const a of hope85Trees){const st=vertices.length;bbGresTreeMesh(a.x,a.z);hopeShift(st,a.x,a.z,a.x,a.z,a.y)}
+ for(const [x,z,label] of [[4.9,252,'RHYDDYN HILL'],[-24,302,'CASTLE STREET'],[-23,314,'CAERGWRLE']]){box(x,.04,z,.12,1.45,.12,'#727d72');hopeSign(x,1.4,z,label,Math.PI/2)}
+ // An original ruined-castle silhouette on a broad hill, a peaceful heritage landmark.
+ const cx=-84,cz=298,cy=hope85Hill(cx,cz);for(const k of [-1,1]){
+  box(cx+k*8,cy,cz,3.7,6.5,3.7,'#999183');for(let i=0;i<4;i++)box(cx+k*8-1.4+i*.93,cy+6.5,cz, .62,.66,3.7,'#a49a88');
+  for(let row=0;row<12;row++)for(let i=0;i<4;i++)box(cx+k*8-1.36+i*.86,cy+.17+row*.51,cz+1.88,.73,.42,.04,['#b4a894','#8c8374','#9e9583'][(i+row)%3])
+ }
+ for(const k of [-1,1]){box(cx+k*4.2,cy,cz-.4,5.0,3.65,1,'#a09886');for(let i=0;i<5;i++)box(cx+k*4.2-2+i,cy+3.65,cz-.4,.64,.62,1,'#a09886')}
+ const trail=[[-43,297],[-53,300],[-62,302],[-72,304],[-76,307]];for(let i=1;i<trail.length;i++){const [x,z]=trail[i-1],[X,Z]=trail[i],dx=X-x,dz=Z-z,n=Math.hypot(dx,dz),a=Math.atan2(dx,dz);for(let j=0;j<Math.ceil(n);j++){const t=(j+.5)/Math.ceil(n),u=x+dx*t,v=z+dz*t;box(u,hope85Hill(u,v)+.014,v,1.6,.025,n/Math.ceil(n)+.08,'#b4a894',a)}}
+ hopeSign(-43,1.35,298,'CASTLE VIEW WALK',Math.PI/2)
+}
+for(const x of [-92,-76])hopeCollider(x,298,3.7,6.5,3.7,hope85Hill(-84,298),'hope85Ruin');
+for(const x of [-88.2,-79.8])hopeCollider(x,297.6,5,3.65,1,hope85Hill(-84,298),'hope85Ruin');
+
 function hopeLandscape(){
  box(0,-.17,0,bbHopeLimit*2,.17,bbHopeLimit*2,'#80a75c');
  // Heightfield is rendered as matching triangles; at the path the gradient is tan(15°).
@@ -6779,7 +6848,7 @@ function hopeLandscape(){
  const start=vertices.length,cap=wallCaptureRanges.length;bbGresChurchMesh();hopeChurchInteriorDetail();wallCaptureRanges.length=cap;hopeShift(start,-37,-40,hopeChurch.x,hopeChurch.z,hopeHillY,-Math.PI/2);
  for(const z of [-87,-60]){box(18,hopeHillY,z,.47,1.3,.47,'#99978c');for(let x=19;x<=39;x+=1.1){box(x,hopeHillY,z,.07,1.1,.07,'#4a5650');box(x,hopeHillY+.68,z,1.15,.07,.07,'#4a5650')}}
  hopeSign(15.9,hopeHillY+.95,-76.4,'HOPE CHURCH',-Math.PI/2);box(16,hopeHillY,-76.4,.15,1.0,.17,'#696155');
- hopeShop();hopeSchool();hopePark();hopeCrossStatic();hopeChurchside();hopeStreetDetail();hopeFaglLane();hope84Roads();
+ hopeShop();hopeSchool();hopePark();hopeCrossStatic();hopeChurchside();hopeStreetDetail();hopeFaglLane();hope84Roads();hope85Scenery();
  for(const a of hopeTrees){const start=vertices.length;bbGresTreeMesh(a.x,a.z);hopeShift(start,a.x,a.z,a.x,a.z,a.y)}
  for(const x of [-4.9,4.9])for(let z=-108;z<112;z+=17){box(x,.04,z,.12,3.8,.12,'#66716c');box(x*.82,3.74,z,1.0,.11,.13,'#666d66');box(x*.75,3.7,z,.37,.09,.30,'#b8b7a0')}
  for(const [z,label] of [[-96,'HAWARDEN ROAD'],[55,'HAWARDEN ROAD']]){box(5.9,.04,z,.11,1.35,.11,'#647267');hopeSign(5.9,1.28,z,label,-Math.PI/2)}
