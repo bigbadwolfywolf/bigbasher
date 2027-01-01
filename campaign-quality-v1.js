@@ -6658,4 +6658,188 @@ const bb60ActionPrior=academyAction;academyAction=function(action){
  return bb60ActionPrior(action)
 };
 
+
+/* V61: campaign encounter budget, heavy impact rules and shared breathing guide. */
+const bb61Budget=5;
+let bb61Selected=new Set(),bb61Owner=null,bb61At=-Infinity,bb61Map=-1;
+const bb61On=()=>campaign()&&mode==='play'&&player&&!replay&&!replayDraw&&!insertionActive()&&!extractionMovie()&&!bridgeStandActive();
+const bb61Hostile=b=>!!b&&b.hp>0&&!b.ally&&!b.escort&&!b.civilian&&!b.cityMayor&&!b.boundMayor&&!b.bbRCSurrender&&!b.bbRCCaptured;
+const bb61Boss=b=>!!(b?.boss||b?.objectiveBoss||b?.morfiaBoss||b?.tribeBoss||b?.bbGoldBoss||b?.cityStealthBoss||b?.giantHunter||b?.finaleReserved||b?.finaleHunter||b?.bbRCScientist||b?.gresKind==='church');
+function bb61Select(force=false){
+ if(!bb61On())return;
+ const reset=bb61Owner!==player||bb61Map!==map||matchElapsed<bb61At;
+ if(reset){bb61Selected=new Set();bb61Owner=player;bb61Map=map;bb61At=-Infinity}
+ if(!force&&matchElapsed-bb61At<.23&&[...bb61Selected].every(b=>b.hp>0&&!b.destroyed&&!b.landed))return;
+ bb61At=matchElapsed;
+ const candidates=[];
+ for(const b of bots)if(bb61Hostile(b))candidates.push(b);
+ for(const p of heliPilots)if(bb61Hostile(p)&&!p.landed)candidates.push(p);
+ for(const v of junglePatrols)if(v.hp>0&&!v.destroyed&&!v.mounted)candidates.push(v);
+ const scored=[];
+ for(const b of new Set(candidates)){
+  const distance=Math.hypot(b.x-player.x,b.z-player.z,Math.max(0,Math.abs((b.y||0)-(player.y||0))-4)*.35);
+  const former=bb61Selected.has(b);if(distance>(former?105:82))continue;
+  scored.push({b,score:distance-(former?12:0)-(bb61Boss(b)&&distance<32?7:0)});
+ }
+ scored.sort((a,b)=>a.score-b.score);
+ bb61Selected=new Set(scored.slice(0,bb61Budget).map(q=>q.b));
+}
+const bb61Allowed=b=>!bb61On()||!bb61Hostile(b)||bb61Selected.has(b)||(!bots.includes(b)&&!heliPilots.includes(b));
+const bb61PatrolAllowed=v=>!bb61On()||v.destroyed||v.mounted||bb61Selected.has(v);
+const bb61Update=update;update=function(dt){if(bb61On())bb61Select();return bb61Update(dt)};
+const bb61Bot=updateBot;updateBot=function(b,dt){if(!bb61Allowed(b)){b.moving=false;return}return bb61Bot(b,dt)};
+const bb61Clear=ensureRobotClear;ensureRobotClear=function(b){if(bb61Allowed(b))return bb61Clear(b)};
+const bb61Fire=botFire;botFire=function(b,...a){if(bb61Allowed(b))return bb61Fire(b,...a)};
+const bb61SoldierFire=soldierFire;soldierFire=function(b,...a){if(bb61Allowed(b))return bb61SoldierFire(b,...a)};
+const bb61RobotModel=robotModel;robotModel=function(b,...a){if(bb61Allowed(b))return bb61RobotModel(b,...a)};
+const bb61BossLabel=enemyBossLabel;enemyBossLabel=function(b,...a){return bb61Allowed(b)&&bb61BossLabel(b,...a)};
+function bb61Filtered(fn,changeBots=false,changeAir=true){
+ if(!bb61On())return fn();
+ const oldB=bots,oldP=heliPilots,oldV=junglePatrols;
+ if(changeBots)bots=oldB.filter(bb61Allowed);
+ if(changeAir){heliPilots=oldP.filter(bb61Allowed);junglePatrols=oldV.filter(bb61PatrolAllowed)}
+ try{return fn()}finally{if(changeBots)bots=oldB;if(changeAir){heliPilots=oldP;junglePatrols=oldV}}
+}
+const bb61Mesh=dynamicGeometry;dynamicGeometry=function(...a){bb61Select();return bb61Filtered(()=>bb61Mesh(...a),false,true)};
+const bb61Ray=raycast;raycast=function(o,d,max=60,targets=bots,...a){return bb61Filtered(()=>bb61Ray(o,d,max,bb61On()?targets.filter(bb61Allowed):targets,...a),false,true)};
+const bb61Labels=patrolLabels;patrolLabels=function(...a){return bb61Filtered(()=>bb61Labels(...a),false,true)};
+const bb61PatrolTick=updateJunglePatrols;updateJunglePatrols=function(dt){
+ if(!bb61On())return bb61PatrolTick(dt);
+ const oldV=junglePatrols,oldP=heliPilots,activeV=oldV.filter(bb61PatrolAllowed),activeP=oldP.filter(bb61Allowed),sleepV=oldV.filter(v=>!activeV.includes(v)),sleepP=oldP.filter(p=>!activeP.includes(p));
+ junglePatrols=activeV;heliPilots=activeP;
+ try{return bb61PatrolTick(dt)}finally{
+  const vs=new Set([...junglePatrols,...sleepV]),ps=new Set([...heliPilots,...sleepP.filter(p=>!p.landed&&p.hp>0)]);junglePatrols=[...oldV.filter(v=>vs.delete(v)),...vs];heliPilots=[...oldP.filter(p=>ps.delete(p)),...ps];
+ }
+};
+const bb61Heavy=w=>/bazooka|rocket|launcher/i.test(typeof w==='string'?w:(w?.id||w?.name||''));
+function bb61Wall(b){return !!b&&!!wallKey(b)&&!b.bbDrum&&!/tree|garden|rail|fence|church|yew/i.test(b[6]||'')}
+function bb61Rect(p,impact){
+ const hit=impact?.wallBlock||impact?.vehicle?.block;
+ const close=(x,z,w,d)=>Math.abs(p.x-x)<=w/2+.55&&Math.abs(p.z-z)<=d/2+.55;
+ if(map===bbGresMap){
+  const house=bbGresHouses.find(h=>h.sides.includes(hit)||((!hit||hit[6]==='gresRoof')&&close(h.x,h.z,h.w,h.d)));
+  if(house)return {x:house.x,z:house.z,w:house.w,d:house.d,y:0,h:house.h,walls:house.sides.filter(bb61Wall)};
+  return null;
+ }
+ if(map===CITY_MAP){
+  const lot=impact?.vehicle?.house||cityHouseLots.find(h=>{const f=wallHouseFaces.get(h),key=hit&&wallKey(hit);return f&&((key&&Object.values(f).includes(key))||(!hit&&close(h.x,h.z,Math.abs(Math.sin(h.yaw))>.5?h.d:h.w,Math.abs(Math.sin(h.yaw))>.5?h.w:h.d)))});
+  if(lot){const along=Math.abs(Math.sin(lot.yaw))>.5,keys=new Set(Object.values(wallHouseFaces.get(lot)||{}));return {x:lot.x,z:lot.z,w:along?lot.d:lot.w,d:along?lot.w:lot.d,y:0,h:lot.h,walls:obstacles().filter(b=>keys.has(wallKey(b)))}}
+ }
+ // Find an actual enclosed rectangular wall shell, not nearby unrelated walls.
+ if(!bb61Wall(hit)||wallHouseGroups.has(hit))return null;
+ const [x,z,w,h,d,y=0]=hit,wide=w>=d,axis=wide?0:1,cross=wide?1:0,L=wide?w:d;
+ const radius=Math.min(45,Math.max(16,L+14));const pool=cityPhysicsNear(x,z,radius).filter(b=>bb61Wall(b)&&Math.abs(b[0]-x)<radius+b[2]/2&&Math.abs(b[1]-z)<radius+b[4]/2&&Math.abs((b[5]||0)-y)<.7&&b[3]>.9);
+ const extent=b=>axis===0?b[2]:b[4],depth=b=>axis===0?b[4]:b[2];
+ const a=hit[axis],front=hit[cross],min=a-L/2,max=a+L/2;
+ let best=null;
+ for(const opp of pool){
+  if(opp===hit||extent(opp)<depth(opp)||Math.abs(opp[cross]-front)<2||Math.abs(opp[cross]-front)>36)continue;
+  if(Math.abs(opp[axis]-a)>(extent(opp)+L)*.48)continue;
+  const back=opp[cross],low=Math.min(front,back),high=Math.max(front,back),center=(low+high)/2;
+  const sides=pool.filter(b=>depth(b)>extent(b)&&Math.abs(b[cross]-center)<=depth(b)/2+.7&&b[cross]-depth(b)/2<=low+.85&&b[cross]+depth(b)/2>=high-.85);
+  const left=sides.filter(b=>b[axis]<=a+.12&&Math.abs(b[axis]-min)<Math.max(2.4,L*.4)).sort((a,b)=>Math.abs(a[axis]-min)-Math.abs(b[axis]-min))[0];
+  const right=sides.filter(b=>b!==left&&b[axis]>=a-.12&&Math.abs(b[axis]-max)<Math.max(2.4,L*.4)).sort((a,b)=>Math.abs(a[axis]-max)-Math.abs(b[axis]-max))[0];
+  if(!left||!right||right[axis]-left[axis]<2)continue;
+  const lo=left[axis],hi=right[axis],size=hi-lo,score=size*(high-low);
+  if(best&&score>=best.score)continue;
+  const walls=pool.filter(b=>{const u=b[axis],v=b[cross],same=extent(b)>=depth(b);
+   return same?(Math.min(Math.abs(v-front),Math.abs(v-back))<.55&&u+extent(b)/2>=lo-.4&&u-extent(b)/2<=hi+.4):
+   (Math.min(Math.abs(u-lo),Math.abs(u-hi))<.55&&v+depth(b)/2>=low-.4&&v-depth(b)/2<=high+.4)});
+  best={x:axis===0?(lo+hi)/2:center,z:axis===0?center:(lo+hi)/2,w:axis===0?size:high-low,d:axis===0?high-low:size,y,h:Math.max(h,opp[3],left[3],right[3]),walls,score};
+ }
+ return best;
+}
+let bb61Blast=null;
+const bb61Hit=hitBot;hitBot=function(b,damage,freeze,head,source,bounced,location){
+ if(bb61Blast&&b!==bb61Blast.direct&&(bb61Boss(b)||b.ally||b.escort||b.civilian||b.cityMayor||b.boundMayor||b.bbRCScientist))return;
+ return bb61Hit(b,damage,freeze,head,source,bounced,location);
+};
+function bb61Demolish(p,impact,source){
+ const shape=bb61Rect(p,impact);if(!shape)return;
+ const unique=new Set();
+ for(const b of shape.walls){const k=wallKey(b);if(!k||unique.has(k))continue;unique.add(k);breachPiece(b,V(b[0],Math.max(shape.y+.8,p.y),b[1]))}
+ for(const b of bots){
+  if(!bb61Hostile(b)||!b.humanEnemy||bb61Boss(b)||Math.abs(b.x-shape.x)>shape.w/2+.1||Math.abs(b.z-shape.z)>shape.d/2+.1||(b.y||0)<shape.y-.5||(b.y||0)>shape.y+shape.h-.1)continue;
+  hitBot(b,Math.max(10000,b.hp*20),false,false,source,false,{zone:'area',point:V(b.x,b.y+1,b.z),normal:null});
+ }
+ if(unique.size)announce('BUILDING BREACHED · INTERIOR GUARDS CLEARED');
+}
+const bb61Vehicle=hqVehicleDamage;hqVehicleDamage=function(v,damage,source,impact){
+ if(bb61On()&&bb61Heavy(source)&&v&&!v.mounted&&!v.destroyed&&v!==hqRide?.vehicle&&v!==cityRide?.car&&!v.extraction&&/heli|jeep|gunship|armor|chinook|truck/i.test([v.type,v.name].join(' '))){
+  if(v.patrol&&v.type==='helicopter')return damageAttackHeli(v,'tankGun',impact);
+  damage=Math.max(damage,(v.hp||0)+1,(v.maxHp||0)+1,10000);
+ }
+ return bb61Vehicle(v,damage,source,impact);
+};
+const bb61Boom=boom;boom=function(s,p,impact=null){
+ if(!bb61On()||!bb61Heavy(s.weapon))return bb61Boom(s,p,impact);
+ const previous=bb61Blast;bb61Blast={direct:impact?.bot||null};
+ try{bb61Demolish(p,impact||surfaceAt(p),s.weapon);return bb61Boom(s,p,impact)}finally{bb61Blast=previous}
+};
+const bb61MegaImpact=bb54Impact;bb54Impact=function(j,p,hit){const old=bb61Blast;bb61Blast={direct:hit?.bot||null};try{bb61Demolish(p,hit||surfaceAt(p),'academy_bazooka');return bb61MegaImpact(j,p,hit)}finally{bb61Blast=old}};
+/* Breathing guide: same non-scoring visual across all meditation routes. */
+const bb61ZenCSS=document.createElement('style');bb61ZenCSS.textContent=
+'.bb61-breathe-host{position:relative!important;isolation:isolate;min-height:150px}.bb61-breathe-circle{position:absolute;left:50%;top:50%;width:clamp(100px,25vmin,180px);aspect-ratio:1;border-radius:50%;background:#030607;transform:translate(-50%,-50%) scale(.66);pointer-events:none;z-index:0;box-shadow:0 0 0 1px #e6e9e15c}.bb61-breathe-guide{position:absolute;bottom:9px;left:50%;transform:translateX(-50%);z-index:4;color:#fff;background:#071e24e8;border:1px solid #d5e7db;border-radius:9px;padding:6px 12px;font-weight:800;white-space:nowrap;pointer-events:none}.bb61-breathe-cta{position:absolute;left:9px;top:9px;z-index:4;background:#f8e6a3;color:#132b2c;border:1px solid #fff4d2;border-radius:9px;max-width:76%;padding:7px 10px;font-size:clamp(11px,2.4vw,14px);line-height:1.15;font-weight:900;box-shadow:0 2px 6px #0006;cursor:pointer}.bb61-breathe-host .zen-clock{left:auto!important;right:9px;top:9px;z-index:4}.bb61-breathe-host .zen-disc{z-index:1;background:transparent;box-shadow:none;width:clamp(65px,15vmin,105px)}.bb61-breathe-host #paceFocusDot,.bb61-breathe-dot{position:relative;z-index:1;width:52px!important;height:52px!important;margin:0!important;animation:none!important;box-shadow:none!important;border:2px solid #fff}.bb61-breathe-stage{display:grid;place-items:center;min-height:clamp(165px,32vh,260px);width:100%;border-radius:15px;overflow:hidden;background:radial-gradient(ellipse at 50% 12%,#b1ceac,#527e72 57%,#274d51)}#paceVisual.bb61-breathe-host{display:grid;place-items:center;min-height:190px}#paceVisual[hidden]{display:none!important}#paceVisual.bb61-breathe-host .pace-caption{display:none}.bb61-breathe-cta.bb61-noticed{background:#a6e6b6}';document.head.append(bb61ZenCSS);
+const bb61Guides=new WeakMap();
+function bb61Guide(host,{clickable=true,short=false}={}){
+ let g=bb61Guides.get(host);if(g)return g;
+ host.classList.add('bb61-breathe-host');
+ const circle=document.createElement('div'),cue=document.createElement('div'),cta=document.createElement('button');
+ circle.className='bb61-breathe-circle';circle.setAttribute('aria-hidden','true');
+ cue.className='bb61-breathe-guide';cue.textContent='Breathe in gently';
+ cta.type='button';cta.className='bb61-breathe-cta';cta.textContent='CLICK / TAP ON COLOUR CHANGE';cta.hidden=!clickable;
+ host.prepend(circle);host.append(cue,cta);
+ g={circle,cue,cta,short,clickable};bb61Guides.set(host,g);return g;
+}
+function bb61Breath(g,t){
+ const inhale=g.short?3:4,exhale=g.short?4:6,cycle=inhale+exhale,u=Math.max(0,t)%cycle;
+ const f=u<inhale?u/inhale:1-(u-inhale)/exhale,scale=.65+.70*(.5-.5*Math.cos(Math.PI*f));
+ g.circle.style.transform='translate(-50%,-50%) scale('+scale.toFixed(3)+')';
+ g.cue.hidden=t>=4*cycle;if(!g.cue.hidden){const label=u<inhale?'Breathe in gently':'Breathe out slowly';if(g.cue.textContent!==label)g.cue.textContent=label}
+}
+function bb61Notice(g){g.cta.classList.add('bb61-noticed');setTimeout(()=>g.cta.classList.remove('bb61-noticed'),500)}
+// Academy: preserve original Zen scoring, nature imagery, music, pause and input handlers.
+const bb61Zen=window.ArenaZenFocus;
+if(bb61Zen?.mount){
+ let disposeGuide=()=>{};const oldClose=bb61Zen.close;bb61Zen.close=function(...a){disposeGuide();return oldClose.apply(this,a)};const oldMount=bb61Zen.mount;bb61Zen.mount=function(root,opts){
+  disposeGuide();
+  const result=oldMount.call(this,root,opts);let guide=null,frame=0,last=null,elapsed=0,previousRemaining=null;
+  const mountGuide=()=>{
+   const land=root.querySelector('.zen-land'),clock=land?.querySelector('#zenClock');
+   if(!clock||!bb61Zen.running()){guide=null;last=null;return}
+   if(guide?.host===land)return;
+   const minutes=clock.textContent.split(':').map(Number),remaining=minutes[0]*60+minutes[1];
+   if(previousRemaining===null||remaining>previousRemaining+1)elapsed=0;
+   previousRemaining=remaining;guide={host:land,clock,g:bb61Guide(land,{clickable:land.dataset.zen==='tap'})};last=null;
+  };
+  const observer=new MutationObserver(mountGuide);observer.observe(root,{childList:true});
+  const tick=t=>{if(!root.isConnected||!root.querySelector('.zen-wrap')){observer.disconnect();return}
+   if(bb61Zen.running()){mountGuide();if(guide){if(last!=null)elapsed+=Math.min(.25,(t-last)/1000);last=t;const parts=guide.clock.textContent.split(':').map(Number);previousRemaining=parts[0]*60+parts[1];bb61Breath(guide.g,elapsed)}}
+   else last=null;
+   frame=requestAnimationFrame(tick);
+  };frame=requestAnimationFrame(tick);disposeGuide=()=>{observer.disconnect();cancelAnimationFrame(frame)};
+  return result;
+ };
+}
+// Play-break meditation retains the existing colour-recall question and daily cash.
+const bb61PaceRefresh=paceRefresh;paceRefresh=function(...a){
+ const result=bb61PaceRefresh(...a);
+ if(paceMeditating){const host=$('paceVisual'),g=bb61Guide(host);bb61Breath(g,paceMeditationTime);
+  if(!g.bound){g.bound=true;g.cta.addEventListener('click',()=>bb61Notice(g));$('paceFocusDot').addEventListener('click',()=>bb61Notice(g))}
+ }return result;
+};
+// Optional thirty-second mission meditation; four 7-second gentle cycles fit the shorter session.
+bbRCFocus=function(r){
+ bbRCScreen('MEDITATION · RESET YOUR FOCUS','30 SECONDS · OPTIONAL','Relax your shoulders. Follow the circle only if comfortable; breathe naturally whenever you prefer.');
+ const host=document.createElement('div');host.className='bb61-breathe-stage';const dot=document.createElement('div');dot.className='bb61-breathe-dot';dot.style.cssText='border-radius:50%;background:#ef5252';host.append(dot);options.append(host);
+ const g=bb61Guide(host,{short:true});let changed=-1;host.addEventListener('click',()=>bb61Notice(g));
+ button('SKIP FOCUS BREAK',()=>bbRCBonus(r));const started=performance.now(),tick=()=>{
+  if(bbRC!==r||modal.hidden||heading.textContent!=='MEDITATION · RESET YOUR FOCUS'||!host.isConnected)return;
+  const t=(performance.now()-started)/1000,left=Math.max(0,30-t),idx=t<9?0:t<21?1:2;
+  if(idx!==changed){changed=idx;dot.style.background=['#ef5252','#4aa9d6','#e9d45e'][idx]}
+  bb61Breath(g,t);status.textContent='FOCUS · '+Math.ceil(left)+' SECONDS';
+  if(left>0){requestAnimationFrame(tick);return}r.focused=true;bbHeavyEarn(r);bbRCBonus(r)
+ };requestAnimationFrame(tick)
+};
+
 })();
