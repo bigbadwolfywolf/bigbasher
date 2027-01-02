@@ -1321,6 +1321,17 @@ html.bb137-home main>.guide,html.bb137-home main>.controller-guide{display:none!
 @media(max-width:960px){#menu.lobby-redesign .lobby-hero{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;padding:17px}#menu.lobby-redesign .lobby-customizer{grid-column:1/-1;max-width:none}}
 @media(max-width:600px){html.bb137-home main{padding:9px!important}html.bb137-home main>header{margin:0 0 9px}html.bb137-home header .header-tools{justify-content:flex-start;flex-basis:100%}#menu.lobby-redesign .lobby-hero{grid-template-columns:minmax(0,1fr);padding:13px;gap:14px;border-radius:13px}#menu.lobby-redesign .lobby-intro,#menu.lobby-redesign .lobby-character,#menu.lobby-redesign .lobby-customizer{grid-column:1/-1}#menu.lobby-redesign .bb137-headline{font-size:33px;margin-bottom:12px}#menu.lobby-redesign .bb137-primary-actions #bb137PlayNow,#menu.lobby-redesign .bb137-primary-actions #friendDuelOpen{min-height:66px;font-size:26px}#menu.lobby-redesign .lobby-character{max-height:300px}#menu.lobby-redesign .bb137-status{max-width:none}#menu.lobby-redesign .lobby-promoted{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
 @media(prefers-reduced-motion:reduce){#menu.lobby-redesign .bb137-primary-actions button{transition:none!important;animation:none!important}}
+
+/* Secondary destinations are calmer than the two primary play actions. */
+#menu.lobby-redesign .lobby-promoted{grid-template-columns:repeat(4,minmax(0,1fr));align-items:stretch;gap:12px}
+#menu.lobby-redesign .lobby-promoted>button{display:flex!important;flex-direction:column;justify-content:center;align-items:flex-start;gap:5px;text-align:left!important;min-height:92px;padding:14px 16px!important;color:#eaf7fa!important;background:#162a38!important;border:1px solid #3e6572!important;box-shadow:0 2px 7px #02070d55!important;border-radius:12px!important;line-height:1.25!important;font-size:15px!important}
+#menu.lobby-redesign .lobby-promoted>button .feature-kicker{display:block!important;font-size:10px!important;color:#a6cbd1!important;letter-spacing:.03em;font-weight:750}
+#menu.lobby-redesign .lobby-promoted>button .feature-title{display:block!important;color:#f2faff!important;font-size:16px!important;line-height:1.2!important}
+#menu.lobby-redesign .lobby-promoted>button .feature-detail{display:block!important;color:#bdd1dc!important;font-size:12px!important;line-height:1.3!important}
+#menu.lobby-redesign .lobby-promoted>button:hover{background:#244052!important;border-color:#82c4c9!important}
+#menu.lobby-redesign .bb137-primary-actions #friendPrivateOpen{background:#152835!important;color:#e8f4f9!important;border-color:#507584!important;box-shadow:none!important}
+@media(max-width:960px){#menu.lobby-redesign .lobby-promoted{grid-template-columns:repeat(2,minmax(0,1fr))}#menu.lobby-redesign .lobby-promoted #academyOpen{grid-column:auto}}
+@media(max-width:440px){#menu.lobby-redesign .lobby-promoted>button{min-height:94px;padding:10px!important;font-size:13px!important}}
 </style>
 <script>if(window.top===window.self){document.documentElement.classList.add('bb137-home')}</script>
 </head><body>
@@ -1371,7 +1382,7 @@ document.documentElement.style.setProperty("--arena-inline-art-2","url(media/lob
 <div class="bb137-primary-actions" aria-label="Choose your battle">
 <button id="bb137PlayNow" class="primary cta" type="button" onclick="if(window.ArenaEngineReady)launchModeGame('extraction')"><span>PLAY NOW</span><small>Jungle Extraction · Solo campaign</small><span class="bb137-action-arrow" aria-hidden="true">▶</span></button>
 <button id="friendDuelOpen" class="btn cta cta-hot online-choice" type="button"><b>1v1 BATTLE</b><small>Online matchmaking</small><span class="bb137-action-arrow" aria-hidden="true">▶</span></button>
-<button id="friendPrivateOpen" class="btn cta" type="button">Play a friend · Private room</button>
+<button id="friendPrivateOpen" class="btn cta" type="button">1v1 with a friend · Private room</button>
 <button id="bb137AvatarJump" type="button" class="btn">Customise your avatar <span aria-hidden="true">→</span></button>
 </div>
 <div id="bb137Status" class="bb137-status" aria-label="Selected mission">
@@ -1471,7 +1482,7 @@ document.documentElement.style.setProperty("--arena-inline-art-2","url(media/lob
 <script defer src="structure-core.js?v=136"></script>
 <script defer src="arena-structure-v135.js?v=136"></script>
 <script defer src="arena-owner-duel-v135.js?v=136"></script>
-<script defer src="lobby-v137.js?v=137"></script><script>document.addEventListener('DOMContentLoaded',function(){for(const [id,name] of [['bbLobbyHope','CAMPAIGN · Hope'],['bbLobbyGresford','EARN CASH · Gresford']]){const link=document.getElementById(id);if(!link)continue;link.addEventListener('click',function(e){const b=Array.from(document.querySelectorAll('.game-contracts .choice')).find(x=>x.textContent.trim().startsWith(name));if(b&&!b.disabled&&typeof b.onclick==='function'){e.preventDefault();b.click()}})}});</script>
+<script defer src="lobby-v137.js?v=138"></script><script>document.addEventListener('DOMContentLoaded',function(){for(const [id,name] of [['bbLobbyHope','CAMPAIGN · Hope'],['bbLobbyGresford','EARN CASH · Gresford']]){const link=document.getElementById(id);if(!link)continue;link.addEventListener('click',function(e){const b=Array.from(document.querySelectorAll('.game-contracts .choice')).find(x=>x.textContent.trim().startsWith(name));if(b&&!b.disabled&&typeof b.onclick==='function'){e.preventDefault();b.click()}})}});</script>
 
 <script id="arena-direct-duel">
 (function(){
