@@ -19,6 +19,7 @@ function syncHome(){
 }
 function quickStart(){if(mode!=='menu'||accountLayer?.isOpen()||briefingState)return false;return launchModeGame('extraction')}
 quick.onclick=quickStart;
+$('friendPrivateOpen').onclick=()=>{friendRoomType='duel';friendOpen(false)};
 $('bb137AvatarJump').onclick=()=>{const el=$('lobbyCustomizer');el.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});$('lobbySurprise').focus({preventScroll:true})};
 // Preserve all other modes and the selected/replay button. Default controller focus is Play Now.
 const defaultPad=padDefault;padDefault=function(panel,buttons){return panel==='menu'&&buttons.includes(quick)?quick:defaultPad(panel,buttons)};
