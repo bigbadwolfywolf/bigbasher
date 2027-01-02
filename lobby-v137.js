@@ -3,10 +3,15 @@
 const root=document.documentElement,stage=$('stage'),menu=$('menu'),quick=$('bb137PlayNow');
 if(!stage||!menu||!quick)return;
 let home=false,restoreScroll=0,wasInPlay=false;
+const teamGrid=menu.querySelector('.online-play-grid');
+if(teamGrid)for(const id of ['bbTeam21','bbTeam22']){const b=$(id);if(b)teamGrid.append(b)}
+const status=$('bb137Status'),pace=$('paceStatus');if(status&&pace)status.after(pace);
+function selectedStatus(){if(!status)return;const normal=match==='extraction'&&extractionVariant==='rescue'&&$('title').textContent.replace(/\s+/g,'').toUpperCase()==='OPERATIONEXTRACTION';status.hidden=normal}
+new MutationObserver(selectedStatus).observe($('title'),{childList:true,subtree:true,characterData:true});selectedStatus();
 function standalone(){return window.top===window.self&&!root.classList.contains('game-embed')&&!root.classList.contains('game-expanded')&&!root.classList.contains('game-immersive')&&!root.classList.contains('mobile-fps-layout')&&!document.fullscreenElement&&!document.webkitFullscreenElement}
 function isHome(){return standalone()&&mode==='menu'&&!menu.hidden&&padCurrentPanel()==='menu'&&!Array.from(stage.children).some(el=>el.matches('.dialog,[aria-modal="true"]')&&!el.hidden&&el!==menu)}
 function syncHome(){
- const next=isHome();if(next===home){root.classList.toggle('bb137-home',next);return}
+ selectedStatus();const next=isHome();if(next===home){root.classList.toggle('bb137-home',next);return}
  if(home){restoreScroll=window.scrollY||0;if(mode==='play')restoreScroll=0}
  home=next;root.classList.toggle('bb137-home',home);layoutDirty=true;
  if(!home){window.scrollTo(0,0);if(mode==='play')wasInPlay=true}
