@@ -1,6 +1,6 @@
 /* BB135: modular fictional arena structures. Positions are game units. */
 (function(root){'use strict';
-const defaults={stoneHealth:110,woodHealth:65,roofSpan:1.65,fallDelay:.42,gravity:17.8,stoneBounce:.06,woodBounce:.22,fallDamage:true,fallDamageScale:.055,maxLoose:45,rubbleSeconds:3.2};
+const defaults={stoneHealth:110,woodHealth:65,roofSpan:1.65,fallDelay:.42,gravity:17.8,stoneBounce:.06,woodBounce:.22,fallDamage:true,fatalRoofCollapse:true,fallDamageScale:.055,maxLoose:45,rubbleSeconds:3.2};
 const EPS=.035;
 const overlap=(a,b,axis)=>Math.min(a[axis]+a[{x:'w',z:'d'}[axis]]/2,b[axis]+b[{x:'w',z:'d'}[axis]]/2)-Math.max(a[axis]-a[{x:'w',z:'d'}[axis]]/2,b[axis]-b[{x:'w',z:'d'}[axis]]/2);
 function layout(cx=-16,cz=13,settings=defaults){let p=[];const add=(x,y,z,w,h,d,material,slab=false)=>p.push({id:p.length,x:cx+x,y,z:cz+z,w,h,d,material,slab,max:material==='stone'?settings.stoneHealth:settings.woodHealth,hp:material==='stone'?settings.stoneHealth:settings.woodHealth,v:[],adj:[],state:'fixed',fallAt:0,tx:0,tz:0});
