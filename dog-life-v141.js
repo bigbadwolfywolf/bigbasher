@@ -9,7 +9,7 @@ function normalize(d,old=0){if(!Number.isFinite(d.bb141Missions))d.bb141Missions
 function loan(key){if(!career.bb141Dogs||typeof career.bb141Dogs!=='object')career.bb141Dogs={};return normalize(career.bb141Dogs[key]||(career.bb141Dogs[key]={}),0)}
 function profile(a,d){if(a?.hopeDog!=null)return loan('hope-'+a.hopeDog);if(a?.fieldIndex!=null)return loan('field-'+a.fieldIndex);if(guestStarter&&d&&dogPack.includes(d)){const original=guestStarter.dogPack?.[guestStarter.dogSelected];return original?.adopted&&!original.lost?normalize(original,original.games):loan('starter')}return d?.adopted&&dogPack.includes(d)?normalize(d,d.games):loan('starter')}
 const stage=(a,d)=>lifeStage(profile(a,d).bb141Missions);
-function campaignOn(){return mode==='play'&&!!player&&!coopRun&&(['contract','extraction'].includes(match)||window.bbFieldContext?.hopeOn()||window.bbFieldContext?.isGresford())&&!hqRoam}
+function campaignOn(){return mode==='play'&&!!player&&!coopRun&&(['contract','extraction'].includes(match)||window.BB142RescueAcademy?.arena===map||window.bbFieldContext?.hopeOn()||window.bbFieldContext?.isGresford())&&!hqRoam}
 const fieldActors=()=>[...new Set([...(bb83Run?.fieldDogs||[]),...(window.bb112HopeDogs?.()||[])])];
 const fieldDog=a=>a&&(a.hopeDog!=null||a.fieldIndex!=null);
 function nameFor(a,d){return d?.name||(a.hopeDog!=null?(a.hopeDog?'Echo':'Scout'):(a.fieldIndex?'Echo':'Scout'))}
@@ -17,7 +17,7 @@ let run=null,damageLife=null,frame=0,walk=null,lastReport=null;
 const states=new WeakMap();
 function state(a){let s=states.get(a);if(!s){s={pose:'',left:0,zoom:random(CFG.zoomMin,CFG.zoomMax),dig:random(CFG.digMin,CFG.digMax),digs:0,markSeen:0,waterCooldown:0,thirst:null,lastFrame:-1};states.set(a,s)}return s}
 function activeDog(a){return a&&!a.bb141Lost&&(!fieldDog(a)||a.hp>0)&&(!a.state||['active','called'].includes(a.state))&&!(a.downT>0)&&!a.bb111Leap}
-function ready(){return campaignOn()&&!paused&&!finishResult&&!insertionActive()&&!extractionMovie()&&!window.bbFieldContext?.modalOpen()&&document.getElementById('bb-case')?.hidden!==false&&!window.BB141GresRoute?.run()?.tour&&!window.BB141GresRoute?.run()?.roamPrompt&&!playerChute&&!lagoonRun&&!cityRide&&!hqRide&&!vehicleOn}
+function ready(){return campaignOn()&&!window.BB142RescueAcademy?.phase()?.startsWith('flight')&&!paused&&!finishResult&&!insertionActive()&&!extractionMovie()&&!window.bbFieldContext?.modalOpen()&&document.getElementById('bb-case')?.hidden!==false&&!window.BB141GresRoute?.run()?.tour&&!window.BB141GresRoute?.run()?.roamPrompt&&!playerChute&&!lagoonRun&&!cityRide&&!hqRide&&!vehicleOn}
 function getRun(){if(!run||run.player!==player)run={player,participants:new Map(),lastX:player.x,lastZ:player.z,idle:0,clock:0,safe:false,nearEnemies:false,hadEnemies:false,cleared:0,scan:0,water:null,waterScan:0,ui:0,digs:0,awarded:false};return run}
 function capture(a,d){const p=profile(a,d),k=fieldDog(a)?(a.hopeDog!=null?'hope-'+a.hopeDog:'field-'+a.fieldIndex):guestStarter?'starter':'pet-'+dogPack.indexOf(d);if(!run.participants.has(k))run.participants.set(k,{key:k,name:nameFor(a,d),p,index:fieldDog(a)?-1:guestStarter?(guestStarter.dogPack?.includes(p)?guestStarter.dogSelected:-1):dogPack.indexOf(d),actor:a});return p}
 function ground(x,z){try{return bb120GroundPoint(x,z,.28,.82)}catch{return null}}
